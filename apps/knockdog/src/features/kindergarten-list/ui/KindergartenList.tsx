@@ -17,7 +17,7 @@ import { NearByRecommendBanner } from './NearByRecommendBanner';
 import { useListBookmarkToggle } from '../model/useListBookmarkToggle';
 import { overlay } from 'overlay-kit';
 import { useFilteredSearchList } from '@features/kindergarten-map';
-import { FILTER_CONFIG, type FilterCategory, type FilterOption } from '@entities/kindergarten';
+import { FILTER_CONFIG, type FilterCategory, type FilterOption, type KindergartenListItem as KindergartenResult } from '@entities/kindergarten';
 import {
   useUserStore,
   useAddUserAddressMutation,
@@ -49,9 +49,13 @@ interface KindergartenListProps {
   onOpenFilter: (category: FilterCategory) => void;
   selectedFilters: FilterOption[];
   onClearFilters: () => void;
+  addressGroup?: {
+    items: KindergartenResult[];
+    onSelect: (item: KindergartenResult) => void;
+  };
 }
 
-export function KindergartenList({ onOpenFilter, onClearFilters, selectedFilters, region }: KindergartenListProps) {
+export function KindergartenList({ onOpenFilter, onClearFilters, selectedFilters, region, addressGroup }: KindergartenListProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const filterDragStateRef = useRef<{
@@ -222,6 +226,7 @@ export function KindergartenList({ onOpenFilter, onClearFilters, selectedFilters
   };
 
   useEffect(() => {
+    if (addressGroup) return;
     const root = isFullExtended ? containerRef.current : null;
     const target = loadMoreRef.current;
     if (!target) return;
@@ -242,16 +247,16 @@ export function KindergartenList({ onOpenFilter, onClearFilters, selectedFilters
     observer.observe(target);
     return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasNextPage, isFetchingNextPage]);
+  }, [addressGroup, hasNextPage, isFetchingNextPage]);
 
   return (
     <>
       <main
-        id='test-id'
+        id={addressGroup ? undefined : 'test-id'}
         ref={containerRef}
         className={cn(
           'relative flex h-full w-full flex-col',
-          isFullExtended ? 'overflow-y-auto' : 'min-h-full overflow-hidden'
+          addressGroup || isFullExtended ? 'min-h-0 overflow-y-auto' : 'min-h-full overflow-hidden'
         )}
       >
         {/* 스크롤 감지용 sentinel 요소 */}
@@ -326,7 +331,23 @@ export function KindergartenList({ onOpenFilter, onClearFilters, selectedFilters
         </div>
 
         {/* 컨텐츠 영역 */}
-        {isPermissionDenied ? (
+        {addressGroup ? (
+          <div className='flex-1'>
+            <div className='bg-bg-0 px-x4 pt-x3 body2-semibold text-primitive-neutral-500'>
+              이 건물 유치원 {addressGroup.items.length}곳
+            </div>
+            {addressGroup.items.map((item) => (
+              <Fragment key={item.id}>
+                <KindergartenListItem
+                  {...item}
+                  onBookmarkClick={handleBookmarkClick}
+                  onSelect={() => addressGroup.onSelect(item)}
+                />
+                <hr className='bg-line-100 text-line-100 h-2 w-full' />
+              </Fragment>
+            ))}
+          </div>
+        ) : isPermissionDenied ? (
           <PermissionSection />
         ) : listQuery.isLoading && searchList.length === 0 && !exact ? (
           <DelayedLoadingSpinner isLoading={listQuery.isLoading} layout='content' className='min-h-[240px]' />
@@ -353,16 +374,16 @@ export function KindergartenList({ onOpenFilter, onClearFilters, selectedFilters
             ))}
           </div>
         )}
-        {isFetchingNextPage ? (
+        {!addressGroup && isFetchingNextPage ? (
           <div className='flex justify-center py-4'>
             <LoadingSpinner layout='inline' />
           </div>
         ) : null}
-        <div ref={loadMoreRef} aria-hidden='true' className='h-4' />
+        {!addressGroup && <div ref={loadMoreRef} aria-hidden='true' className='h-4' />}
       </main>
 
       {/* 지도보기 FAB */}
-      <Float
+      {!addressGroup && <Float
         placement='bottom-end'
         offsetX='x4'
         zIndex={50}
@@ -379,7 +400,7 @@ export function KindergartenList({ onOpenFilter, onClearFilters, selectedFilters
           onClick={() => setSnapIndex(0)}
           extended={isFabExtended}
         />
-      </Float>
+      </Float>}
     </>
   );
 }
