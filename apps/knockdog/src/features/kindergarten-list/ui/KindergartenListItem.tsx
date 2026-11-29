@@ -7,6 +7,7 @@ import { useStackNavigation } from '@shared/lib/bridge';
 import { useBottomSheetSnapIndex } from '@shared/lib';
 
 interface KindergartenListItemProps extends KindergartenListItemType {
+  onSelect?: () => void;
   onBookmarkClick?: (id: string, bookmarked: boolean) => void;
 }
 
@@ -28,11 +29,16 @@ export function KindergartenListItem({
   memo,
   bookmarked = false,
   onBookmarkClick,
+  onSelect,
 }: KindergartenListItemProps) {
   const { pushForResult } = useStackNavigation();
   const { setSnapIndex } = useBottomSheetSnapIndex();
 
   const handleClick = async () => {
+    if (onSelect) {
+      onSelect();
+      return;
+    }
     const isMoveHome = await pushForResult({
       pathname: `/kindergarten/${id}`,
       params: { entrySource: 'kindergarten-list', expectsNavigationResult: true },
@@ -41,7 +47,7 @@ export function KindergartenListItem({
   };
 
   return (
-    <div onClick={handleClick} className='gap-x4 px-x4 py-x6 flex w-full flex-col items-center'>
+    <div data-testid={onSelect ? `kindergarten-address-item-${id}` : undefined} onClick={handleClick} className='gap-x4 px-x4 py-x6 flex w-full flex-col items-center'>
       {/* 이미지 컨테이너 */}
       <div className='relative aspect-video w-full overflow-hidden'>
         <BannerImageSlider id={id} name={title} slides={banner} />
@@ -72,7 +78,22 @@ export function KindergartenListItem({
         <div className='gap-x2 flex min-w-0 items-start justify-between self-stretch'>
           {/* 타이틀 */}
           <div className='flex min-w-0 flex-1 flex-col items-start justify-center gap-0.5'>
-            <h1 className='h2-extrabold text-text-primary w-full truncate'>{title}</h1>
+            <h1 className='h2-extrabold text-text-primary w-full truncate'>
+              {onSelect ? (
+                <button
+                  type='button'
+                  className='block w-full truncate text-left'
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onSelect();
+                  }}
+                >
+                  {title}
+                </button>
+              ) : (
+                title
+              )}
+            </h1>
             <div className='flex w-full min-w-0 items-center gap-x2'>
               <p className='body2-semibold text-text-tertiary min-w-0 shrink truncate'>{ctg}</p>
               <ReviewRating rating={rating} reviewCount={reviewCount} />
