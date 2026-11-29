@@ -21,7 +21,7 @@ function getBuildingAddress(roadAddress: string | undefined) {
   return address;
 }
 
-/** 유치원·데이케어를 같은 건물 주소끼리 묶어 핀 그룹 목록으로 만든다. */
+/** 업체를 같은 건물 주소끼리 묶어 핀 그룹 목록으로 만든다. 업종 거르기는 서버가 맡는다. */
 function groupKindergartenPins(list: KindergartenListItem[], exact: KindergartenListItem | null): KindergartenPinGroup[] {
   const byId = new Map(list.map((item) => [item.id, item]));
   if (exact) byId.set(exact.id, exact);
@@ -29,8 +29,6 @@ function groupKindergartenPins(list: KindergartenListItem[], exact: Kindergarten
   const groups = new Map<string, KindergartenListItem[]>();
   for (const item of byId.values()) {
     if (!Number.isFinite(item.coords?.lat) || !Number.isFinite(item.coords?.lng)) continue;
-    const categories = item.ctg.split(' ・ ');
-    if (!categories.includes('유치원') && !categories.includes('데이케어')) continue;
 
     const address = getBuildingAddress(item.roadAddress);
     const key = address ? `address:${address}` : `item:${item.id}`;
