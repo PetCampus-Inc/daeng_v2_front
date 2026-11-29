@@ -28,6 +28,7 @@ interface MapViewProps {
   onOpenCard?: (item: KindergartenListItem) => void;
 }
 
+/** 좌표가 지금 지도 화면 안에 있는지 확인한다. 화면 범위를 아직 모르면 안에 있다고 본다. */
 function isInViewport({ lat, lng }: Coord, bounds: BoundsSnapshot | null) {
   return !bounds ||
     (lat >= bounds.swLat && lat <= bounds.neLat && lng >= bounds.swLng && lng <= bounds.neLng);
