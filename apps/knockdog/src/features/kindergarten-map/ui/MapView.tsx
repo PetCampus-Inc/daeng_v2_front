@@ -1,37 +1,40 @@
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Map as NaverMap, Marker } from '@knockdog/react-naver-map';
-import { isAggregationZoom, isPointZoom, isClusteringZoom } from '../lib/markers';
-import { getMapCenter, getMapZoom } from '../lib/map';
-import { useAggregationQuery } from '../model/useSearchQuery';
-import { useFilteredSearchList } from '../model/useFilteredSearchList';
-import { BBoxDebug } from './BBoxDebug';
-import { useSearchMachine } from '../model/useSearchMachine';
+
 import { toBoundsSnapshot } from '../lib/bounds';
+import type { KindergartenPinGroup } from '../lib/groupKindergartenPins';
+import { getMapCenter, getMapZoom } from '../lib/map';
+import { isAggregationZoom, isLabeledPinZoom, isPointZoom } from '../lib/markers';
+import { getPinAppearance, getPinFootprint, getPinState, getVisiblePins, PIN_LAYOUTS, PIN_PRIORITY } from '../lib/pinVisibility';
+import type { BoundsSnapshot } from '../lib/searchMachine';
+import { useSearchMachine } from '../model/useSearchMachine';
+import { useAggregationQuery } from '../model/useSearchQuery';
+import { AggregationMarker } from './AggregationMarker';
+import { BBoxDebug } from './BBoxDebug';
+import { ExploreCurrentLocationPin, KindergartenCountPin, KindergartenPin } from './KindergartenPin';
 import type { KindergartenListItem } from '@entities/kindergarten';
 import { useBasePoint } from '@entities/user';
 import { isEqualBounds, isEqualCoord, useGeolocationQuery } from '@shared/lib';
-import { CurrentLocationMarker } from '@shared/ui/map';
 import type { Coord } from '@shared/types';
-import { useMarkerState } from '@shared/store';
-import { AggregationMarker } from './AggregationMarker';
-import { PlaceBubbleMarker } from './PlaceBubbleMarker';
-import { DotMarker } from './DotMarker';
-import { BaseBubbleMarker } from './BaseBubbleMarker';
-import { ClusterBubbleMarker } from './ClusterBubbleMarker';
-import { VerifiedBubbleMarker } from './VerifiedBubbleMarker';
-import { CalloutOverlay } from './CalloutOverlay';
-import { useMapClustering, type MapPoint, type MapCluster } from '../model/useMapClustering';
-import type { BoundsSnapshot } from '../lib/searchMachine';
-import { CALLOUT_Z_INDEX_OFFSET } from '../config/map';
-import { MapMarker } from './MapMarker';
 
 interface MapViewProps {
   ref?: React.Ref<naver.maps.Map | null>;
+  onMapClick?: () => void;
+  pinGroups: KindergartenPinGroup[];
+  exact: KindergartenListItem | null;
+  isFilterActive: boolean;
+  selectedMarkerId: string | null;
+  onOpenAddressGroup?: (key: string) => void;
   onOpenCard?: (item: KindergartenListItem) => void;
 }
 
-export function MapView(props: MapViewProps) {
-  const { ref, onOpenCard } = props;
+function isInViewport({ lat, lng }: Coord, bounds: BoundsSnapshot | null) {
+  return !bounds ||
+    (lat >= bounds.swLat && lat <= bounds.neLat && lng >= bounds.swLng && lng <= bounds.neLng);
+}
+
+function MapView(props: MapViewProps) {
+  const { ref, pinGroups, exact, isFilterActive, selectedMarkerId, onOpenCard, onOpenAddressGroup, onMapClick } = props;
 
   const map = useRef<naver.maps.Map | null>(null);
   const lastGeoBoundsRef = useRef<{ swLat: number; swLng: number; neLat: number; neLng: number } | null>(null);
@@ -43,11 +46,27 @@ export function MapView(props: MapViewProps) {
 
   const { coord: basePoint } = useBasePoint();
   const { data: currentLocation } = useGeolocationQuery();
-  const { activeMarkerId } = useMarkerState();
   const { liveState: mapState, committedState, dispatch } = useSearchMachine();
-  const { isFilterActive, searchList: overlay, exact } = useFilteredSearchList();
 
-  const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const [loadedMap, setLoadedMap] = useState<naver.maps.Map | null>(null);
+  const isMapLoaded = loadedMap !== null;
+  const [fontVersion, setFontVersion] = useState(0);
+
+  useEffect(() => {
+    if (!loadedMap || !document.fonts) return;
+    const refreshLabelWidths = () => setFontVersion((version) => version + 1);
+    document.fonts.addEventListener('loadingdone', refreshLabelWidths);
+    return () => document.fonts.removeEventListener('loadingdone', refreshLabelWidths);
+  }, [loadedMap]);
+
+  const labelMeasurement = useMemo(() => {
+    if (!loadedMap) return null;
+    const context = document.createElement('canvas').getContext('2d');
+    // 지도 요소는 앱 글꼴(SUIT)을 상속하지 않아 핀 이름은 SUIT 변수로 직접 지정한다.
+    const suitFontFamily = getComputedStyle(document.documentElement).getPropertyValue('--font-suit').trim();
+    const fontFamily = suitFontFamily || getComputedStyle(loadedMap.getElement()).fontFamily;
+    return { context, fontFamily, fontVersion };
+  }, [loadedMap, fontVersion]);
 
   const mapCenter = getMapCenter({ center: mapState.center, basePoint });
   const mapZoom = getMapZoom(mapState.zoom);
@@ -56,55 +75,38 @@ export function MapView(props: MapViewProps) {
   // 필터(북마크/메모)가 활성화된 상태에서도 줌과 무관하게 업체 마커를 표시한다.
   const showAggregationMarkers = !isFilterActive && committedState.searchLock !== 1 && isAggregationZoom(mapState.zoom);
   const showBusinessMarkers = isFilterActive || committedState.searchLock === 1 || isPointZoom(mapState.zoom);
+  const isZoomedOut = !isLabeledPinZoom(mapState.zoom);
 
-  const { clusters, supercluster } = useMapClustering({
-    markers: overlay,
-    zoom: mapState.zoom,
-    bounds: mapState.viewportBounds,
-    disableClustering: !isClusteringZoom(mapState.zoom),
-  });
+  const visiblePins = useMemo(() => {
+    if (!showBusinessMarkers || !loadedMap || !labelMeasurement) return [];
 
-  const clusterLeavesById = useMemo(() => {
-    const cache = new Map<
-      number,
-      { leaves: ReturnType<typeof supercluster.getLeaves>; hasVerified: boolean }
-    >();
-    clusters.forEach((feature) => {
-      if (!feature.properties.cluster) return;
-      const clusterId = (feature as MapCluster).properties.cluster_id;
-      const leaves = supercluster.getLeaves(clusterId, Infinity);
-      cache.set(clusterId, {
-        leaves,
-        hasVerified: leaves.some((leaf) => leaf.properties.marker.verified),
-      });
+    const projection = loadedMap.getProjection();
+    const pins = pinGroups.flatMap(({ key, items, anchor }) => {
+      const isGroup = items.length > 1;
+      const isVisible = (item: KindergartenListItem) =>
+        item.id === exact?.id || item.id === selectedMarkerId || isInViewport(item.coords, mapState.viewportBounds);
+      const item = isVisible(anchor) ? anchor : items.find(isVisible);
+      if (!item) return [];
+
+      const state = items.map((entry) => getPinState(entry, selectedMarkerId)).reduce(
+        (highest, next) => PIN_PRIORITY[next] < PIN_PRIORITY[highest] ? next : highest
+      );
+      const appearance = getPinAppearance(state, isGroup, isZoomedOut);
+      const offset = projection.fromCoordToOffset(new naver.maps.LatLng(item.coords.lat, item.coords.lng));
+      const { context, fontFamily } = labelMeasurement;
+
+      return [{
+        key,
+        item,
+        items,
+        isGroup,
+        state,
+        appearance,
+        footprint: getPinFootprint(appearance, offset, item.title, context, fontFamily),
+      }];
     });
-    return cache;
-  }, [clusters, supercluster]);
-
-  const [selectedClusterId, setSelectedClusterId] = useState<number | null>(null);
-
-  /**
-   * 현재 선택된 클러스터의 상세 데이터 추출
-   * @description clusters.map 루프와 분리하여 별도 레이어로 렌더링
-   */
-  const selectedClusterData = useMemo(() => {
-    if (selectedClusterId === null) return null;
-    const cluster = clusters.find(
-      (f) => f.properties.cluster && (f as MapCluster).properties.cluster_id === selectedClusterId
-    ) as MapCluster | undefined;
-
-    if (!cluster) return null;
-
-    const [lng, lat] = cluster.geometry.coordinates as [number, number];
-    const leaves = clusterLeavesById.get(selectedClusterId)?.leaves ?? [];
-
-    return {
-      id: selectedClusterId,
-      coord: { lat, lng },
-      items: leaves.map((leaf) => leaf.properties.marker),
-      pointCount: cluster.properties.point_count,
-    };
-  }, [selectedClusterId, clusters, clusterLeavesById]);
+    return getVisiblePins(pins);
+  }, [selectedMarkerId, exact?.id, isZoomedOut, labelMeasurement, loadedMap, mapState.viewportBounds, pinGroups, showBusinessMarkers]);
 
   const { aggregation, geoBounds, dataUpdatedAt } = useAggregationQuery();
 
@@ -248,8 +250,8 @@ export function MapView(props: MapViewProps) {
    * 지도 로드 핸들러
    * @description 지도 로드 시 isMapLoaded 플래그 활성화
    */
-  const handleMapLoad = (_map: naver.maps.Map) => {
-    setIsMapLoaded(true);
+  const handleMapLoad = (instance: naver.maps.Map) => {
+    setLoadedMap(instance);
   };
 
   /**
@@ -324,33 +326,8 @@ export function MapView(props: MapViewProps) {
    * @description 마커 클릭 시 지도 중심 이동, 상세 정보 표시 및 마커 활성화 처리
    */
   const handleMarkerClick = (item: KindergartenListItem) => {
-    setSelectedClusterId(null);
     dispatch({ type: 'CENTER_CHANGED', center: item.coords });
     onOpenCard?.(item);
-  };
-
-  /**
-   * 클러스터 클릭 핸들러
-   * @description 클릭된 클러스터의 상세 목록 오버레이 표시
-   */
-  const handleClusterClick = (item: { id: number; coord: Coord }) => {
-    const isOpening = selectedClusterId !== item.id;
-    setSelectedClusterId((prev) => (prev === item.id ? null : item.id));
-
-    if (isOpening && map.current) {
-      // 콜아웃 오버레이를 중앙에 배치하기 위해 지도 중심을 아래로 이동
-      const projection = map.current.getProjection();
-      const point = projection.fromCoordToOffset(new naver.maps.LatLng(item.coord.lat, item.coord.lng));
-      const offsetPoint = new naver.maps.Point(point.x, point.y - 80);
-      const offsetCoord = projection.fromOffsetToCoord(offsetPoint);
-
-      dispatch({
-        type: 'CENTER_CHANGED',
-        center: { lat: offsetCoord.y, lng: offsetCoord.x },
-      });
-    } else {
-      dispatch({ type: 'CENTER_CHANGED', center: item.coord });
-    }
   };
 
   return (
@@ -366,6 +343,7 @@ export function MapView(props: MapViewProps) {
         baseTileOpacity={0.88}
         className='relative z-0 h-full w-full'
         onLoad={handleMapLoad}
+        onClick={onMapClick}
         onBoundsChanged={handleBoundsChanged}
         onCenterChanged={handleCenterChanged}
         onZoomChanged={handleZoomChanged}
@@ -378,8 +356,9 @@ export function MapView(props: MapViewProps) {
         {currentLocation && (
           <Marker
             position={currentLocation}
+            clickable={false}
             customIcon={{
-              content: <CurrentLocationMarker />,
+              content: <ExploreCurrentLocationPin />,
               align: 'center',
             }}
           />
@@ -399,189 +378,36 @@ export function MapView(props: MapViewProps) {
             />
           ))}
 
-        {/* 개별/클러스터 마커 (줌레벨 13~) */}
-        {showBusinessMarkers &&
-          clusters.map((feature) => {
-            const [lng, lat] = feature.geometry.coordinates as [number, number];
-
-            // 클러스터링 마커
-            if (feature.properties.cluster) {
-              const cluster = feature as MapCluster;
-              const { cluster_id, point_count } = cluster.properties;
-
-              const clusterData = clusterLeavesById.get(cluster_id);
-              const leaves = clusterData?.leaves ?? [];
-              const firstLeaf = leaves[0];
-              if (!firstLeaf?.properties?.marker) return null;
-              const hasVerified = clusterData?.hasVerified ?? false;
-
-              // 현재 활성화된 마커가 해당 클러스터에 포함되어 있다면 그 마커를 대표로 표시
-              const activeLeaf = leaves.find((leaf) => leaf.properties.marker.id === activeMarkerId);
-              const representative = activeLeaf ? activeLeaf.properties.marker : firstLeaf.properties.marker;
-
-              return (
-                <MapMarker
-                  key={`cluster-${cluster_id}`}
-                  position={{ lat, lng }}
-                  onClick={() => handleClusterClick({ id: cluster_id, coord: { lat, lng } })}
-                  selected={representative.id === activeMarkerId}
-                  customIcon={{
-                    content: (
-                      <div className='relative flex flex-col items-center'>
-                        <ClusterBubbleMarker
-                          title={representative.title}
-                          distance={representative.dist}
-                          bookmarked={representative.bookmarked}
-                          hasMemo={!!representative.memo}
-                          hasVerified={hasVerified}
-                          totalCount={point_count}
-                          selected={representative.id === activeMarkerId}
-                        />
-                      </div>
-                    ),
-                  }}
-                />
-              );
-            }
-
-            // 개별 마커(Point)
-            const point = feature as MapPoint;
-            const { marker, markerId } = point.properties;
-
-            const isSelected = markerId === activeMarkerId;
-
-            return (
-              <MapMarker
-                key={markerId}
-                position={marker.coords}
-                onClick={() => handleMarkerClick(marker)}
-                selected={isSelected}
-                customIcon={{
-                  content: !isClusteringZoom(mapState.zoom) ? (
-                    // Low/Medium Zoom (< 15): 일반 마커 노출
-                    isSelected ? (
-                      <PlaceBubbleMarker
-                        title={marker.title}
-                        distance={marker.dist}
-                        selected={true}
-                        bookmarked={marker.bookmarked}
-                        hasMemo={!!marker.memo}
-                        verified={marker.verified}
-                      />
-                    ) : marker.bookmarked || !!marker.memo ? (
-                      <BaseBubbleMarker
-                        bookmarked={marker.bookmarked}
-                        hasMemo={!!marker.memo}
-                        verified={marker.verified}
-                      />
-                    ) : (
-                      <DotMarker verified={marker.verified} />
-                    )
-                  ) : // High Zoom (>= 15): 상세 마커(PlaceBubble) 노출
-                  marker.verified ? (
-                    <VerifiedBubbleMarker
-                      title={marker.title}
-                      distance={marker.dist}
-                      selected={isSelected}
-                      bookmarked={marker.bookmarked}
-                      hasMemo={!!marker.memo}
-                    />
-                  ) : (
-                    <PlaceBubbleMarker
-                      title={marker.title}
-                      distance={marker.dist}
-                      selected={isSelected}
-                      bookmarked={marker.bookmarked}
-                      hasMemo={!!marker.memo}
-                    />
-                  ),
-                }}
-              />
-            );
-          })}
-
-        {/* 선택된 클러스터의 콜아웃 오버레이 */}
-        {selectedClusterData && (
-          <MapMarker
-            position={selectedClusterData.coord}
-            clickable={false}
-            selected={true}
-            offset={CALLOUT_Z_INDEX_OFFSET}
-            customIcon={{
-              content: (
-                <div className='relative flex flex-col items-center'>
-                  <div className='absolute bottom-full'>
-                    <CalloutOverlay
-                      items={selectedClusterData.items}
-                      totalCount={selectedClusterData.pointCount}
-                      hasVerified={selectedClusterData.items.some((item) => item.verified)}
-                      onItemClick={(item) => {
-                        setSelectedClusterId(null);
-                        dispatch({ type: 'CENTER_CHANGED', center: selectedClusterData.coord });
-                        onOpenCard?.(item);
-                      }}
-                    />
-                  </div>
-                  {/* 클러스터 마커의 높이 */}
-                  <div className='w-x10 h-[62px]' />
-                </div>
-              ),
-              align: 'bottom-center',
+        {visiblePins.map(({ key, item, items, isGroup, state, appearance }) => (
+          <Marker
+            key={key}
+            position={item.coords}
+            zIndex={100 - PIN_PRIORITY[state]}
+            onClick={() => {
+              if (isGroup) {
+                onOpenAddressGroup?.(key);
+                return;
+              }
+              handleMarkerClick(item);
             }}
-          />
-        )}
-
-        {/* 정확한 업체가 있을 때 */}
-        {showBusinessMarkers && exact && (
-          <MapMarker
-            key={exact.id}
-            position={exact.coords}
-            onClick={() => handleMarkerClick(exact)}
-            selected={exact.id === activeMarkerId}
             customIcon={{
-              content: !isClusteringZoom(mapState.zoom) ? (
-                // Low/Medium Zoom (< 15): 일반 마커 노출
-                exact.id === activeMarkerId ? (
-                  <PlaceBubbleMarker
-                    title={exact.title}
-                    distance={exact.dist}
-                    selected={true}
-                    bookmarked={exact.bookmarked}
-                    hasMemo={!!exact.memo}
-                    verified={exact.verified}
-                  />
-                ) : exact.bookmarked || !!exact.memo ? (
-                  <BaseBubbleMarker bookmarked={exact.bookmarked} hasMemo={!!exact.memo} verified={exact.verified} />
-                ) : (
-                  <DotMarker verified={exact.verified} />
-                )
-              ) : // High Zoom (>= 15): 상세 마커(PlaceBubble) 노출
-              exact.verified ? (
-                <VerifiedBubbleMarker
-                  title={exact.title}
-                  distance={exact.dist}
-                  selected={exact.id === activeMarkerId}
-                  bookmarked={exact.bookmarked}
-                  hasMemo={!!exact.memo}
-                />
+              content: isGroup ? (
+                <KindergartenCountPin count={items.length} appearance={appearance} fontFamily={labelMeasurement?.fontFamily} />
               ) : (
-                <PlaceBubbleMarker
-                  title={exact.title}
-                  distance={exact.dist}
-                  selected={exact.id === activeMarkerId}
-                  bookmarked={exact.bookmarked}
-                  hasMemo={!!exact.memo}
-                />
+                <KindergartenPin item={item} appearance={appearance} fontFamily={labelMeasurement?.fontFamily} />
               ),
+              align: PIN_LAYOUTS[appearance].align,
             }}
           />
-        )}
+        ))}
 
         {/* 개발용 BBox 디버깅 - 개발 환경에서만 표시 */}
         {process.env.NODE_ENV === 'development' && (
-          <BBoxDebug serverBounds={geoBounds} viewportBounds={mapState.viewportBounds} map={map.current} />
+          <BBoxDebug serverBounds={geoBounds} viewportBounds={mapState.viewportBounds} map={loadedMap} />
         )}
       </NaverMap>
     </>
   );
 }
+
+export { MapView };

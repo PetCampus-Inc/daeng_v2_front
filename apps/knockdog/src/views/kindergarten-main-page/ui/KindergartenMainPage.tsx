@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { overlay } from 'overlay-kit';
@@ -13,22 +13,25 @@ import {
   ResearchFAB,
   DisplayFilterProvider,
   useDisplayFilterContext,
+  useFilteredSearchList,
+  groupKindergartenPins,
 } from '@features/kindergarten-map';
 import { RequiredTermsConsentSheetHost } from '@features/required-terms-consent';
 import {
   FilterBottomSheet,
   KindergartenItemSheet,
+  KindergartenList,
   KindergartenListSheet,
   SearchHeader,
 } from '@features/kindergarten-list';
-import { KindergartenList } from '@features/kindergarten-list/ui/KindergartenList';
 import { SearchStateProvider, useSearchMachine } from '@features/kindergarten-map/model/useSearchMachine';
 import { getRegionLevel } from '@features/kindergarten-map/lib/markers';
 import type { BoundsSnapshot } from '@features/kindergarten-map/lib/searchMachine';
 import { boundsSnapshotToBounds, toBoundsSnapshot } from '@features/kindergarten-map/lib/bounds';
 import type { FilterCategory, KindergartenListItem } from '@entities/kindergarten';
 import { getLocationPermission, isEqualCoord, requestLocationPermission, useBottomSheetSnapIndex } from '@shared/lib';
-import { useBasePointType, useMarkerState } from '@shared/store';
+import { useBasePointType } from '@shared/store';
+import { useNativeBackToClose } from '@shared/lib/bridge';
 
 export default function KindergartenMainPage() {
   return (
@@ -40,7 +43,13 @@ export default function KindergartenMainPage() {
   );
 }
 
+type MapSheet =
+  | { type: 'address'; key: string }
+  | { type: 'detail'; item: KindergartenListItem };
+
 function KindergartenMainPageContent() {
+  const [mapSheet, setMapSheet] = useState<MapSheet | null>(null);
+  const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
   const mapRef = useRef<naver.maps.Map | null>(null);
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
@@ -48,9 +57,20 @@ function KindergartenMainPageContent() {
   const { isOnlyBookmarked, isOnlyMemoed, isOnlyVerified, toggleBookmarked, toggleMemoed, toggleVerified } =
     useDisplayFilterContext();
 
-  const { setActiveMarker } = useMarkerState();
+  const { searchList, exact, isFilterActive } = useFilteredSearchList();
+  const pinGroups = useMemo(() => groupKindergartenPins(searchList, exact), [searchList, exact]);
+  const addressGroup =
+    mapSheet?.type === 'address' ? pinGroups.find(({ key, items }) => key === mapSheet.key && items.length > 1) : null;
+  const detailItem = mapSheet?.type === 'detail' ? mapSheet.item : null;
+  if (mapSheet?.type === 'address' && !addressGroup) setMapSheet(null);
   const { isFullExtended, setSnapIndex } = useBottomSheetSnapIndex();
   const { selectedBaseType } = useBasePointType();
+
+  const closeAddressGroup = () => {
+    setMapSheet(null);
+    setSnapIndex(0);
+  };
+  useNativeBackToClose(!!addressGroup, closeAddressGroup);
 
   /**
    * 페이지 진입시 위치 권한 확인 및 요청
@@ -115,28 +135,15 @@ function KindergartenMainPageContent() {
   };
 
   const handleOpenCard = (item: KindergartenListItem) => {
-    const itemId = item.id;
+    if (addressGroup) setSnapIndex(0);
+    setSelectedMarkerId(item.id);
+    setMapSheet({ type: 'detail', item });
+  };
 
-    if (useMarkerState.getState().activeMarkerId === itemId) {
-      return;
-    }
-
-    setActiveMarker(itemId);
-
-    overlay.open(({ isOpen, unmount }) => (
-      <KindergartenItemSheet
-        key={itemId}
-        isOpen={isOpen}
-        onClose={() => {
-          if (useMarkerState.getState().activeMarkerId === itemId) {
-            setActiveMarker(null);
-          }
-          unmount();
-        }}
-        {...item}
-        position={{ lng: committedState.refPoint?.lng ?? 0, lat: committedState.refPoint?.lat ?? 0 }}
-      />
-    ));
+  const handleOpenAddressGroup = (key: string) => {
+    setSelectedMarkerId(null);
+    setMapSheet({ type: 'address', key });
+    setSnapIndex(1);
   };
 
   const handleOpenFilter = (category: FilterCategory) => {
@@ -160,7 +167,16 @@ function KindergartenMainPageContent() {
 
   return (
     <>
-      <MapView ref={mapRef} onOpenCard={handleOpenCard} />
+      <MapView
+        ref={mapRef}
+        exact={exact}
+        pinGroups={pinGroups}
+        isFilterActive={isFilterActive}
+        selectedMarkerId={selectedMarkerId}
+        onOpenCard={handleOpenCard}
+        onOpenAddressGroup={handleOpenAddressGroup}
+        onMapClick={addressGroup ? closeAddressGroup : undefined}
+      />
 
       {committedState.query.trim().length > 0 ? (
         <SearchHeader query={committedState.query} />
@@ -207,6 +223,9 @@ function KindergartenMainPageContent() {
       </div>
 
       <KindergartenListSheet
+        addressGroupCount={addressGroup?.items.length}
+        hidden={!!detailItem}
+        onCollapse={addressGroup ? () => setMapSheet(null) : undefined}
         fabSlot={
           <div className='px-x4 absolute -top-[50px] flex w-full items-center justify-center'>
             <Float placement='top-start' offsetX='x4'>
@@ -217,18 +236,50 @@ function KindergartenMainPageContent() {
               <CurrentLocationDisplayFAB />
             </div>
             <Float placement='top-end' offsetX='x4'>
-              <ListFAB onClick={() => setSnapIndex(2)} />
+              <ListFAB
+                onClick={() => {
+                  setMapSheet(null);
+                  setSnapIndex(2);
+                }}
+              />
             </Float>
           </div>
         }
       >
         <KindergartenList
-          onOpenFilter={handleOpenFilter}
-          onClearFilters={() => dispatch({ type: 'CLEAR_FILTERS' })}
+          onOpenFilter={(category) => {
+            if (addressGroup) closeAddressGroup();
+            handleOpenFilter(category);
+          }}
+          onClearFilters={() => {
+            if (addressGroup) closeAddressGroup();
+            dispatch({ type: 'CLEAR_FILTERS' });
+          }}
+          addressGroup={
+            addressGroup
+              ? {
+                  items: addressGroup.items,
+                  onSelect: (item) => {
+                    dispatch({ type: 'CENTER_CHANGED', center: item.coords });
+                    handleOpenCard(item);
+                  },
+                }
+              : undefined
+          }
           selectedFilters={committedState.filters}
           region={searchParams?.get('region')}
         />
       </KindergartenListSheet>
+
+      {detailItem && (
+        <KindergartenItemSheet
+          key={detailItem.id}
+          {...detailItem}
+          isOpen
+          onClose={() => setMapSheet(null)}
+          position={{ lng: committedState.refPoint?.lng ?? 0, lat: committedState.refPoint?.lat ?? 0 }}
+        />
+      )}
 
       <RequiredTermsConsentSheetHost />
     </>
