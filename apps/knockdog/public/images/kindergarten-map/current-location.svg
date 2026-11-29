@@ -1,0 +1,34 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="51.2" height="51.2" viewBox="0 0 51.2 51.2" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Map_Current Spot" filter="url(#filter0_d_0_70)">
+<g clip-path="url(#clip0_0_70)">
+<rect x="17.6" y="17.6" width="16" height="16" rx="8" fill="white"/>
+<g id="dot" filter="url(#filter1_d_0_70)">
+<circle cx="25.6" cy="25.6" r="4.41016" fill="#1890FF"/>
+</g>
+</g>
+</g>
+<defs>
+<filter id="filter0_d_0_70" x="0" y="0" width="51.2" height="51.2" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feMorphology radius="7" operator="dilate" in="SourceAlpha" result="effect1_dropShadow_0_70"/>
+<feOffset/>
+<feGaussianBlur stdDeviation="5.3"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0.533333 0 0 0 0 1 0 0 0 0.36 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_70"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_70" result="shape"/>
+</filter>
+<filter id="filter1_d_0_70" x="15.1898" y="17.1898" width="20.8203" height="20.8203" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="2"/>
+<feGaussianBlur stdDeviation="3"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.16 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_70"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_70" result="shape"/>
+</filter>
+<clipPath id="clip0_0_70">
+<rect x="17.6" y="17.6" width="16" height="16" rx="8" fill="white"/>
+</clipPath>
+</defs>
+</svg>
