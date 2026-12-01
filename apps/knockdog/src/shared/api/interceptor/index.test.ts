@@ -39,9 +39,9 @@ function expiredTokenRequest() {
   });
 }
 
-function unauthorizedResponse(code: string) {
+function unauthorizedResponse(code: string, status = 401) {
   return new Response(JSON.stringify({ code }), {
-    status: 401,
+    status,
     headers: { 'Content-Type': 'application/json' },
   });
 }
@@ -106,7 +106,10 @@ describe('tokenRefreshInterceptor', () => {
 
     await tokenRefreshInterceptor(expiredTokenRequest(), {} as never, response);
 
-    expect(logout).toHaveBeenCalledWith({ notifyServer: false });
+    expect(logout).toHaveBeenCalledWith({
+      notifyServer: false,
+      cause: { stage: 'refresh', code: TOKEN_ERROR_CODE.EXPIRED_REFRESH_TOKEN, status: 401, apiPath: '/api/v0/users/me' },
+    });
     expect(navigateToLogin).toHaveBeenCalledOnce();
   });
 
@@ -118,11 +121,14 @@ describe('tokenRefreshInterceptor', () => {
 
     await tokenRefreshInterceptor(expiredTokenRequest(), {} as never, response);
 
-    expect(logout).toHaveBeenCalledWith({ notifyServer: false });
+    expect(logout).toHaveBeenCalledWith({
+      notifyServer: false,
+      cause: { stage: 'refresh', code: TOKEN_ERROR_CODE.REFRESH_TOKEN_MISSING, status: 400, apiPath: '/api/v0/users/me' },
+    });
     expect(navigateToLogin).toHaveBeenCalledOnce();
   });
 
-  it('REFRESH_TOKEN_MISSING 외의 세션 코드는 HTTP 400이면 로그아웃하지 않는다', async () => {
+  it('갱신 응답의 HTTP 400 INVALID_TOKEN은 로그아웃하지 않는다', async () => {
     const response = unauthorizedResponse(TOKEN_ERROR_CODE.EXPIRED_TOKEN);
     retryWithTokenRefresh.mockRejectedValueOnce(new ApiError(400, TOKEN_ERROR_CODE.INVALID_TOKEN, '유효하지 않은 토큰'));
 
@@ -130,5 +136,39 @@ describe('tokenRefreshInterceptor', () => {
 
     expect(logout).not.toHaveBeenCalled();
     expect(navigateToLogin).not.toHaveBeenCalled();
+  });
+
+  it('인증된 요청의 400 TOKEN_MISSING을 한 번만 처리한다', async () => {
+    await Promise.all(Array.from({ length: 2 }, () =>
+      tokenRefreshInterceptor(
+        expiredTokenRequest(),
+        {} as never,
+        unauthorizedResponse(TOKEN_ERROR_CODE.TOKEN_MISSING, 400)
+      )
+    ));
+
+    expect(logout).toHaveBeenCalledExactlyOnceWith({
+      notifyServer: false,
+      cause: { stage: 'protected_request', code: TOKEN_ERROR_CODE.TOKEN_MISSING, status: 400, apiPath: '/api/v0/users/me' },
+    });
+    expect(navigateToLogin).toHaveBeenCalledOnce();
+  });
+
+  it('인증 헤더 없는 요청의 토큰 누락과 일반 HTTP 400은 세션을 유지한다', async () => {
+    await tokenRefreshInterceptor(
+      new Request(`${API_BASE_URL}/api/v0/auth/refresh`),
+      {} as never,
+      unauthorizedResponse(TOKEN_ERROR_CODE.TOKEN_MISSING, 400)
+    );
+    await tokenRefreshInterceptor(expiredTokenRequest(), {} as never, unauthorizedResponse('VALIDATION_FAILED', 400));
+
+    expect(logout).not.toHaveBeenCalled();
+    expect(navigateToLogin).not.toHaveBeenCalled();
+  });
+
+  it('메시지가 없는 토큰 누락 응답도 서버 오류 코드를 유지한다', async () => {
+    const response = unauthorizedResponse(TOKEN_ERROR_CODE.TOKEN_MISSING, 400);
+    await expect(transformErrorInterceptor(new HTTPError(response, expiredTokenRequest(), {} as never)))
+      .rejects.toMatchObject({ status: 400, code: TOKEN_ERROR_CODE.TOKEN_MISSING });
   });
 });

@@ -24,4 +24,8 @@ const TOKEN_ERROR_CODE = {
   UNAUTHORIZED_REQUEST: 'UNAUTHORIZED_REQUEST',
 } as const;
 
-export { LOGIN_ERROR_CODE, TOKEN_ERROR_CODE };
+const isMissingTokenError = (status: number, code: string) =>
+  (status === 400 || status === 401) &&
+  (code === TOKEN_ERROR_CODE.TOKEN_MISSING || code === TOKEN_ERROR_CODE.REFRESH_TOKEN_MISSING);
+
+export { LOGIN_ERROR_CODE, TOKEN_ERROR_CODE, isMissingTokenError };

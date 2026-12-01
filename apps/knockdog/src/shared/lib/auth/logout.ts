@@ -1,3 +1,6 @@
+import * as Sentry from '@sentry/nextjs';
+
+import { ApiError } from '@shared/api/model/error';
 import { postLogout } from '@shared/api';
 import { eventBus, tokenUtils } from '@shared/utils';
 import { useUserStore } from '@entities/user';
@@ -21,9 +24,19 @@ interface LogoutOptions {
    * 401 인터셉터에서 다시 401이 발생하는 순환을 방지합니다.
    */
   notifyServer?: boolean;
+  cause?: {
+    stage: 'protected_request' | 'refresh';
+    code: string;
+    status: number;
+    apiPath: string;
+  };
 }
 
-const logout = async ({ notifyServer = true }: LogoutOptions = {}) => {
+const performLogout = async ({ notifyServer = true, cause }: LogoutOptions) => {
+  const userId = useUserStore.getState().user?.userId;
+  const screenPath = typeof window === 'undefined' ? undefined : window.location.pathname;
+  let serverResult = notifyServer ? 'pending' : 'skipped';
+  let serverError: ApiError | undefined;
   beginPushDeviceLogout();
 
   try {
@@ -37,18 +50,55 @@ const logout = async ({ notifyServer = true }: LogoutOptions = {}) => {
     // 서버가 인증된 세션과 기기 등록의 소유 관계를 검증하고 함께 해제한다.
     // 다른 계정의 등록값은 절대 현재 세션의 로그아웃 body에 넣지 않는다.
     if (notifyServer) {
-      await postLogout(pushDeviceId ? { pushDeviceId } : undefined);
+      try {
+        await postLogout(pushDeviceId ? { pushDeviceId } : undefined);
+        serverResult = 'succeeded';
+      } catch (error) {
+        serverResult = 'failed';
+        if (error instanceof ApiError) serverError = error;
+        throw error;
+      }
     }
 
     // 네트워크 실패 시에는 다음 동일 계정 로그인에서 기기 등록을 재동기화할 수 있도록 보존한다.
     // 세션이 이미 무효화된 경우에는 다른 계정에 등록 정보가 이어지지 않도록 제거한다.
     clearPushDeviceRegistration(currentUserId);
   } finally {
-    // 로그아웃 API가 실패해도 로그아웃 처리
-    tokenUtils.removeAccessToken();
-    eventBus.publish('auth:logout');
-    endPushDeviceLogout();
+    const reason = cause ? 'session_invalid' : 'user_requested';
+    try {
+      Sentry.captureMessage(`auth.logout: ${cause?.code ?? reason}`, {
+        level: cause || serverResult === 'failed' ? 'warning' : 'info',
+        user: userId == null ? undefined : { id: String(userId) },
+        tags: {
+          auth_event: 'logout',
+          logout_reason: reason,
+          logout_stage: cause?.stage ?? 'manual',
+          server_result: serverResult,
+          ...(cause && { error_code: cause.code, http_status: String(cause.status) }),
+        },
+        extra: {
+          screen_path: screenPath,
+          cleanup_at: new Date().toISOString(),
+          api_path: cause?.apiPath,
+          logout_api_error_code: serverError?.code,
+          logout_api_http_status: serverError?.status,
+        },
+      });
+    } finally {
+      tokenUtils.removeAccessToken();
+      eventBus.publish('auth:logout');
+      endPushDeviceLogout();
+    }
   }
+};
+
+let pendingLogout: Promise<void> | undefined;
+
+const logout = (options: LogoutOptions = {}) => {
+  pendingLogout ??= performLogout(options).finally(() => {
+    pendingLogout = undefined;
+  });
+  return pendingLogout;
 };
 
 export { logout };

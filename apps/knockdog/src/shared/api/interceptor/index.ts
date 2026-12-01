@@ -4,7 +4,7 @@ import { retryWithTokenRefresh } from './retryWithTokenRefresh';
 
 import { ApiError } from '../model/error';
 import { REQUEST_FAILED_MESSAGE } from '../config/messages';
-import { TOKEN_ERROR_CODE } from '../model/constant/authErrorCode';
+import { TOKEN_ERROR_CODE, isMissingTokenError } from '../model/constant/authErrorCode';
 
 import { tokenUtils } from '@shared/utils';
 import { navigateToLogin } from '@shared/lib/bridge';
@@ -21,25 +21,43 @@ const LOGOUT_PATH_PATTERN = /\/auth\/logout$/;
 const INVALID_SESSION_CODES = new Set<string>([
   TOKEN_ERROR_CODE.EXPIRED_REFRESH_TOKEN,
   TOKEN_ERROR_CODE.INVALID_TOKEN,
-  TOKEN_ERROR_CODE.REFRESH_TOKEN_MISSING,
   TOKEN_ERROR_CODE.UNAUTHORIZED_REQUEST,
   TOKEN_ERROR_CODE.TOKEN_VERIFICATION_FAILED,
 ]);
 
 /**
  * 세션을 끝내야 하는 오류인지 확인한다.
- * 서버가 `REFRESH_TOKEN_MISSING`은 HTTP 400으로 내려주므로 이 코드만 400도 인정하고,
- * 나머지 코드는 401만 인정한다.
+ * 토큰 누락은 HTTP 400으로도 반환될 수 있다.
  */
 const isInvalidSessionError = (error: unknown): error is ApiError => {
-  if (!(error instanceof ApiError) || !INVALID_SESSION_CODES.has(error.code)) return false;
-
-  return error.status === 401 || (error.status === 400 && error.code === TOKEN_ERROR_CODE.REFRESH_TOKEN_MISSING);
+  return error instanceof ApiError && isInvalidSessionResponse(error.status, error.code);
 };
 
-const logoutInvalidSession = async () => {
-  await (await getLogout())({ notifyServer: false });
-  await navigateToLogin();
+const isInvalidSessionResponse = (status: number, code: string) =>
+  isMissingTokenError(status, code) || (status === 401 && INVALID_SESSION_CODES.has(code));
+
+let pendingSessionLogout: Promise<void> | undefined;
+
+const logoutInvalidSession = async (
+  request: Request,
+  status: number,
+  code: string,
+  stage: 'protected_request' | 'refresh'
+) => {
+  pendingSessionLogout ??= getLogout()
+    .then(async (logout) => {
+      if (isStaleOrUnauthenticatedRequest(request)) return;
+
+      await logout({
+        notifyServer: false,
+        cause: { status, code, stage, apiPath: new URL(request.url).pathname },
+      });
+      await navigateToLogin();
+    })
+    .finally(() => {
+      pendingSessionLogout = undefined;
+    });
+  await pendingSessionLogout;
 };
 
 /**
@@ -118,8 +136,9 @@ const tokenRefreshInterceptor = async (
   _options: NormalizedOptions,
   response: Response
 ): Promise<Response> => {
-  // 401 에러가 아니라면 그대로 반환
-  if (response.status !== 401) return response;
+  if (response.status !== 401 && response.status !== 400) return response;
+  // 로그아웃 API 실패는 진행 중인 로그아웃의 finally에서 처리한다.
+  if (LOGOUT_PATH_PATTERN.test(new URL(request.url).pathname)) return response;
 
   // 로그아웃 후 남아 있던 탭 WebView의 요청, 또는 새 로그인 전의 요청은
   // 현재 세션과 토큰이 다르다. 이 응답으로 새 세션을 정리하면 안 된다.
@@ -132,20 +151,20 @@ const tokenRefreshInterceptor = async (
     return response;
   }
 
-  if (code === TOKEN_ERROR_CODE.EXPIRED_TOKEN) {
+  if (response.status === 401 && code === TOKEN_ERROR_CODE.EXPIRED_TOKEN) {
     try {
       return await retryWithTokenRefresh(request);
     } catch (error) {
       if (isInvalidSessionError(error)) {
-        await logoutInvalidSession();
+        await logoutInvalidSession(request, error.status, error.code, 'refresh');
       }
 
       return response;
     }
   }
 
-  if (INVALID_SESSION_CODES.has(code)) {
-    await logoutInvalidSession();
+  if (isInvalidSessionResponse(response.status, code)) {
+    await logoutInvalidSession(request, response.status, code, 'protected_request');
   }
 
   return response;
@@ -168,10 +187,12 @@ const transformErrorInterceptor = async (error: HTTPError | TimeoutError) => {
     response &&
     typeof response === 'object' &&
     'code' in response &&
-    typeof response.code === 'string' &&
-    'message' in response &&
-    typeof response.message === 'string'
-      ? new ApiError(status, response.code, response.message)
+    typeof response.code === 'string'
+      ? new ApiError(
+          status,
+          response.code,
+          'message' in response && typeof response.message === 'string' ? response.message : REQUEST_FAILED_MESSAGE
+        )
       : new ApiError(status, 'UNKNOWN_ERROR', REQUEST_FAILED_MESSAGE);
 
   reportUnexpectedApiError(apiError, new URL(error.request.url).pathname);
