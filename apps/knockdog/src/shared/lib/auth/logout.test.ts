@@ -42,7 +42,7 @@ it('서버 요청이 실패해도 직접 로그아웃을 세션 정리 직전에
   await expect(first).rejects.toBe(error);
   await expect(second).rejects.toBe(error);
   expect(mocks.captureMessage).toHaveBeenCalledExactlyOnceWith(
-    'auth.logout: user_requested',
+    '[로그아웃] 기기 세션 정리 · 서버 로그아웃 요청 실패',
     expect.objectContaining({
       user: { id: '123' },
       tags: expect.objectContaining({ logout_reason: 'user_requested', server_result: 'failed' }),
@@ -63,10 +63,13 @@ it('토큰 갱신 실패의 서버 코드와 요청 경로를 자동 로그아�
 
   expect(mocks.postLogout).not.toHaveBeenCalled();
   expect(mocks.captureMessage).toHaveBeenCalledExactlyOnceWith(
-    'auth.logout: REFRESH_TOKEN_MISSING',
+    '[로그아웃] 세션 갱신 실패로 재로그인 필요 (REFRESH_TOKEN_MISSING, HTTP 400)',
     expect.objectContaining({
       tags: {
         auth_event: 'logout',
+        feature: 'logout',
+        stage: 'refresh',
+        user_impact: 'reauthentication_required',
         logout_reason: 'session_invalid',
         logout_stage: 'refresh',
         server_result: 'skipped',

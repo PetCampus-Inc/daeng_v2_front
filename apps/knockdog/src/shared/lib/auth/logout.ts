@@ -65,12 +65,20 @@ const performLogout = async ({ notifyServer = true, cause }: LogoutOptions) => {
     clearPushDeviceRegistration(currentUserId);
   } finally {
     const reason = cause ? 'session_invalid' : 'user_requested';
+    const title = cause
+      ? `[로그아웃] ${cause.stage === 'refresh' ? '세션 갱신' : '인증 필요 요청'} 실패로 재로그인 필요 (${cause.code}, HTTP ${cause.status})`
+      : serverResult === 'failed'
+        ? '[로그아웃] 기기 세션 정리 · 서버 로그아웃 요청 실패'
+        : '[로그아웃] 사용자 요청으로 세션 종료';
     try {
-      Sentry.captureMessage(`auth.logout: ${cause?.code ?? reason}`, {
+      Sentry.captureMessage(title, {
         level: cause || serverResult === 'failed' ? 'warning' : 'info',
         user: userId == null ? undefined : { id: String(userId) },
         tags: {
           auth_event: 'logout',
+          feature: 'logout',
+          stage: cause?.stage ?? (serverResult === 'failed' ? 'server_logout' : 'manual'),
+          user_impact: cause ? 'reauthentication_required' : 'local_session_ended',
           logout_reason: reason,
           logout_stage: cause?.stage ?? 'manual',
           server_result: serverResult,

@@ -66,8 +66,15 @@ describe('owner album upload reporting in the app WebView', () => {
       expect(mocks.request).toHaveBeenCalledWith(METHODS.putFileToPresignedUrl, expect.any(Object));
       expect(mocks.postAlbumPhotosCommit).not.toHaveBeenCalled();
       expect(mocks.openOwnerAlbumAlert).toHaveBeenCalledOnce();
-      expect(captureException).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
-        tags: { feature: 'album_upload', stage: 's3_upload', source: 'critical_flow' },
+      expect(captureException).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        message: '[앨범 업로드] 사진 전송 실패',
+      }), {
+        tags: {
+          feature: 'album_upload',
+          stage: 's3_upload',
+          user_impact: 'album_action_failed',
+          source: 'critical_flow',
+        },
       });
     } finally {
       unmount();

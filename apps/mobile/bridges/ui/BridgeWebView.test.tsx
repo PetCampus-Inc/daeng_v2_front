@@ -53,8 +53,16 @@ describe('WebView HTTP error reporting', () => {
   it('reports a 503 at the redirect destination once', () => {
     emitHttpStatus(503);
 
-    expect(captureException).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
-      tags: { source: 'webview-http' },
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      message: '[앱 웹 화면] 페이지 로드 실패 (HTTP 503)',
+    }), {
+      tags: {
+        source: 'webview-http',
+        feature: 'webview',
+        stage: 'page_load',
+        user_impact: 'page_load_failed',
+        http_status: '503',
+      },
       extra: { url: redirectedUrl, statusCode: 503 },
     });
   });
