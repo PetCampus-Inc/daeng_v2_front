@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Float, FloatingActionButton, Icon } from '@knockdog/ui';
 import { cn } from '@knockdog/ui/lib';
 import { useDisplayFilterContext, useFilteredSearchList, useSearchMachine } from '@features/kindergarten-map';
-import { FILTER_OPTIONS, type FilterCategory, type FilterOption, type KindergartenListItem as KindergartenResult } from '@entities/kindergarten';
+import { FILTER_OPTIONS, type FilterOption, type KindergartenListItem as KindergartenResult } from '@entities/kindergarten';
 import { LocationPermissionError, useBottomSheetSnapIndex, useGeolocationQuery } from '@shared/lib';
 import { toast } from '@shared/ui/toast';
 import { DelayedLoadingSpinner, LoadingSpinner } from '@shared/ui/loading-spinner';
@@ -22,13 +22,13 @@ const QUICK_FILTERS = [
   { option: 'SMALL_DOG_ONLY', label: '소형견' },
   { option: 'MEDIUM_LARGE_DOG_ONLY', label: '중대형견' },
   { option: 'STAY_24H', label: FILTER_OPTIONS.STAY_24H },
-  { option: 'OPEN_HOLIDAY', label: FILTER_OPTIONS.OPEN_HOLIDAY },
+  { option: undefined, label: '주말 영업' },
   { option: 'PICKDROP', label: FILTER_OPTIONS.PICKDROP },
   { option: 'OPEN_NOW', label: FILTER_OPTIONS.OPEN_NOW },
 ] as const;
 
 interface KindergartenListProps {
-  onOpenFilter: (category?: FilterCategory) => void;
+  onOpenFilter: () => void;
   selectedFilters: FilterOption[];
   onToggleFilter: (option: FilterOption) => void;
   addressGroup?: {
@@ -106,13 +106,14 @@ export function KindergartenList({ onOpenFilter, onToggleFilter, selectedFilters
   const { error: locationError } = useGeolocationQuery({ enabled: false });
   const isPermissionDenied = locationError instanceof LocationPermissionError;
   const isMapSearch = committedState.scope === 'bounds';
-  const isMapEmpty =
-    isMapSearch && !addressGroup && !isOnlyBookmarked && listQuery.isSuccess &&
+  const hasFilters = selectedFilters.length > 0;
+  const isAreaOrFilterEmpty =
+    (isMapSearch || hasFilters) && !addressGroup && !isOnlyBookmarked && listQuery.isSuccess &&
     !listQuery.isPlaceholderData && !listQuery.isFetching && !hasNextPage && totalCount === 0;
 
   useEffect(() => {
-    if (isMapEmpty) void setSnapIndex(2);
-  }, [isMapEmpty, setSnapIndex]);
+    if (isAreaOrFilterEmpty) void setSnapIndex(2);
+  }, [isAreaOrFilterEmpty, setSnapIndex]);
 
   const handleBookmarkClick = (id: string, bookmarked: boolean) => {
     mutate({ id, bookmarked }, {
@@ -193,15 +194,17 @@ export function KindergartenList({ onOpenFilter, onToggleFilter, selectedFilters
               >
                 <div className='gap-x1 pl-x2 pr-x4 inline-flex items-center whitespace-nowrap'>
                   {QUICK_FILTERS.map(({ option, label }) => {
-                    const isSelected = selectedFilters.includes(option);
+                      const isSelected = option != null && selectedFilters.includes(option);
                     return (
                       <FilterChip
                         variant='status'
-                        key={option}
+                        key={label}
                         activated={isSelected}
                         aria-pressed={isSelected}
                         type='button'
-                        onClick={() => onToggleFilter(option)}
+                        disabled={!option}
+                        className='disabled:opacity-60'
+                        onClick={() => option && onToggleFilter(option)}
                       >
                         {label}
                       </FilterChip>
@@ -240,8 +243,8 @@ export function KindergartenList({ onOpenFilter, onToggleFilter, selectedFilters
               </Fragment>
             ))}
           </div>
-        ) : isMapEmpty ? (
-          <NoSearchResultSection mapArea />
+        ) : isAreaOrFilterEmpty ? (
+          <NoSearchResultSection mapArea={isMapSearch} filtered={hasFilters} />
         ) : isPermissionDenied && !isOnlyBookmarked && !isMapSearch ? (
           <PermissionSection />
         ) : listQuery.isLoading && searchList.length === 0 && !exact ? (

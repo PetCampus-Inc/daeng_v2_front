@@ -28,7 +28,7 @@ import { getRegionLevel } from '@features/kindergarten-map/lib/markers';
 import { getMapCenter } from '@features/kindergarten-map/lib/map';
 import type { BoundsSnapshot } from '@features/kindergarten-map/lib/searchMachine';
 import { boundsSnapshotToBounds, toBoundsSnapshot } from '@features/kindergarten-map/lib/bounds';
-import type { FilterCategory, FilterOption, KindergartenListItem } from '@entities/kindergarten';
+import type { FilterOption, KindergartenListItem } from '@entities/kindergarten';
 import { getLocationPermission, isEqualCoord, requestLocationPermission, useBottomSheetSnapIndex } from '@shared/lib';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { useBasePointType } from '@shared/store';
@@ -66,7 +66,7 @@ function KindergartenMainPageContent() {
     mapSheet?.type === 'address' ? pinGroups.find(({ key, items }) => key === mapSheet.key && items.length > 1) : null;
   const detailItem = mapSheet?.type === 'detail' ? mapSheet.item : null;
   if (mapSheet?.type === 'address' && !addressGroup) setMapSheet(null);
-  const { isFullExtended, setSnapIndex } = useBottomSheetSnapIndex();
+  const { isCollapsed, isFullExtended, setSnapIndex } = useBottomSheetSnapIndex();
   const { selectedBaseType, setBaseType } = useBasePointType();
 
   useEffect(() => {
@@ -159,32 +159,33 @@ function KindergartenMainPageContent() {
     setSnapIndex(1);
   };
 
-  const handleOpenFilter = (category?: FilterCategory) => {
+  const handleApplyFilters = (filters: FilterOption[]) => {
+    if (addressGroup) setMapSheet(null);
+    dispatch(filters.length ? { type: 'FILTERS_CHANGED', filters } : { type: 'CLEAR_FILTERS' });
+    if (isCollapsed) void setSnapIndex(1);
+  };
+
+  const handleOpenFilter = () => {
     overlay.open(({ isOpen, close }) => (
       <FilterBottomSheet
         isOpen={isOpen}
         close={close}
-        bounds={boundsSnapshotToBounds(liveState.viewportBounds)}
+        bounds={boundsSnapshotToBounds(liveState.viewportBounds ?? committedState.searchBounds)}
         initialFilters={committedState.filters}
-        initialCategory={category}
-        onApply={(newFilters) => {
-          if (newFilters.length > 0) {
-            dispatch({ type: 'FILTERS_CHANGED', filters: newFilters });
-          } else {
-            dispatch({ type: 'CLEAR_FILTERS' });
-          }
-        }}
+        keyword={committedState.query}
+        refPoint={committedState.refPoint}
+        zoom={liveState.zoom}
+        onApply={handleApplyFilters}
       />
     ));
   };
 
   const handleToggleFilter = (option: FilterOption) => {
-    if (addressGroup) closeAddressGroup();
     const currentFilters = committedState.filters;
     const filters = currentFilters.includes(option)
       ? currentFilters.filter((filter) => filter !== option)
       : [...currentFilters, option];
-    dispatch(filters.length ? { type: 'FILTERS_CHANGED', filters } : { type: 'CLEAR_FILTERS' });
+    handleApplyFilters(filters);
   };
 
   return (
@@ -258,10 +259,7 @@ function KindergartenMainPageContent() {
         }
       >
         <KindergartenList
-          onOpenFilter={(category) => {
-            if (addressGroup) closeAddressGroup();
-            handleOpenFilter(category);
-          }}
+          onOpenFilter={handleOpenFilter}
           onToggleFilter={handleToggleFilter}
           addressGroup={
             addressGroup
