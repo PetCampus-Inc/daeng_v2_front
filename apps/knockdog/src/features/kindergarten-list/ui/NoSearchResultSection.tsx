@@ -3,12 +3,24 @@ import { EXTERNAL_LINKS } from '@shared/constants';
 import { useOpenExternalLink } from '@shared/lib/bridge';
 import Image from 'next/image';
 
-export function NoSearchResultSection() {
+export function NoSearchResultSection({ mapArea = false }: { mapArea?: boolean }) {
   const openExternalLink = useOpenExternalLink();
 
   const handleInformClick = () => {
     openExternalLink(EXTERNAL_LINKS.INFORM);
   };
+
+  if (mapArea) {
+    return (
+      <div className='px-x5 flex min-h-[266px] flex-1 flex-col items-center justify-center gap-x1 py-2 text-center'>
+        <div className='relative size-[190px] shrink-0' aria-hidden='true'>
+          <img src='/images/nearby-no-results.svg' alt='' className='absolute -left-[10.45px] top-[13px] max-w-none' />
+        </div>
+        <p className='h3-extrabold text-text-primary'>이 주변에 유치원이 없어요</p>
+        <p className='body1-regular text-text-tertiary'>지도를 이동하거나 확대 범위를 조절해 보세요.</p>
+      </div>
+    );
+  }
 
   return (
     <div className='flex h-full w-full items-center'>

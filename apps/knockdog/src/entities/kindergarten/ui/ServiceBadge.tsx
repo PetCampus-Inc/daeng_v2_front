@@ -7,6 +7,7 @@ const serviceBadgeVariants = cva(
       variant: {
         solid: 'bg-fill-secondary-700 text-text-primary-inverse [&>svg]:text-fill-secondary-100 border-transparent',
         outline: 'bg-fill-secondary-0 text-text-secondary border-line-200',
+        muted: 'bg-fill-secondary-100 text-text-secondary border-transparent',
       },
     },
   }

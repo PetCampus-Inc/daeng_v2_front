@@ -7,15 +7,16 @@ import { PICKUP, SERVICE_TAGS } from '../config/enum';
 interface ServiceBadgesTruncatedProps {
   serviceTags: (keyof typeof SERVICE_TAGS)[];
   pickupType: keyof typeof PICKUP;
+  compact?: boolean;
 }
 
-function ServiceBadgesTruncated({ serviceTags, pickupType }: ServiceBadgesTruncatedProps) {
+function ServiceBadgesTruncated({ serviceTags, pickupType, compact = false }: ServiceBadgesTruncatedProps) {
   const allBadges = [];
 
   if (!!pickupType && pickupType !== 'NONE') {
     allBadges.push(
-      <ServiceBadge key={`pickup-${pickupType}`} variant='solid'>
-        <Icon icon={pickupType === 'FREE_PICKUP' ? 'PickupFree' : 'PickupPaid'} className='size-x4' />
+      <ServiceBadge key={`pickup-${pickupType}`} variant={compact ? 'muted' : 'solid'}>
+        {!compact && <Icon icon={pickupType === 'FREE_PICKUP' ? 'PickupFree' : 'PickupPaid'} className='size-x4' />}
         {PICKUP[pickupType]}
       </ServiceBadge>
     );
@@ -25,21 +26,23 @@ function ServiceBadgesTruncated({ serviceTags, pickupType }: ServiceBadgesTrunca
     .filter((tag) => SERVICE_TAGS[tag])
     .forEach((tag) => {
       allBadges.push(
-        <ServiceBadge key={`service-${tag}`} variant='outline'>
+        <ServiceBadge key={`service-${tag}`} variant={compact ? 'muted' : 'outline'}>
           {SERVICE_TAGS[tag]}
         </ServiceBadge>
       );
     });
 
-  return <BadgeGroup>{allBadges}</BadgeGroup>;
+  return <BadgeGroup compact={compact}>{allBadges}</BadgeGroup>;
 }
 
 interface BadgeGroupProps {
   children: React.ReactNode[];
+  compact: boolean;
 }
 
 // Reference: https://primer.style/product/components/label-group/#truncated
-function BadgeGroup({ children }: BadgeGroupProps) {
+function BadgeGroup({ children, compact }: BadgeGroupProps) {
+  const visibleBadges = compact ? children.slice(0, 2) : children;
   const containerRef = useRef<HTMLUListElement>(null);
   const [visibilityMap, setVisibilityMap] = useState<Record<string, boolean>>({});
   const [buttonClientRect, setButtonClientRect] = useState<DOMRect>({
@@ -70,7 +73,8 @@ function BadgeGroup({ children }: BadgeGroupProps) {
     [buttonClientRect]
   );
 
-  const hiddenItemIds = Object.keys(visibilityMap).filter((key) => !visibilityMap[key]);
+  const hiddenItemIds = Object.keys(visibilityMap).filter((key) => Number(key) < visibleBadges.length && !visibilityMap[key]);
+  const hiddenCount = children.length - visibleBadges.length + hiddenItemIds.length;
 
   useEffect(() => {
     if (!containerRef.current || !children || children.length === 0) {
@@ -116,7 +120,7 @@ function BadgeGroup({ children }: BadgeGroupProps) {
 
   return (
     <ul ref={containerRef} className='gap-x1 flex flex-nowrap items-center overflow-hidden'>
-      {children.map((child, index) => (
+      {visibleBadges.map((child, index) => (
         <li
           key={index}
           data-index={index}
@@ -130,9 +134,9 @@ function BadgeGroup({ children }: BadgeGroupProps) {
       ))}
 
       {/* 외+n 표시 */}
-      {hiddenItemIds.length > 0 && (
+      {hiddenCount > 0 && (
         <span ref={moreButtonRef} className='caption1-semibold text-text-secondary shrink-0'>
-          외+{hiddenItemIds.length}
+          {compact ? '+' : '외+'}{hiddenCount}
         </span>
       )}
     </ul>

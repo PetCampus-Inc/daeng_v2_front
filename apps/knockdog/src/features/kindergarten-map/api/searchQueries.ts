@@ -27,6 +27,15 @@ interface AggregationQueryParams {
   state: SearchState;
 }
 
+const getSearchReference = ({ scope, refPoint, searchBounds }: SearchState) => {
+  if (refPoint || scope !== 'bounds' || !searchBounds) return refPoint;
+
+  return {
+    lat: (searchBounds.swLat + searchBounds.neLat) / 2,
+    lng: (searchBounds.swLng + searchBounds.neLng) / 2,
+  };
+};
+
 export const searchQueries = {
   keys: {
     all: () => ['kindergarten'] as const,
@@ -38,7 +47,7 @@ export const searchQueries = {
         params.state.searchedLevel,
         params.state.query,
         params.state.filters,
-        serializeCoords(params.state.refPoint),
+        serializeCoords(getSearchReference(params.state)),
         serializeBoundSnapshot(params.state.searchBounds),
         params.rank,
       ] as const,
@@ -50,7 +59,7 @@ export const searchQueries = {
         params.state.searchedLevel,
         params.state.query,
         params.state.filters,
-        serializeCoords(params.state.refPoint),
+        serializeCoords(getSearchReference(params.state)),
         serializeBoundSnapshot(params.state.searchBounds),
       ] as const,
   },
@@ -63,7 +72,7 @@ export const searchQueries = {
         getKindergartenSearchList({
           page: pageParam,
           size: 30,
-          refPoint: params.state.refPoint!,
+          refPoint: getSearchReference(params.state)!,
           zoomLevel: params.state.zoom,
           filters: params.state.filters.length > 0 ? params.state.filters : undefined,
           query: params.state.query || undefined,
@@ -71,7 +80,7 @@ export const searchQueries = {
           ...buildScopeParams(params.state),
         }),
       enabled:
-        isValidCoord(params.state.refPoint) &&
+        isValidCoord(getSearchReference(params.state)) &&
         Number.isFinite(params.state.zoom) &&
         params.state.zoom > 0 &&
         (params.state.scope === 'bounds' ? isValidBoundsSnapshot(params.state.searchBounds) : true),
@@ -97,14 +106,14 @@ export const searchQueries = {
       queryKey: [...searchQueries.keys.aggregation(params)],
       queryFn: () =>
         getKindergartenAggregation({
-          refPoint: params.state.refPoint!,
+          refPoint: getSearchReference(params.state)!,
           zoomLevel: params.state.zoom,
           filters: params.state.filters.length > 0 ? params.state.filters : undefined,
           query: params.state.query || undefined,
           ...buildScopeParams(params.state),
         }),
       enabled:
-        isValidCoord(params.state.refPoint) &&
+        isValidCoord(getSearchReference(params.state)) &&
         Number.isFinite(params.state.zoom) &&
         params.state.zoom > 0 &&
         (params.state.scope === 'bounds' ? isValidBoundsSnapshot(params.state.searchBounds) : true),

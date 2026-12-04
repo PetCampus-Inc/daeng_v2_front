@@ -1,40 +1,29 @@
-import { Icon } from '@knockdog/ui';
-import { CardBtnClipDefs } from './CardBtnClipDefs';
-import { BannerImageSlider } from './BannerImageSlider';
-import { KindergartenFeatureBadges } from './KindergartenFeatureBadges';
-import { ReviewRating, ServiceBadgesTruncated, type KindergartenListItem as KindergartenListItemType } from '@entities/kindergarten';
-import { useStackNavigation } from '@shared/lib/bridge';
+import { Icon, IconButton } from '@knockdog/ui';
+import { cn } from '@knockdog/ui/lib';
+import { ReviewRating, ServiceBadgesTruncated, type KindergartenListItem as KindergartenResult } from '@entities/kindergarten';
 import { useBottomSheetSnapIndex } from '@shared/lib';
+import { useStackNavigation } from '@shared/lib/bridge';
 
-interface KindergartenListItemProps extends KindergartenListItemType {
+import { BannerImageSlider } from './BannerImageSlider';
+
+const OPERATING_STATUSES = ['영업 전', '영업 중', '영업 종료', '오늘 휴무'];
+
+interface KindergartenListItemProps extends KindergartenResult {
   onSelect?: () => void;
   onBookmarkClick?: (id: string, bookmarked: boolean) => void;
 }
 
-export function KindergartenListItem({
-  id,
-  title,
-  banner,
-  ctg,
-  dist,
-  roadAddress,
-  businessStatus,
-  price,
-  serviceTags,
-  pickupType,
-  rating,
-  reviewCount,
-  verified,
-  attending,
-  memo,
-  bookmarked = false,
-  onBookmarkClick,
-  onSelect,
-}: KindergartenListItemProps) {
+const KindergartenListItem = ({
+  id, title, banner, ctg, dist, businessStatus, serviceTags, pickupType,
+  rating, reviewCount, verified, memo, bookmarked = false, onBookmarkClick, onSelect,
+}: KindergartenListItemProps) => {
   const { pushForResult } = useStackNavigation();
   const { setSnapIndex } = useBottomSheetSnapIndex();
+  const statusTitle = businessStatus?.title?.replace(/\s/g, '') ?? '';
+  const operatingStatus = OPERATING_STATUSES.find((label) => statusTitle.startsWith(label.replace(/\s/g, '')));
+  const hasRating = rating != null && reviewCount != null && Number.isFinite(rating) && Number.isFinite(reviewCount);
 
-  const handleClick = async () => {
+  const handleCardClick = async () => {
     if (onSelect) {
       onSelect();
       return;
@@ -47,104 +36,55 @@ export function KindergartenListItem({
   };
 
   return (
-    <div data-testid={onSelect ? `kindergarten-address-item-${id}` : undefined} onClick={handleClick} className='gap-x4 px-x4 py-x6 flex w-full flex-col items-center'>
-      {/* 이미지 컨테이너 */}
-      <div className='relative aspect-video w-full overflow-hidden'>
-        <BannerImageSlider id={id} name={title} slides={banner} />
-        <CardBtnClipDefs id={id} />
-        <div className='absolute top-2 left-2 z-10'>
-          <KindergartenFeatureBadges verified={verified} resident={attending} />
+    <article
+      data-testid={onSelect ? `kindergarten-address-item-${id}` : `kindergarten-list-item-${id}`}
+      className='gap-x3 py-x4 relative flex flex-col'
+    >
+      <button type='button' className='absolute inset-0 z-10 cursor-pointer' aria-label={title} onClick={handleCardClick} />
+      <div className='gap-x3 flex items-center'>
+        <BannerImageSlider name={title} slides={banner} onClick={handleCardClick} />
+        <div className='gap-x1 flex min-w-0 flex-1 flex-col'>
+          <div className='gap-x1 flex h-6 min-w-0 items-center pr-8'>
+            <h3 className='body1-extrabold text-text-primary max-w-[120px] min-w-0 truncate'>{title}</h3>
+            {verified && <Icon icon='Verified' aria-label='똑독 인증' className='size-[22px] shrink-0' />}
+          </div>
+          {(operatingStatus || hasRating) && (
+            <div className='gap-x1 body2-semibold text-text-secondary flex items-center'>
+              {operatingStatus && <span>{operatingStatus}</span>}
+              {operatingStatus && hasRating && <span aria-hidden='true'>·</span>}
+              <ReviewRating rating={rating} reviewCount={reviewCount} compact />
+            </div>
+          )}
+          <div className='gap-x1 body2-regular text-text-secondary flex min-w-0 items-center'>
+            {dist && <span className='body2-semibold shrink-0'>{dist}</span>}
+            {dist && ctg && <span aria-hidden='true'>·</span>}
+            <span className='truncate'>{ctg}</span>
+          </div>
+          <ServiceBadgesTruncated serviceTags={serviceTags} pickupType={pickupType} compact />
         </div>
-        {/* 북마크 버튼 */}
-        <button
-          aria-label='보관하기'
-          className='bg-bg-0 absolute top-0 right-0 z-10 flex h-[19.9%] min-h-8 w-[11.17%] min-w-8 items-center justify-center border-0 p-0'
-          style={{ clipPath: `url(#card-btn-${id})` }}
-          onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
-            event.stopPropagation();
-            onBookmarkClick?.(id, bookmarked);
-          }}
-        >
-          <Icon
-            icon={bookmarked ? 'BookmarkFill' : 'BookmarkLine'}
-            className={`size-x6 ${bookmarked ? 'text-fill-secondary-700' : 'text-fill-secondary-500'}`}
-          />
-        </button>
       </div>
 
-      {/* 컨텐츠 영역 */}
-      <div className='gap-x3 flex w-full flex-col'>
-        {/* 컨텐츠 상단 영역 */}
-        <div className='gap-x2 flex min-w-0 items-start justify-between self-stretch'>
-          {/* 타이틀 */}
-          <div className='flex min-w-0 flex-1 flex-col items-start justify-center gap-0.5'>
-            <h1 className='h2-extrabold text-text-primary w-full truncate'>
-              {onSelect ? (
-                <button
-                  type='button'
-                  className='block w-full truncate text-left'
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onSelect();
-                  }}
-                >
-                  {title}
-                </button>
-              ) : (
-                title
-              )}
-            </h1>
-            <div className='flex w-full min-w-0 items-center gap-x2'>
-              <p className='body2-semibold text-text-tertiary min-w-0 shrink truncate'>{ctg}</p>
-              <ReviewRating rating={rating} reviewCount={reviewCount} />
-            </div>
-          </div>
+      {onBookmarkClick && (
+        <IconButton
+          type='button'
+          icon={bookmarked ? 'BookmarkFill' : 'BookmarkLine'}
+          aria-label={bookmarked ? '저장 해제' : '저장하기'}
+          aria-pressed={bookmarked}
+          className={cn(
+            'absolute top-4 -right-1 z-20 h-6 w-8 [&_svg]:size-5',
+            bookmarked ? 'text-text-accent' : 'text-text-tertiary'
+          )}
+          onClick={() => onBookmarkClick(id, bookmarked)}
+        />
+      )}
+
+      {memo?.content && (
+        <div className='bg-fill-secondary-50 radius-r2 px-x2 py-1.5'>
+          <p className='body2-regular text-text-secondary line-clamp-2 break-words'>{memo.content}</p>
         </div>
-
-        {/* 영업 정보 및 주소 영역 */}
-        <div className='flex flex-col gap-y-1 self-stretch'>
-          <div className='grid grid-cols-[minmax(52px,max-content)_1fr] grid-rows-2 gap-x-2 gap-y-2 self-stretch'>
-            <span className='body2-extrabold text-text-accent col-start-1 row-start-1 overflow-hidden text-ellipsis whitespace-nowrap'>
-              {businessStatus.title}
-            </span>
-            <span className='body2-regular text-text-primary col-start-2 row-start-1 overflow-hidden text-ellipsis'>
-              {businessStatus.description}
-            </span>
-            <span className='body2-extrabold text-text-primary col-start-1 row-start-2 overflow-hidden text-ellipsis whitespace-nowrap'>
-              {dist}
-            </span>
-            <span className='body2-regular text-text-primary col-start-2 row-start-2 overflow-hidden text-ellipsis'>
-              {roadAddress}
-            </span>
-          </div>
-        </div>
-
-        {/* 메모가 없을 때는 주소와 하단 정보 영역을 구분한다. */}
-        {!memo && <div className='bg-line-100 flex h-px w-full items-center justify-center' />}
-
-        {/* 메모 영역 */}
-        {memo && (
-          <div className='bg-fill-secondary-100 px-x3 py-x4 gap-x1 radius-r2 flex w-full flex-col'>
-            <div className='gap-x1 flex items-center'>
-              <Icon icon='Note' className='size-x4 text-fill-secondary-600' />
-              <span className='caption1-extrabold text-primitive-neutral-700'>{memo.memoDate} 메모</span>
-            </div>
-            <p className='body2-regular text-text-primary line-clamp-2'>{memo.content}</p>
-          </div>
-        )}
-
-        {/* 하단 필터 + 가격 영역 */}
-        <div className='gap-x2 flex min-w-0 items-center justify-between self-stretch'>
-          {/* badge 영역 */}
-          <ServiceBadgesTruncated serviceTags={serviceTags} pickupType={pickupType} />
-
-          {/* 가격 영역 */}
-          <div className='gap-x1 flex shrink-0 items-center'>
-            <span className='body2-regular text-text-primary'>이용요금</span>
-            <span className='h3-extrabold text-text-primary'>{price.toLocaleString()}~</span>
-          </div>
-        </div>
-      </div>
-    </div>
+      )}
+    </article>
   );
-}
+};
+
+export { KindergartenListItem };

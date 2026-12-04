@@ -25,6 +25,7 @@ import {
 } from '@features/kindergarten-list';
 import { SearchStateProvider, useSearchMachine } from '@features/kindergarten-map/model/useSearchMachine';
 import { getRegionLevel } from '@features/kindergarten-map/lib/markers';
+import { getMapCenter } from '@features/kindergarten-map/lib/map';
 import type { BoundsSnapshot } from '@features/kindergarten-map/lib/searchMachine';
 import { boundsSnapshotToBounds, toBoundsSnapshot } from '@features/kindergarten-map/lib/bounds';
 import type { FilterCategory, FilterOption, KindergartenListItem } from '@entities/kindergarten';
@@ -66,7 +67,11 @@ function KindergartenMainPageContent() {
   const detailItem = mapSheet?.type === 'detail' ? mapSheet.item : null;
   if (mapSheet?.type === 'address' && !addressGroup) setMapSheet(null);
   const { isFullExtended, setSnapIndex } = useBottomSheetSnapIndex();
-  const { selectedBaseType } = useBasePointType();
+  const { selectedBaseType, setBaseType } = useBasePointType();
+
+  useEffect(() => {
+    if (selectedBaseType !== 'CURRENT') setBaseType('CURRENT');
+  }, [selectedBaseType, setBaseType]);
 
   const closeAddressGroup = () => {
     setMapSheet(null);
@@ -122,12 +127,9 @@ function KindergartenMainPageContent() {
     const zoomChanged = liveState.zoom !== searchState.zoom;
     if (zoomChanged) return true;
 
-    if (committedState.searchCenter && liveState.center) {
-      return !isEqualCoord(committedState.searchCenter, liveState.center);
-    }
-
-    return false;
-  }, [liveState, committedState.searchCenter, searchState.zoom]);
+    const searchCenter = getMapCenter({ center: committedState.searchCenter ?? searchState.center });
+    return !!liveState.center && !isEqualCoord(searchCenter, liveState.center);
+  }, [liveState, committedState.searchCenter, searchState.center, searchState.zoom]);
 
   /**
    * 재검색 핸들러
@@ -198,15 +200,10 @@ function KindergartenMainPageContent() {
         onMapClick={addressGroup ? closeAddressGroup : undefined}
       />
 
-      {committedState.query.trim().length > 0 ? (
+      {!isFullExtended && (committedState.query.trim().length > 0 ? (
         <SearchHeader query={committedState.query} />
       ) : (
-        <div
-          className={cn(
-            'absolute inset-x-0 top-0 z-50 pt-(--safe-area-inset-top,0px)',
-            isFullExtended && 'bg-fill-secondary-0'
-          )}
-        >
+        <div className='absolute inset-x-0 top-0 z-50 pt-(--safe-area-inset-top,0px)'>
           <div className='px-x4 pt-[18px] w-full'>
             <Link href={`/search${searchParams?.toString() ? `?${searchParams.toString()}` : ''}`} aria-label='검색창 열기' className='block w-full'>
               <div className='radius-r5 border-line-100 bg-fill-secondary-0 px-x4 gap-x2 flex h-[52px] items-center border shadow-[0_2px_6px_#0000001f]'>
@@ -218,6 +215,12 @@ function KindergartenMainPageContent() {
             </Link>
           </div>
         </div>
+      ))}
+
+      {!isFullExtended && !detailItem && shouldShowRefresh && (
+        <div className='absolute top-[calc(var(--safe-area-inset-top,0px)+86px)] left-1/2 z-40 -translate-x-1/2'>
+          <ResearchFAB onClick={handleRefresh} />
+        </div>
       )}
 
       <KindergartenListSheet
@@ -226,11 +229,6 @@ function KindergartenMainPageContent() {
         onCollapse={addressGroup ? () => setMapSheet(null) : undefined}
         fabSlot={
           <div className='pointer-events-none absolute inset-x-0 bottom-full h-0'>
-            {shouldShowRefresh && (
-              <div className='pointer-events-auto absolute bottom-[80px] left-1/2 -translate-x-1/2'>
-                <ResearchFAB onClick={handleRefresh} />
-              </div>
-            )}
             <div
               className='radius-full bg-primitive-orange-100 border-line-200 absolute bottom-4 left-4 flex size-12 items-center justify-center border shadow-[0_2px_6px_#0000001f]'
             >
@@ -265,10 +263,6 @@ function KindergartenMainPageContent() {
             handleOpenFilter(category);
           }}
           onToggleFilter={handleToggleFilter}
-          onClearFilters={() => {
-            if (addressGroup) closeAddressGroup();
-            dispatch({ type: 'CLEAR_FILTERS' });
-          }}
           addressGroup={
             addressGroup
               ? {
@@ -281,7 +275,6 @@ function KindergartenMainPageContent() {
               : undefined
           }
           selectedFilters={committedState.filters}
-          region={searchParams?.get('region')}
         />
       </KindergartenListSheet>
 

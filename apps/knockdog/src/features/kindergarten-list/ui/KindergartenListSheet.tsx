@@ -4,7 +4,8 @@ import { cn } from '@knockdog/ui/lib';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { useBottomSheetSnapIndex, useIsomorphicLayoutEffect } from '@shared/lib';
 
-const SNAP_POINTS = [80, 0.5, 1];
+const MID_SNAP_HEIGHT = 252;
+const SNAP_POINTS = [80, MID_SNAP_HEIGHT, 1];
 
 interface KindergartenListSheetProps {
   fabSlot: React.ReactNode;
@@ -38,7 +39,7 @@ export function KindergartenListSheet({ fabSlot, children, addressGroupCount, on
   return (
     <div
       ref={containerRef}
-      className='pointer-events-none absolute bottom-0 h-[calc(100%-72px-var(--safe-area-inset-top,0px))] w-full overflow-hidden'
+      className='pointer-events-none absolute bottom-0 h-[calc(100%-18px-var(--safe-area-inset-top,0px))] w-full overflow-hidden'
     >
       <BottomSheet.Root
         defaultOpen
@@ -53,9 +54,9 @@ export function KindergartenListSheet({ fabSlot, children, addressGroupCount, on
           <BottomSheet.Body
             data-testid='kindergarten-list-sheet'
             className={cn(
-              'pointer-events-auto absolute inset-x-0 flex h-full flex-col rounded-t-[24px] shadow-[0px_-2px_10px] shadow-black/6 focus-visible:outline-none',
+              'pointer-events-auto absolute inset-x-0 flex h-full max-h-none flex-col rounded-t-[24px] shadow-[0px_-2px_10px] shadow-black/6 focus-visible:outline-none',
               hidden && 'hidden',
-              isFullExtended && 'rounded-none shadow-none'
+              isFullExtended && 'shadow-none'
             )}
           >
             {!isFullExtended && fabSlot}
@@ -65,7 +66,7 @@ export function KindergartenListSheet({ fabSlot, children, addressGroupCount, on
             <BottomSheet.Title className='sr-only'>
               {addressGroupCount == null ? '강아지 유치원 목록' : `이 건물 유치원 ${addressGroupCount}곳`}
             </BottomSheet.Title>
-            <div className={cn('min-h-0', snapIndex === 1 ? 'h-[calc(50%-1.75rem)]' : 'flex-1')}>
+            <div className={cn('min-h-0', snapIndex === 1 ? 'h-[224px] shrink-0' : 'flex-1')}>
               {children}
             </div>
           </BottomSheet.Body>
