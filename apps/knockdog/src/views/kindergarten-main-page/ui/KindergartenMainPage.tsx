@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   CurrentLocationFAB,
   MapView,
+  ListFAB,
   ResearchFAB,
   DisplayFilterProvider,
   useDisplayFilterContext,
@@ -32,7 +33,7 @@ import type { FilterOption, KindergartenListItem } from '@entities/kindergarten'
 import { getLocationPermission, isEqualCoord, requestLocationPermission, useBottomSheetSnapIndex } from '@shared/lib';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { useBasePointType } from '@shared/store';
-import { openSystemSetting, useNativeBackToClose, useNativeTabBarDim } from '@shared/lib/bridge';
+import { openSystemSetting, useHideNativeTabBar, useNativeBackToClose, useNativeTabBarDim } from '@shared/lib/bridge';
 import { isNativeWebView } from '@shared/lib/device';
 import { toast } from '@shared/ui/toast';
 
@@ -56,6 +57,8 @@ function KindergartenMainPageContent() {
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
   const mapRef = useRef<naver.maps.Map | null>(null);
   const searchParams = useSearchParams();
+  const isSearchResult = searchParams.get('searchResult') === '1' || !!searchParams.get('query');
+  const hasSelectedRegion = !!searchParams.get('region');
   const queryClient = useQueryClient();
   const { liveState, committedState, searchState, dispatch } = useSearchMachine();
   const { isOnlyBookmarked, toggleBookmarked } = useDisplayFilterContext();
@@ -80,6 +83,7 @@ function KindergartenMainPageContent() {
   useNativeBackToClose(!!addressGroup && !isPermissionDialogOpen, closeAddressGroup);
   useNativeBackToClose(isPermissionDialogOpen, () => setIsPermissionDialogOpen(false));
   useNativeTabBarDim(isPermissionDialogOpen);
+  useHideNativeTabBar(isSearchResult);
 
   const handleSavedModeClick = () => {
     setMapSheet(null);
@@ -193,17 +197,23 @@ function KindergartenMainPageContent() {
       <MapView
         ref={mapRef}
         exact={exact}
+        hasSelectedRegion={hasSelectedRegion}
+        openExactAutomatically={!isSearchResult}
         pinGroups={pinGroups}
-        isFilterActive={isFilterActive}
+        isFilterActive={isFilterActive || isSearchResult}
         selectedMarkerId={selectedMarkerId}
         onOpenCard={handleOpenCard}
         onOpenAddressGroup={handleOpenAddressGroup}
         onMapClick={addressGroup ? closeAddressGroup : undefined}
       />
 
-      {!isFullExtended && (committedState.query.trim().length > 0 ? (
-        <SearchHeader query={committedState.query} />
-      ) : (
+      {isSearchResult && isFullExtended && !detailItem && (
+        <div aria-hidden='true' className='bg-bg-0 absolute inset-0 z-10' />
+      )}
+
+      {isSearchResult ? (
+        <SearchHeader query={committedState.query} full={isFullExtended} />
+      ) : !isFullExtended && (
         <div className='absolute inset-x-0 top-0 z-50 pt-(--safe-area-inset-top,0px)'>
           <div className='px-x4 pt-[18px] w-full'>
             <Link href={`/search${searchParams?.toString() ? `?${searchParams.toString()}` : ''}`} aria-label='검색창 열기' className='block w-full'>
@@ -216,7 +226,7 @@ function KindergartenMainPageContent() {
             </Link>
           </div>
         </div>
-      ))}
+      )}
 
       {!isFullExtended && !detailItem && shouldShowRefresh && (
         <div className='absolute top-[calc(var(--safe-area-inset-top,0px)+86px)] left-1/2 z-40 -translate-x-1/2'>
@@ -225,11 +235,17 @@ function KindergartenMainPageContent() {
       )}
 
       <KindergartenListSheet
+        searchResult={isSearchResult}
         addressGroupCount={addressGroup?.items.length}
         hidden={!!detailItem}
         onCollapse={addressGroup ? () => setMapSheet(null) : undefined}
         fabSlot={
           <div className='pointer-events-none absolute inset-x-0 bottom-full h-0'>
+            {isSearchResult && isCollapsed && (
+              <div className='pointer-events-auto absolute bottom-5 left-1/2 -translate-x-1/2'>
+                <ListFAB onClick={() => setSnapIndex(2)} />
+              </div>
+            )}
             <div
               className='radius-full bg-primitive-orange-100 border-line-200 absolute bottom-4 left-4 flex size-12 items-center justify-center border shadow-[0_2px_6px_#0000001f]'
             >
@@ -259,6 +275,7 @@ function KindergartenMainPageContent() {
         }
       >
         <KindergartenList
+          searchResult={isSearchResult}
           onOpenFilter={handleOpenFilter}
           onToggleFilter={handleToggleFilter}
           addressGroup={

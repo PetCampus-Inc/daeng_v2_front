@@ -33,4 +33,25 @@ const useNativeTabBarDim = (isDimmed: boolean) => {
   }, [bridge, isDimmed]);
 };
 
-export { useNativeTabBarDim };
+const useHideNativeTabBar = (isHidden: boolean) => {
+  const bridge = useBridge();
+
+  useEffect(() => {
+    if (!isHidden || !isNativeWebView()) return;
+
+    const setVisible = (visible: boolean) => {
+      lastRequestId = Math.max(Date.now(), lastRequestId + 1);
+      void bridge.request(METHODS.navSetBottomTabBarVisible, { visible, requestId: lastRequestId }).catch(() => {});
+    };
+    const handleResume = () => setVisible(false);
+    setVisible(false);
+    window.addEventListener('appresume', handleResume);
+
+    return () => {
+      window.removeEventListener('appresume', handleResume);
+      setVisible(true);
+    };
+  }, [bridge, isHidden]);
+};
+
+export { useHideNativeTabBar, useNativeTabBarDim };

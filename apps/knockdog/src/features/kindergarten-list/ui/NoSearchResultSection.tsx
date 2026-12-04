@@ -3,7 +3,7 @@ import { EXTERNAL_LINKS } from '@shared/constants';
 import { useOpenExternalLink } from '@shared/lib/bridge';
 import Image from 'next/image';
 
-export function NoSearchResultSection({ mapArea = false, filtered = false }: { mapArea?: boolean; filtered?: boolean }) {
+export function NoSearchResultSection({ mapArea = false, filtered = false, searchResult = false }: { mapArea?: boolean; filtered?: boolean; searchResult?: boolean }) {
   const openExternalLink = useOpenExternalLink();
 
   const handleInformClick = () => {
@@ -25,19 +25,19 @@ export function NoSearchResultSection({ mapArea = false, filtered = false }: { m
   }
 
   return (
-    <div className='flex h-full w-full items-center'>
+    <div className='flex min-h-[340px] w-full flex-1 items-center'>
       <div className='px-x4 py-x8 flex w-full flex-col items-center justify-center'>
-        <Image src='/images/img_no_result.png' alt='검색 결과 없음 이미지' width={200} height={200} />
-        <div className='mt-5 mb-10 text-center'>
-          <p className='text-text-primary h3-semibold pb-x2'>검색 결과가 없어요</p>
-          <p className='text-text-secondary body1-regular leading-relaxed'>
+        <Image src='/images/img_no_result.png' alt='검색 결과 없음 이미지' width={190} height={190} />
+        <div className='mt-1 mb-5 text-center'>
+          <p className='text-text-primary h3-extrabold pb-x1'>검색 결과가 없어요</p>
+          <p className='text-text-tertiary body1-regular'>
             똑독에 등록되지 않은 업체인가요? <br />
             우리 동네 강아지 유치원을 제보해 주세요!
           </p>
         </div>
 
-        <ActionButton variant='secondaryFill' size='medium' className='w-auto' onClick={handleInformClick}>
-          강아지 유치원 제보하기
+        <ActionButton variant={searchResult ? 'primaryFill' : 'secondaryFill'} size='medium' className='w-auto min-w-[174px]' onClick={handleInformClick}>
+          {searchResult ? '유치원 제보하기' : '강아지 유치원 제보하기'}
         </ActionButton>
       </div>
     </div>

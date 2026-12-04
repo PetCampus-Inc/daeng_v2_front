@@ -28,6 +28,7 @@ const QUICK_FILTERS = [
 ] as const;
 
 interface KindergartenListProps {
+  searchResult?: boolean;
   onOpenFilter: () => void;
   selectedFilters: FilterOption[];
   onToggleFilter: (option: FilterOption) => void;
@@ -37,7 +38,7 @@ interface KindergartenListProps {
   };
 }
 
-export function KindergartenList({ onOpenFilter, onToggleFilter, selectedFilters, addressGroup }: KindergartenListProps) {
+export function KindergartenList({ searchResult = false, onOpenFilter, onToggleFilter, selectedFilters, addressGroup }: KindergartenListProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const filterDragStateRef = useRef<{
@@ -107,13 +108,13 @@ export function KindergartenList({ onOpenFilter, onToggleFilter, selectedFilters
   const isPermissionDenied = locationError instanceof LocationPermissionError;
   const isMapSearch = committedState.scope === 'bounds';
   const hasFilters = selectedFilters.length > 0;
-  const isAreaOrFilterEmpty =
-    (isMapSearch || hasFilters) && !addressGroup && !isOnlyBookmarked && listQuery.isSuccess &&
+  const isEmpty =
+    (isMapSearch || hasFilters || searchResult) && !addressGroup && !isOnlyBookmarked && listQuery.isSuccess &&
     !listQuery.isPlaceholderData && !listQuery.isFetching && !hasNextPage && totalCount === 0;
 
   useEffect(() => {
-    if (isAreaOrFilterEmpty) void setSnapIndex(2);
-  }, [isAreaOrFilterEmpty, setSnapIndex]);
+    if (isEmpty) void setSnapIndex(2);
+  }, [isEmpty, setSnapIndex]);
 
   const handleBookmarkClick = (id: string, bookmarked: boolean) => {
     mutate({ id, bookmarked }, {
@@ -243,9 +244,9 @@ export function KindergartenList({ onOpenFilter, onToggleFilter, selectedFilters
               </Fragment>
             ))}
           </div>
-        ) : isAreaOrFilterEmpty ? (
-          <NoSearchResultSection mapArea={isMapSearch} filtered={hasFilters} />
-        ) : isPermissionDenied && !isOnlyBookmarked && !isMapSearch ? (
+        ) : isEmpty ? (
+          <NoSearchResultSection mapArea={isMapSearch && !searchResult} filtered={hasFilters} searchResult={searchResult} />
+        ) : isPermissionDenied && !isOnlyBookmarked && !isMapSearch && !searchResult ? (
           <PermissionSection />
         ) : listQuery.isLoading && searchList.length === 0 && !exact ? (
           <DelayedLoadingSpinner isLoading={listQuery.isLoading} layout='content' className='min-h-[240px]' />
@@ -281,6 +282,19 @@ export function KindergartenList({ onOpenFilter, onToggleFilter, selectedFilters
         ) : null}
         {!addressGroup && <div ref={loadMoreRef} aria-hidden='true' className='h-4' />}
       </main>
+
+      {searchResult && isFullExtended && !isEmpty && (
+        <Float placement='bottom-center' offsetX={0} zIndex={50} style={{ bottom: '24px' }}>
+          <FloatingActionButton
+            className='h-9'
+            iconClassName='size-[18px]'
+            variant='neutralLight'
+            label='지도보기'
+            icon='Map'
+            onClick={() => setSnapIndex(0)}
+          />
+        </Float>
+      )}
 
       {isFullExtended && !addressGroup && !isFabExtended && (
         <Float placement='bottom-end' offsetX='x4' zIndex={50} style={{ bottom: '28px' }}>

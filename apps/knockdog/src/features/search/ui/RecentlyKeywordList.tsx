@@ -1,11 +1,10 @@
-import { Icon } from '@knockdog/ui';
 import { InputChip } from './InputChip';
 import { RecentSearchKeywordSection } from './RecentSearchKeywordSection';
-import { useRouter, useSearchParams } from 'next/navigation';
+import type { RecentSearchKeyword } from '@entities/kindergarten';
 import { useSearchHistory } from '@shared/store';
 import { useStackNavigation } from '@shared/lib/bridge';
 
-export function RecentlyKeywordList() {
+export function RecentlyKeywordList({ onSearch }: { onSearch: (keyword: RecentSearchKeyword) => void }) {
   const {
     recentView,
     recentSearchKeywords,
@@ -13,34 +12,23 @@ export function RecentlyKeywordList() {
     removeRecentSearchKeyword,
     clearRecentViews,
     clearRecentSearchKeywords,
-    addRecentSearchKeyword,
   } = useSearchHistory();
 
-  const searchParams = useSearchParams();
   const { push } = useStackNavigation();
-  const router = useRouter();
 
   const handleRecentViewClick = (id: string) => {
-    push({ pathname: `kindergarten/${id}` });
+    void push({ pathname: `/kindergarten/${id}` });
   };
 
   const handleRecentKeywordClick = (keyword: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set('query', keyword);
-    params.set('bottomSheetSnapIndex', '1');
-
-    addRecentSearchKeyword({
-      type: 'USER_QUERY',
-      label: keyword,
-    });
-
-    router.replace(`/?${params.toString()}`);
+    const entry = recentSearchKeywords.find(({ label }) => label === keyword);
+    if (entry) onSearch(entry);
   };
 
   return (
     <>
       {/* 최근 찾아본 장소 섹션 */}
-      <section className='bg-fill-secondary-0 gap-x4 mt-[34px] flex flex-col'>
+      {recentView.length > 0 && <section className='bg-fill-secondary-0 gap-x4 flex flex-col py-x3'>
         <div className='px-x4 flex items-center justify-between'>
           <h3 className='body1-extrabold text-text-primary'>최근 찾아본 장소</h3>
           <button onClick={clearRecentViews} className='caption1-semibold text-text-tertiary px-x2 py-x1'>
@@ -59,13 +47,14 @@ export function RecentlyKeywordList() {
             </div>
           ))}
         </div>
-      </section>
+      </section>}
 
       <RecentSearchKeywordSection
         keywords={(recentSearchKeywords ?? []).map((keyword) => keyword.label)}
         onSelect={handleRecentKeywordClick}
         onRemove={removeRecentSearchKeyword}
         onClearAll={clearRecentSearchKeywords}
+        className="py-x3 mt-2"
       />
     </>
   );

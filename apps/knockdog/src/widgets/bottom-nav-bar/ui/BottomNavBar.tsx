@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { Icon } from '@knockdog/ui';
 import { cn } from '@knockdog/ui/lib';
 import { GUARDIAN_NAV_ITEMS, OWNER_NAV_ITEMS } from '@widgets/bottom-nav-bar/config/navitem';
@@ -28,13 +28,15 @@ function isActiveNavItem(pathname: string, href: string) {
 
 function BottomNavBarLinks() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const isSearchResult = pathname === '/' && (searchParams.get('searchResult') === '1' || !!searchParams.get('query'));
   const showOwnerBottomNav = useShowOwnerBottomNav();
   const isTermsOverlayOpen = useRequiredTermsConsentOverlayStore((state) => state.isBlockingOverlayOpen);
   const isFilterBottomSheetOpen = useWebBottomNavStore((state) => state.isFilterBottomSheetOpen);
   const navItems = showOwnerBottomNav ? OWNER_NAV_ITEMS : GUARDIAN_NAV_ITEMS;
   const bottomNavMarkerProps = { [BOTTOM_NAV_ATTRIBUTE]: '' };
 
-  if (isTermsOverlayOpen || isFilterBottomSheetOpen) {
+  if (isTermsOverlayOpen || isFilterBottomSheetOpen || isSearchResult) {
     return null;
   }
 
