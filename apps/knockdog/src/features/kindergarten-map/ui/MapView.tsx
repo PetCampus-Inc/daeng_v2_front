@@ -14,7 +14,7 @@ import { BBoxDebug } from './BBoxDebug';
 import { ExploreCurrentLocationPin, KindergartenCountPin, KindergartenPin } from './KindergartenPin';
 import type { KindergartenListItem } from '@entities/kindergarten';
 import { useBasePoint } from '@entities/user';
-import { isEqualBounds, isEqualCoord, useGeolocationQuery } from '@shared/lib';
+import { isEqualBounds, isEqualCoord, LocationPermissionError, useGeolocationQuery } from '@shared/lib';
 import type { Coord } from '@shared/types';
 
 interface MapViewProps {
@@ -46,7 +46,7 @@ function MapView(props: MapViewProps) {
   useImperativeHandle(ref, () => map.current!);
 
   const { coord: basePoint } = useBasePoint();
-  const { data: currentLocation } = useGeolocationQuery();
+  const { data: currentLocation, error: locationError } = useGeolocationQuery();
   const { liveState: mapState, committedState, dispatch } = useSearchMachine();
 
   const [loadedMap, setLoadedMap] = useState<naver.maps.Map | null>(null);
@@ -354,7 +354,7 @@ function MapView(props: MapViewProps) {
         onZoomEnd={handleMapInteractionEnd}
       >
         {/* 현재 위치 마커 */}
-        {currentLocation && (
+        {currentLocation && !(locationError instanceof LocationPermissionError) && (
           <Marker
             position={currentLocation}
             clickable={false}

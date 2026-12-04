@@ -56,6 +56,7 @@ const HIDDEN_TAB_OPTIONS = {
 };
 
 function isTabVisible(routeName: string, isOwnerMode: boolean) {
+  if (routeName === 'Save') return false;
   if (routeName === 'Mypage') return true;
   if (OWNER_TAB_NAMES.has(routeName)) return isOwnerMode;
   if (GUARDIAN_TAB_NAMES.has(routeName)) return !isOwnerMode;

@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { overlay } from 'overlay-kit';
-import { Chip, Float, Icon } from '@knockdog/ui';
+import { FloatingActionButton, Icon } from '@knockdog/ui';
 import { cn } from '@knockdog/ui/lib';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  CurrentLocationDisplayFAB,
   CurrentLocationFAB,
-  ListFAB,
   MapView,
   ResearchFAB,
   DisplayFilterProvider,
@@ -28,10 +27,13 @@ import { SearchStateProvider, useSearchMachine } from '@features/kindergarten-ma
 import { getRegionLevel } from '@features/kindergarten-map/lib/markers';
 import type { BoundsSnapshot } from '@features/kindergarten-map/lib/searchMachine';
 import { boundsSnapshotToBounds, toBoundsSnapshot } from '@features/kindergarten-map/lib/bounds';
-import type { FilterCategory, KindergartenListItem } from '@entities/kindergarten';
+import type { FilterCategory, FilterOption, KindergartenListItem } from '@entities/kindergarten';
 import { getLocationPermission, isEqualCoord, requestLocationPermission, useBottomSheetSnapIndex } from '@shared/lib';
+import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { useBasePointType } from '@shared/store';
-import { useNativeBackToClose } from '@shared/lib/bridge';
+import { openSystemSetting, useNativeBackToClose, useNativeTabBarDim } from '@shared/lib/bridge';
+import { isNativeWebView } from '@shared/lib/device';
+import { toast } from '@shared/ui/toast';
 
 export default function KindergartenMainPage() {
   return (
@@ -48,14 +50,14 @@ type MapSheet =
   | { type: 'detail'; item: KindergartenListItem };
 
 function KindergartenMainPageContent() {
+  const [isPermissionDialogOpen, setIsPermissionDialogOpen] = useState(false);
   const [mapSheet, setMapSheet] = useState<MapSheet | null>(null);
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
   const mapRef = useRef<naver.maps.Map | null>(null);
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { liveState, committedState, searchState, dispatch } = useSearchMachine();
-  const { isOnlyBookmarked, isOnlyMemoed, isOnlyVerified, toggleBookmarked, toggleMemoed, toggleVerified } =
-    useDisplayFilterContext();
+  const { isOnlyBookmarked, toggleBookmarked } = useDisplayFilterContext();
 
   const { searchList, exact, isFilterActive } = useFilteredSearchList();
   const pinGroups = useMemo(() => groupKindergartenPins(searchList, exact), [searchList, exact]);
@@ -70,7 +72,16 @@ function KindergartenMainPageContent() {
     setMapSheet(null);
     setSnapIndex(0);
   };
-  useNativeBackToClose(!!addressGroup, closeAddressGroup);
+  useNativeBackToClose(!!addressGroup && !isPermissionDialogOpen, closeAddressGroup);
+  useNativeBackToClose(isPermissionDialogOpen, () => setIsPermissionDialogOpen(false));
+  useNativeTabBarDim(isPermissionDialogOpen);
+
+  const handleSavedModeClick = () => {
+    setMapSheet(null);
+    setSelectedMarkerId(null);
+    toggleBookmarked();
+    if (!isOnlyBookmarked) setSnapIndex(1);
+  };
 
   /**
    * 페이지 진입시 위치 권한 확인 및 요청
@@ -146,7 +157,7 @@ function KindergartenMainPageContent() {
     setSnapIndex(1);
   };
 
-  const handleOpenFilter = (category: FilterCategory) => {
+  const handleOpenFilter = (category?: FilterCategory) => {
     overlay.open(({ isOpen, close }) => (
       <FilterBottomSheet
         isOpen={isOpen}
@@ -163,6 +174,15 @@ function KindergartenMainPageContent() {
         }}
       />
     ));
+  };
+
+  const handleToggleFilter = (option: FilterOption) => {
+    if (addressGroup) closeAddressGroup();
+    const currentFilters = committedState.filters;
+    const filters = currentFilters.includes(option)
+      ? currentFilters.filter((filter) => filter !== option)
+      : [...currentFilters, option];
+    dispatch(filters.length ? { type: 'FILTERS_CHANGED', filters } : { type: 'CLEAR_FILTERS' });
   };
 
   return (
@@ -183,16 +203,15 @@ function KindergartenMainPageContent() {
       ) : (
         <div
           className={cn(
-            `absolute top-0 right-0 left-0 z-50 pt-(--safe-area-inset-top,0px) ${
-              isFullExtended ? 'bg-fill-secondary-0' : ''
-            }`
+            'absolute inset-x-0 top-0 z-50 pt-(--safe-area-inset-top,0px)',
+            isFullExtended && 'bg-fill-secondary-0'
           )}
         >
-          <div className='px-x4 flex h-16 w-full items-center transition-colors ease-out'>
-            <Link href={`/search${searchParams?.toString() ? `?${searchParams.toString()}` : ''}`} className='w-full'>
-              <div className='radius-r2 border-line-600 bg-fill-secondary-0 px-x4 flex h-12 items-center border'>
-                <Icon icon='Search' className='size-x6 text-fill-secondary-700 mr-x2' />
-                <div role='button' aria-label='검색창 열기' className='text-text-tertiary body1-regular flex-1'>
+          <div className='px-x4 pt-[18px] w-full'>
+            <Link href={`/search${searchParams?.toString() ? `?${searchParams.toString()}` : ''}`} aria-label='검색창 열기' className='block w-full'>
+              <div className='radius-r5 border-line-100 bg-fill-secondary-0 px-x4 gap-x2 flex h-[52px] items-center border shadow-[0_2px_6px_#0000001f]'>
+                <Icon icon='Search' className='size-[18px] text-fill-secondary-700' />
+                <div className='text-text-tertiary body1-medium flex-1'>
                   업체 또는 주소를 검색하세요
                 </div>
               </div>
@@ -201,48 +220,42 @@ function KindergartenMainPageContent() {
         </div>
       )}
 
-      <div className='px-x4 gap-x2 absolute top-[calc(var(--top-bar-height)+var(--safe-area-inset-top,0px))] flex w-full items-center'>
-        <Chip.Toggle variant='outline' checked={isOnlyVerified} onChange={toggleVerified}>
-          <Chip.PrefixIcon>
-            <Icon icon='Verified' className='size-x5' />
-          </Chip.PrefixIcon>
-          <Chip.Label>똑독 인증</Chip.Label>
-        </Chip.Toggle>
-        <Chip.Toggle variant='outline' checked={isOnlyMemoed} onChange={toggleMemoed}>
-          <Chip.PrefixIcon>
-            <Icon icon='Note' className='size-x4' />
-          </Chip.PrefixIcon>
-          <Chip.Label>메모</Chip.Label>
-        </Chip.Toggle>
-        <Chip.Toggle variant='outline' checked={isOnlyBookmarked} onChange={toggleBookmarked}>
-          <Chip.PrefixIcon>
-            <Icon icon='BookmarkFill' className='size-x4' />
-          </Chip.PrefixIcon>
-          <Chip.Label>북마크</Chip.Label>
-        </Chip.Toggle>
-      </div>
-
       <KindergartenListSheet
         addressGroupCount={addressGroup?.items.length}
         hidden={!!detailItem}
         onCollapse={addressGroup ? () => setMapSheet(null) : undefined}
         fabSlot={
-          <div className='px-x4 absolute -top-[50px] flex w-full items-center justify-center'>
-            <Float placement='top-start' offsetX='x4'>
-              <CurrentLocationFAB onPermissionDenied={() => setSnapIndex(2)} />
-            </Float>
-            {shouldShowRefresh && <ResearchFAB onClick={handleRefresh} />}
-            <div className={shouldShowRefresh ? 'hidden' : 'block'}>
-              <CurrentLocationDisplayFAB />
-            </div>
-            <Float placement='top-end' offsetX='x4'>
-              <ListFAB
-                onClick={() => {
-                  setMapSheet(null);
-                  setSnapIndex(2);
-                }}
+          <div className='pointer-events-none absolute inset-x-0 bottom-full h-0'>
+            {shouldShowRefresh && (
+              <div className='pointer-events-auto absolute bottom-[80px] left-1/2 -translate-x-1/2'>
+                <ResearchFAB onClick={handleRefresh} />
+              </div>
+            )}
+            <div
+              className='radius-full bg-primitive-orange-100 border-line-200 absolute bottom-4 left-4 flex size-12 items-center justify-center border shadow-[0_2px_6px_#0000001f]'
+            >
+              <Image
+                src='/images/dog-neighbors.svg'
+                alt='킁킁 멍이웃'
+                width={24}
+                height={24}
+                unoptimized
+                className='translate-x-px translate-y-0.5'
               />
-            </Float>
+            </div>
+            <div className='pointer-events-auto absolute right-4 bottom-4 flex flex-col gap-x4'>
+              <FloatingActionButton
+                icon={isOnlyBookmarked ? 'BookmarkFill' : 'BookmarkLine'}
+                label='저장한 유치원'
+                aria-pressed={isOnlyBookmarked}
+                variant='neutralLight'
+                extended={false}
+                onClick={handleSavedModeClick}
+                className='h-12 min-w-12 max-w-12 shadow-[0_2px_6px_#0000001f]'
+                iconClassName={cn('size-[22px]', isOnlyBookmarked ? 'text-info' : 'text-fill-secondary-700')}
+              />
+              <CurrentLocationFAB onPermissionDenied={() => setIsPermissionDialogOpen(true)} />
+            </div>
           </div>
         }
       >
@@ -251,6 +264,7 @@ function KindergartenMainPageContent() {
             if (addressGroup) closeAddressGroup();
             handleOpenFilter(category);
           }}
+          onToggleFilter={handleToggleFilter}
           onClearFilters={() => {
             if (addressGroup) closeAddressGroup();
             dispatch({ type: 'CLEAR_FILTERS' });
@@ -280,6 +294,23 @@ function KindergartenMainPageContent() {
           position={{ lng: committedState.refPoint?.lng ?? 0, lat: committedState.refPoint?.lat ?? 0 }}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={isPermissionDialogOpen}
+        title='위치 접근 권한이 필요해요'
+        description='내 주변 유치원을 찾고 거리를 확인하려면 설정에서 위치 접근을 허용해 주세요.'
+        cancelLabel='닫기'
+        confirmLabel='설정가기'
+        onClose={() => setIsPermissionDialogOpen(false)}
+        onConfirm={() => {
+          setIsPermissionDialogOpen(false);
+          if (isNativeWebView()) {
+            openSystemSetting();
+          } else {
+            toast({ title: '브라우저의 사이트 설정에서 위치 접근을 허용해 주세요.' });
+          }
+        }}
+      />
 
       <RequiredTermsConsentSheetHost />
     </>

@@ -1,6 +1,5 @@
 export const GUARDIAN_NAV_ITEMS = [
   { href: '/', icon: 'MapNav' as const, label: '내 주변', iconClassName: 'size-[22px]' },
-  { href: '/save', icon: 'ArchiveNav' as const, label: '보관함', iconClassName: 'size-[21px]' },
   {
     href: '/reservation',
     label: '예약',

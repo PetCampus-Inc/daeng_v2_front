@@ -16,8 +16,8 @@ import { NoSearchResultSection } from './NoSearchResultSection';
 import { NearByRecommendBanner } from './NearByRecommendBanner';
 import { useListBookmarkToggle } from '../model/useListBookmarkToggle';
 import { overlay } from 'overlay-kit';
-import { useFilteredSearchList } from '@features/kindergarten-map';
-import { FILTER_CONFIG, type FilterCategory, type FilterOption, type KindergartenListItem as KindergartenResult } from '@entities/kindergarten';
+import { useDisplayFilterContext, useFilteredSearchList } from '@features/kindergarten-map';
+import { FILTER_OPTIONS, type FilterCategory, type FilterOption, type KindergartenListItem as KindergartenResult } from '@entities/kindergarten';
 import {
   useUserStore,
   useAddUserAddressMutation,
@@ -44,10 +44,22 @@ const NO_ADDRESS_DIALOG = {
   confirmLabel: '등록하기',
 };
 
+const QUICK_FILTERS = [
+  { option: 'DAYCARE', label: FILTER_OPTIONS.DAYCARE },
+  { option: 'HOTEL', label: FILTER_OPTIONS.HOTEL },
+  { option: 'SMALL_DOG_ONLY', label: '소형견' },
+  { option: 'MEDIUM_LARGE_DOG_ONLY', label: '중대형견' },
+  { option: 'STAY_24H', label: FILTER_OPTIONS.STAY_24H },
+  { option: 'OPEN_HOLIDAY', label: FILTER_OPTIONS.OPEN_HOLIDAY },
+  { option: 'PICKDROP', label: FILTER_OPTIONS.PICKDROP },
+  { option: 'OPEN_NOW', label: FILTER_OPTIONS.OPEN_NOW },
+] as const;
+
 interface KindergartenListProps {
   region?: string | null;
-  onOpenFilter: (category: FilterCategory) => void;
+  onOpenFilter: (category?: FilterCategory) => void;
   selectedFilters: FilterOption[];
+  onToggleFilter: (option: FilterOption) => void;
   onClearFilters: () => void;
   addressGroup?: {
     items: KindergartenResult[];
@@ -55,7 +67,7 @@ interface KindergartenListProps {
   };
 }
 
-export function KindergartenList({ onOpenFilter, onClearFilters, selectedFilters, region, addressGroup }: KindergartenListProps) {
+export function KindergartenList({ onOpenFilter, onToggleFilter, onClearFilters, selectedFilters, region, addressGroup }: KindergartenListProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const filterDragStateRef = useRef<{
@@ -67,7 +79,7 @@ export function KindergartenList({ onOpenFilter, onClearFilters, selectedFilters
   const suppressFilterClickRef = useRef(false);
 
   const { selectedBaseType, setBaseType } = useBasePointType();
-  const { isFullExtended, setSnapIndex } = useBottomSheetSnapIndex();
+  const { isFullExtended, snapIndex, setSnapIndex } = useBottomSheetSnapIndex();
   const { push, pushForResult } = useStackNavigation();
   const user = useUserStore((s) => s.user);
   const addAddressMutation = useAddUserAddressMutation();
@@ -76,6 +88,7 @@ export function KindergartenList({ onOpenFilter, onClearFilters, selectedFilters
   const hasSelectedFilters = selectedFilters.length > 0;
   const { isFabExtended, sentinelRef } = useFabExtension(containerRef);
 
+  const { isOnlyBookmarked, isOnlyMemoed, isOnlyVerified, toggleMemoed, toggleVerified } = useDisplayFilterContext();
   const { listQuery, searchListQueryKey, searchList, exact, totalCount } = useFilteredSearchList();
   const { mutate } = useListBookmarkToggle(searchListQueryKey);
 
@@ -227,7 +240,8 @@ export function KindergartenList({ onOpenFilter, onClearFilters, selectedFilters
 
   useEffect(() => {
     if (addressGroup) return;
-    const root = isFullExtended ? containerRef.current : null;
+    if (snapIndex === 0) return;
+    const root = containerRef.current;
     const target = loadMoreRef.current;
     if (!target) return;
 
@@ -247,7 +261,7 @@ export function KindergartenList({ onOpenFilter, onClearFilters, selectedFilters
     observer.observe(target);
     return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [addressGroup, hasNextPage, isFetchingNextPage]);
+  }, [addressGroup, hasNextPage, isFetchingNextPage, snapIndex, isOnlyBookmarked]);
 
   return (
     <>
@@ -256,7 +270,7 @@ export function KindergartenList({ onOpenFilter, onClearFilters, selectedFilters
         ref={containerRef}
         className={cn(
           'relative flex h-full w-full flex-col',
-          addressGroup || isFullExtended ? 'min-h-0 overflow-y-auto' : 'min-h-full overflow-hidden'
+          snapIndex > 0 ? 'min-h-0 overflow-y-auto' : 'min-h-full overflow-hidden'
         )}
       >
         {/* 스크롤 감지용 sentinel 요소 */}
@@ -264,16 +278,17 @@ export function KindergartenList({ onOpenFilter, onClearFilters, selectedFilters
 
         {/* 헤더 영역  */}
         <div className='bg-bg-0 sticky top-[-.5px] z-20'>
-          <div className='px-x4 pb-x4 pt-x2'>
-            <SegmentedControl value={selectedBaseType} onValueChange={handleBasePointTypeChange}>
-              <SegmentedControlItem value='CURRENT'>현 위치</SegmentedControlItem>
-              <SegmentedControlItem value='HOME'>집</SegmentedControlItem>
-              <SegmentedControlItem value='OTHER'>{ellipsisText(otherAlias, 8)}</SegmentedControlItem>
-            </SegmentedControl>
-          </div>
-
-          <div className='border-line-200 flex h-[52px] w-full items-center border-t border-b'>
-            <div className='py-x2 flex w-full items-center'>
+          <div className='border-line-200 px-x4 pr-0 gap-x2 flex h-[52px] w-full items-center border-b'>
+            <FilterChip
+              variant='status'
+              type='button'
+              aria-label='상세 필터'
+              className='h-8 w-10 shrink-0 justify-center px-0'
+              onClick={() => onOpenFilter()}
+            >
+              <Icon icon='Filter' className='size-x4 text-text-secondary' />
+            </FilterChip>
+            <div className='py-x2 flex min-w-0 flex-1 items-center'>
               {/* 스크롤 영역 */}
               <div
                 className='scrollbar-hide flex-1 cursor-grab touch-pan-x overflow-x-auto select-none active:cursor-grabbing'
@@ -288,7 +303,7 @@ export function KindergartenList({ onOpenFilter, onClearFilters, selectedFilters
                   event.stopPropagation();
                 }}
               >
-                <div className='before:w-x4 after:w-x4 gap-x1 inline-flex items-center whitespace-nowrap before:shrink-0 before:content-[""] after:shrink-0 after:content-[""]'>
+                <div className='after:w-x4 gap-x1 inline-flex items-center whitespace-nowrap after:shrink-0 after:content-[""]'>
                   {/* 선택 필터 초기화 */}
                   {hasSelectedFilters && (
                     <div className='gap-x2 flex h-9 w-[92px] shrink-0 items-center pr-x1'>
@@ -305,30 +320,40 @@ export function KindergartenList({ onOpenFilter, onClearFilters, selectedFilters
                       <div className='bg-line-200 h-[14px] w-px shrink-0' />
                     </div>
                   )}
-                  {/* 카테고리 필터 칩들 */}
-                  {Object.entries(FILTER_CONFIG).map(([category, options]) => {
-                    const filterCategory = category as FilterCategory;
-                    const selectedCount = options.filter((option) => selectedFilters.includes(option)).length;
-                    const isSelected = selectedCount > 0;
-
+                  {QUICK_FILTERS.map(({ option, label }) => {
+                    const isSelected = selectedFilters.includes(option);
                     return (
                       <FilterChip
                         variant='status'
-                        key={category}
+                        key={option}
                         activated={isSelected}
+                        aria-pressed={isSelected}
                         type='button'
-                        onClick={() => onOpenFilter(filterCategory)}
+                        onClick={() => onToggleFilter(option)}
                       >
-                        <span>{category.replace(' ∙ ', '∙')}</span>
-                        {isSelected && <span className='text-text-accent'>{selectedCount}</span>}
+                        {label}
                       </FilterChip>
                     );
                   })}
+                  <FilterChip variant='status' type='button' activated={isOnlyVerified} aria-pressed={isOnlyVerified} onClick={toggleVerified}>
+                    똑독 인증
+                  </FilterChip>
+                  <FilterChip variant='status' type='button' activated={isOnlyMemoed} aria-pressed={isOnlyMemoed} onClick={toggleMemoed}>
+                    메모
+                  </FilterChip>
                 </div>
               </div>
             </div>
           </div>
         </div>
+
+          <div className='px-x4 pb-x4 pt-x2'>
+            <SegmentedControl value={selectedBaseType} onValueChange={handleBasePointTypeChange}>
+              <SegmentedControlItem value='CURRENT'>현 위치</SegmentedControlItem>
+              <SegmentedControlItem value='HOME'>집</SegmentedControlItem>
+              <SegmentedControlItem value='OTHER'>{ellipsisText(otherAlias, 8)}</SegmentedControlItem>
+            </SegmentedControl>
+          </div>
 
         {/* 컨텐츠 영역 */}
         {addressGroup ? (
@@ -347,16 +372,18 @@ export function KindergartenList({ onOpenFilter, onClearFilters, selectedFilters
               </Fragment>
             ))}
           </div>
-        ) : isPermissionDenied ? (
+        ) : isPermissionDenied && !isOnlyBookmarked ? (
           <PermissionSection />
         ) : listQuery.isLoading && searchList.length === 0 && !exact ? (
           <DelayedLoadingSpinner isLoading={listQuery.isLoading} layout='content' className='min-h-[240px]' />
-        ) : totalCount === 0 && !listQuery.isLoading ? (
+        ) : isOnlyBookmarked && totalCount === 0 && !hasNextPage ? (
+          <p className='body2-regular text-text-secondary px-x4 py-x6 text-center'>이 검색 범위에 저장한 유치원이 없어요.</p>
+        ) : totalCount === 0 && !listQuery.isLoading && !hasNextPage ? (
           <NoSearchResultSection />
         ) : (
           <div className='flex-1'>
             <div className='border-line-200 px-x4 py-x2 flex h-[52px] items-center justify-between border-b'>
-              <div className='body2-semibold text-text-tertiary'>총 {totalCount}개</div>
+              <div className='body2-semibold text-text-tertiary'>{isOnlyBookmarked ? '저장한 유치원 ' : '총 '}{totalCount}개</div>
               <SortSelect />
             </div>
 
@@ -383,7 +410,7 @@ export function KindergartenList({ onOpenFilter, onClearFilters, selectedFilters
       </main>
 
       {/* 지도보기 FAB */}
-      {!addressGroup && <Float
+      {isFullExtended && !addressGroup && <Float
         placement='bottom-end'
         offsetX='x4'
         zIndex={50}
