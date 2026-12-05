@@ -14,7 +14,7 @@ import { BBoxDebug } from './BBoxDebug';
 import { ExploreCurrentLocationPin, KindergartenCountPin, KindergartenPin } from './KindergartenPin';
 import type { KindergartenListItem } from '@entities/kindergarten';
 import { useBasePoint } from '@entities/user';
-import { isEqualBounds, isEqualCoord, useGeolocationQuery } from '@shared/lib';
+import { isEqualBounds, isEqualCoord, LocationPermissionError, useGeolocationQuery } from '@shared/lib';
 import type { Coord } from '@shared/types';
 
 interface MapViewProps {
@@ -23,6 +23,8 @@ interface MapViewProps {
   pinGroups: KindergartenPinGroup[];
   exact: KindergartenListItem | null;
   isFilterActive: boolean;
+  hasSelectedRegion?: boolean;
+  openExactAutomatically?: boolean;
   selectedMarkerId: string | null;
   onOpenAddressGroup?: (key: string) => void;
   onOpenCard?: (item: KindergartenListItem) => void;
@@ -35,7 +37,7 @@ function isInViewport({ lat, lng }: Coord, bounds: BoundsSnapshot | null) {
 }
 
 function MapView(props: MapViewProps) {
-  const { ref, pinGroups, exact, isFilterActive, selectedMarkerId, onOpenCard, onOpenAddressGroup, onMapClick } = props;
+  const { ref, pinGroups, exact, isFilterActive, hasSelectedRegion, openExactAutomatically = true, selectedMarkerId, onOpenCard, onOpenAddressGroup, onMapClick } = props;
 
   const map = useRef<naver.maps.Map | null>(null);
   const lastGeoBoundsRef = useRef<{ swLat: number; swLng: number; neLat: number; neLng: number } | null>(null);
@@ -46,7 +48,7 @@ function MapView(props: MapViewProps) {
   useImperativeHandle(ref, () => map.current!);
 
   const { coord: basePoint } = useBasePoint();
-  const { data: currentLocation } = useGeolocationQuery();
+  const { data: currentLocation, error: locationError } = useGeolocationQuery();
   const { liveState: mapState, committedState, dispatch } = useSearchMachine();
 
   const [loadedMap, setLoadedMap] = useState<naver.maps.Map | null>(null);
@@ -119,7 +121,7 @@ function MapView(props: MapViewProps) {
    */
   useEffect(() => {
     if (!isMapLoaded || !map.current) return;
-    if (committedState.scope !== 'global') return;
+    if (committedState.scope !== 'global' || hasSelectedRegion) return;
     if (!geoBounds) return;
 
     // 이전과 동일한 bounds면 fitBounds X
@@ -141,6 +143,7 @@ function MapView(props: MapViewProps) {
     dataUpdatedAt,
     dispatch,
     geoBounds,
+    hasSelectedRegion,
     isMapLoaded,
     committedState.filters,
     committedState.query,
@@ -236,7 +239,7 @@ function MapView(props: MapViewProps) {
    * // TODO: 시트 제어는 상위 컴포넌트로 위임해야함.
    */
   useEffect(() => {
-    if (!exact) {
+    if (!exact || !openExactAutomatically) {
       exactHandledRef.current = null;
       return;
     }
@@ -245,7 +248,7 @@ function MapView(props: MapViewProps) {
     if (exactHandledRef.current === exact.id) return;
     onOpenCard(exact);
     exactHandledRef.current = exact.id;
-  }, [exact, onOpenCard]);
+  }, [exact, onOpenCard, openExactAutomatically]);
 
   /**
    * 지도 로드 핸들러
@@ -354,7 +357,7 @@ function MapView(props: MapViewProps) {
         onZoomEnd={handleMapInteractionEnd}
       >
         {/* 현재 위치 마커 */}
-        {currentLocation && (
+        {currentLocation && !(locationError instanceof LocationPermissionError) && (
           <Marker
             position={currentLocation}
             clickable={false}

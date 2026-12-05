@@ -7,10 +7,12 @@ import { SlideProps } from '@entities/compare';
 interface SwipeCarouselProps {
   title?: string;
   slides: SlideProps[];
+  activeIndex?: number;
+  onIndexChange?: (index: number) => void;
 }
 
-function SwipeCarousel({ title, slides }: SwipeCarouselProps) {
-  const [currentIndex, setCurrentIndex] = useState(0);
+function SwipeCarousel({ title, slides, activeIndex, onIndexChange }: SwipeCarouselProps) {
+  const [slideIndex, setSlideIndex] = useState(0);
   const count = slides.length;
   const startX = useRef(0);
   const deltaX = useRef(0);
@@ -18,11 +20,17 @@ function SwipeCarousel({ title, slides }: SwipeCarouselProps) {
   const trackRef = useRef<HTMLDivElement | null>(null);
 
   const clampIndex = (index: number) => Math.max(0, Math.min(count - 1, index));
-  const goTo = (index: number) => setCurrentIndex(clampIndex(index));
+  const currentIndex = clampIndex(activeIndex ?? slideIndex);
+  const goTo = (index: number) => {
+    const nextIndex = clampIndex(index);
+    if (activeIndex === undefined) setSlideIndex(nextIndex);
+    if (nextIndex !== currentIndex) onIndexChange?.(nextIndex);
+  };
   const prev = () => goTo(currentIndex - 1);
   const next = () => goTo(currentIndex + 1);
 
   const handlePointerDown = (event: React.PointerEvent) => {
+    if ((event.target as HTMLElement).closest('button')) return;
     isDragging.current = true;
     startX.current = event.clientX;
     deltaX.current = 0;
@@ -42,7 +50,7 @@ function SwipeCarousel({ title, slides }: SwipeCarouselProps) {
     let targetIndex = currentIndex;
     if (ratio > 0.2) targetIndex = deltaX.current < 0 ? currentIndex + 1 : currentIndex - 1;
     targetIndex = clampIndex(targetIndex);
-    setCurrentIndex(targetIndex);
+    goTo(targetIndex);
     trackRef.current.style.transition = 'transform 250ms ease';
     trackRef.current.style.transform = `translateX(${-targetIndex * 100}%)`;
   };
@@ -63,14 +71,14 @@ function SwipeCarousel({ title, slides }: SwipeCarouselProps) {
           icon='ChevronLeft'
           onClick={prev}
           disabled={currentIndex === 0}
-          className='text-text-secondary absolute top-2 left-1 z-1 disabled:opacity-40'
+          className='text-text-secondary absolute top-1 left-1 z-1 disabled:opacity-40'
         />
         <IconButton
           icon='ChevronRight'
           aria-label='다음'
           onClick={next}
           disabled={currentIndex === count - 1}
-          className='text-text-secondary absolute top-2 right-1 z-1 disabled:opacity-40'
+          className='text-text-secondary absolute top-1 right-1 z-1 disabled:opacity-40'
         />
 
         {/* 슬라이드 */}
@@ -85,7 +93,7 @@ function SwipeCarousel({ title, slides }: SwipeCarouselProps) {
         </div>
 
         {/* 인디케이터 */}
-        <div className='mt-2 flex justify-center gap-2 p-2'>
+        <div className='mt-4 flex justify-center gap-2 p-2'>
           {Array.from({ length: count }).map((_, index) => (
             <span
               key={index}

@@ -17,8 +17,10 @@ export function useFilteredSearchList() {
     }
 
     const filterFn = (item: KindergartenListItem) => {
+      if (isOnlyBookmarked) return !!item.bookmarked;
+      if (!isOnlyMemoed && !isOnlyVerified) return true;
+
       return (
-        (isOnlyBookmarked && !!item.bookmarked) ||
         (isOnlyMemoed && !!item.memo) ||
         (isOnlyVerified && !!item.verified)
       );

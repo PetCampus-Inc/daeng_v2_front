@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { overlay } from 'overlay-kit';
-import { Chip, Float, Icon } from '@knockdog/ui';
+import { FloatingActionButton, Icon } from '@knockdog/ui';
 import { cn } from '@knockdog/ui/lib';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  CurrentLocationDisplayFAB,
   CurrentLocationFAB,
-  ListFAB,
   MapView,
+  ListFAB,
   ResearchFAB,
   DisplayFilterProvider,
   useDisplayFilterContext,
@@ -22,16 +22,21 @@ import {
   KindergartenItemSheet,
   KindergartenList,
   KindergartenListSheet,
+  SavedKindergartens,
   SearchHeader,
 } from '@features/kindergarten-list';
 import { SearchStateProvider, useSearchMachine } from '@features/kindergarten-map/model/useSearchMachine';
 import { getRegionLevel } from '@features/kindergarten-map/lib/markers';
+import { getMapCenter } from '@features/kindergarten-map/lib/map';
 import type { BoundsSnapshot } from '@features/kindergarten-map/lib/searchMachine';
 import { boundsSnapshotToBounds, toBoundsSnapshot } from '@features/kindergarten-map/lib/bounds';
-import type { FilterCategory, KindergartenListItem } from '@entities/kindergarten';
+import type { FilterOption, KindergartenListItem } from '@entities/kindergarten';
 import { getLocationPermission, isEqualCoord, requestLocationPermission, useBottomSheetSnapIndex } from '@shared/lib';
-import { useBasePointType } from '@shared/store';
-import { useNativeBackToClose } from '@shared/lib/bridge';
+import { ConfirmDialog } from '@shared/ui/confirm-dialog';
+import { useBasePointType, useWebBottomNavStore } from '@shared/store';
+import { openSystemSetting, useHideNativeTabBar, useNativeBackToClose, useNativeTabBarDim, useStackNavigation } from '@shared/lib/bridge';
+import { isNativeWebView } from '@shared/lib/device';
+import { toast } from '@shared/ui/toast';
 
 export default function KindergartenMainPage() {
   return (
@@ -48,14 +53,18 @@ type MapSheet =
   | { type: 'detail'; item: KindergartenListItem };
 
 function KindergartenMainPageContent() {
+  const [isPermissionDialogOpen, setIsPermissionDialogOpen] = useState(false);
   const [mapSheet, setMapSheet] = useState<MapSheet | null>(null);
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
   const mapRef = useRef<naver.maps.Map | null>(null);
   const searchParams = useSearchParams();
+  const { push } = useStackNavigation();
+  const hasSelectedRegion = !!searchParams.get('region');
   const queryClient = useQueryClient();
   const { liveState, committedState, searchState, dispatch } = useSearchMachine();
-  const { isOnlyBookmarked, isOnlyMemoed, isOnlyVerified, toggleBookmarked, toggleMemoed, toggleVerified } =
-    useDisplayFilterContext();
+  const { isOnlyBookmarked, toggleBookmarked } = useDisplayFilterContext();
+  const isSearchResult = !isOnlyBookmarked && (searchParams.get('searchResult') === '1' || !!searchParams.get('query'));
+  const isFilterBottomSheetOpen = useWebBottomNavStore((state) => state.isFilterBottomSheetOpen);
 
   const { searchList, exact, isFilterActive } = useFilteredSearchList();
   const pinGroups = useMemo(() => groupKindergartenPins(searchList, exact), [searchList, exact]);
@@ -63,14 +72,27 @@ function KindergartenMainPageContent() {
     mapSheet?.type === 'address' ? pinGroups.find(({ key, items }) => key === mapSheet.key && items.length > 1) : null;
   const detailItem = mapSheet?.type === 'detail' ? mapSheet.item : null;
   if (mapSheet?.type === 'address' && !addressGroup) setMapSheet(null);
-  const { isFullExtended, setSnapIndex } = useBottomSheetSnapIndex();
-  const { selectedBaseType } = useBasePointType();
+  const { isCollapsed, isFullExtended, setSnapIndex } = useBottomSheetSnapIndex();
+  const { selectedBaseType, setBaseType } = useBasePointType();
+
+  useEffect(() => {
+    if (selectedBaseType !== 'CURRENT') setBaseType('CURRENT');
+  }, [selectedBaseType, setBaseType]);
 
   const closeAddressGroup = () => {
     setMapSheet(null);
     setSnapIndex(0);
   };
-  useNativeBackToClose(!!addressGroup, closeAddressGroup);
+  useNativeBackToClose(!!addressGroup && !isPermissionDialogOpen, closeAddressGroup);
+  useNativeBackToClose(isPermissionDialogOpen, () => setIsPermissionDialogOpen(false));
+  useNativeTabBarDim(isPermissionDialogOpen);
+  useHideNativeTabBar(isSearchResult || isFilterBottomSheetOpen);
+
+  const handleSavedModeClick = () => {
+    setMapSheet(null);
+    setSelectedMarkerId(null);
+    toggleBookmarked();
+  };
 
   /**
    * 페이지 진입시 위치 권한 확인 및 요청
@@ -111,12 +133,9 @@ function KindergartenMainPageContent() {
     const zoomChanged = liveState.zoom !== searchState.zoom;
     if (zoomChanged) return true;
 
-    if (committedState.searchCenter && liveState.center) {
-      return !isEqualCoord(committedState.searchCenter, liveState.center);
-    }
-
-    return false;
-  }, [liveState, committedState.searchCenter, searchState.zoom]);
+    const searchCenter = getMapCenter({ center: committedState.searchCenter ?? searchState.center });
+    return !!liveState.center && !isEqualCoord(searchCenter, liveState.center);
+  }, [liveState, committedState.searchCenter, searchState.center, searchState.zoom]);
 
   /**
    * 재검색 핸들러
@@ -146,23 +165,33 @@ function KindergartenMainPageContent() {
     setSnapIndex(1);
   };
 
-  const handleOpenFilter = (category: FilterCategory) => {
+  const handleApplyFilters = (filters: FilterOption[]) => {
+    if (addressGroup) setMapSheet(null);
+    dispatch(filters.length ? { type: 'FILTERS_CHANGED', filters } : { type: 'CLEAR_FILTERS' });
+    if (isCollapsed) void setSnapIndex(1);
+  };
+
+  const handleOpenFilter = () => {
     overlay.open(({ isOpen, close }) => (
       <FilterBottomSheet
         isOpen={isOpen}
         close={close}
-        bounds={boundsSnapshotToBounds(liveState.viewportBounds)}
+        bounds={boundsSnapshotToBounds(liveState.viewportBounds ?? committedState.searchBounds)}
         initialFilters={committedState.filters}
-        initialCategory={category}
-        onApply={(newFilters) => {
-          if (newFilters.length > 0) {
-            dispatch({ type: 'FILTERS_CHANGED', filters: newFilters });
-          } else {
-            dispatch({ type: 'CLEAR_FILTERS' });
-          }
-        }}
+        keyword={committedState.query}
+        refPoint={committedState.refPoint}
+        zoom={liveState.zoom}
+        onApply={handleApplyFilters}
       />
     ));
+  };
+
+  const handleToggleFilter = (option: FilterOption) => {
+    const currentFilters = committedState.filters;
+    const filters = currentFilters.includes(option)
+      ? currentFilters.filter((filter) => filter !== option)
+      : [...currentFilters, option];
+    handleApplyFilters(filters);
   };
 
   return (
@@ -170,29 +199,29 @@ function KindergartenMainPageContent() {
       <MapView
         ref={mapRef}
         exact={exact}
+        hasSelectedRegion={hasSelectedRegion}
+        openExactAutomatically={!isSearchResult && !isOnlyBookmarked}
         pinGroups={pinGroups}
-        isFilterActive={isFilterActive}
+        isFilterActive={isFilterActive || isSearchResult}
         selectedMarkerId={selectedMarkerId}
         onOpenCard={handleOpenCard}
         onOpenAddressGroup={handleOpenAddressGroup}
         onMapClick={addressGroup ? closeAddressGroup : undefined}
       />
 
-      {committedState.query.trim().length > 0 ? (
-        <SearchHeader query={committedState.query} />
-      ) : (
-        <div
-          className={cn(
-            `absolute top-0 right-0 left-0 z-50 pt-(--safe-area-inset-top,0px) ${
-              isFullExtended ? 'bg-fill-secondary-0' : ''
-            }`
-          )}
-        >
-          <div className='px-x4 flex h-16 w-full items-center transition-colors ease-out'>
-            <Link href={`/search${searchParams?.toString() ? `?${searchParams.toString()}` : ''}`} className='w-full'>
-              <div className='radius-r2 border-line-600 bg-fill-secondary-0 px-x4 flex h-12 items-center border'>
-                <Icon icon='Search' className='size-x6 text-fill-secondary-700 mr-x2' />
-                <div role='button' aria-label='검색창 열기' className='text-text-tertiary body1-regular flex-1'>
+      {isSearchResult && isFullExtended && !detailItem && (
+        <div aria-hidden='true' className='bg-bg-0 absolute inset-0 z-10' />
+      )}
+
+      {isSearchResult ? (
+        <SearchHeader query={committedState.query} full={isFullExtended} />
+      ) : !isFullExtended && (
+        <div className='absolute inset-x-0 top-0 z-50 pt-(--safe-area-inset-top,0px)'>
+          <div className='px-x4 pt-[18px] w-full'>
+            <Link href={`/search${searchParams?.toString() ? `?${searchParams.toString()}` : ''}`} aria-label='검색창 열기' className='block w-full'>
+              <div className='radius-r5 border-line-100 bg-fill-secondary-0 px-x4 gap-x2 flex h-[52px] items-center border shadow-[0_2px_6px_#0000001f]'>
+                <Icon icon='Search' className='size-[18px] text-fill-secondary-700' />
+                <div className='text-text-tertiary body1-medium flex-1'>
                   업체 또는 주소를 검색하세요
                 </div>
               </div>
@@ -201,60 +230,62 @@ function KindergartenMainPageContent() {
         </div>
       )}
 
-      <div className='px-x4 gap-x2 absolute top-[calc(var(--top-bar-height)+var(--safe-area-inset-top,0px))] flex w-full items-center'>
-        <Chip.Toggle variant='outline' checked={isOnlyVerified} onChange={toggleVerified}>
-          <Chip.PrefixIcon>
-            <Icon icon='Verified' className='size-x5' />
-          </Chip.PrefixIcon>
-          <Chip.Label>똑독 인증</Chip.Label>
-        </Chip.Toggle>
-        <Chip.Toggle variant='outline' checked={isOnlyMemoed} onChange={toggleMemoed}>
-          <Chip.PrefixIcon>
-            <Icon icon='Note' className='size-x4' />
-          </Chip.PrefixIcon>
-          <Chip.Label>메모</Chip.Label>
-        </Chip.Toggle>
-        <Chip.Toggle variant='outline' checked={isOnlyBookmarked} onChange={toggleBookmarked}>
-          <Chip.PrefixIcon>
-            <Icon icon='BookmarkFill' className='size-x4' />
-          </Chip.PrefixIcon>
-          <Chip.Label>북마크</Chip.Label>
-        </Chip.Toggle>
-      </div>
+      {!isFullExtended && !detailItem && shouldShowRefresh && (
+        <div className='absolute top-[calc(var(--safe-area-inset-top,0px)+86px)] left-1/2 z-40 -translate-x-1/2'>
+          <ResearchFAB onClick={handleRefresh} />
+        </div>
+      )}
 
       <KindergartenListSheet
+        searchResult={isSearchResult}
         addressGroupCount={addressGroup?.items.length}
         hidden={!!detailItem}
         onCollapse={addressGroup ? () => setMapSheet(null) : undefined}
         fabSlot={
-          <div className='px-x4 absolute -top-[50px] flex w-full items-center justify-center'>
-            <Float placement='top-start' offsetX='x4'>
-              <CurrentLocationFAB onPermissionDenied={() => setSnapIndex(2)} />
-            </Float>
-            {shouldShowRefresh && <ResearchFAB onClick={handleRefresh} />}
-            <div className={shouldShowRefresh ? 'hidden' : 'block'}>
-              <CurrentLocationDisplayFAB />
-            </div>
-            <Float placement='top-end' offsetX='x4'>
-              <ListFAB
-                onClick={() => {
-                  setMapSheet(null);
-                  setSnapIndex(2);
-                }}
+          <div className='pointer-events-none absolute inset-x-0 bottom-full h-0'>
+            {isCollapsed && !isOnlyBookmarked && (
+              <div className='pointer-events-auto absolute bottom-5 left-1/2 -translate-x-1/2'>
+                <ListFAB onClick={() => setSnapIndex(2)} />
+              </div>
+            )}
+            <div
+              className='radius-full bg-primitive-orange-100 border-line-200 absolute bottom-4 left-4 flex size-12 items-center justify-center border shadow-[0_2px_6px_#0000001f]'
+            >
+              <Image
+                src='/images/dog-neighbors.svg'
+                alt='킁킁 멍이웃'
+                width={24}
+                height={24}
+                unoptimized
+                className='translate-x-px translate-y-0.5'
               />
-            </Float>
+            </div>
+            <div className='pointer-events-auto absolute right-4 bottom-4 flex flex-col gap-x4'>
+              <FloatingActionButton
+                icon={isOnlyBookmarked ? 'BookmarkFill' : 'BookmarkLine'}
+                label='저장한 유치원'
+                aria-pressed={isOnlyBookmarked}
+                variant='neutralLight'
+                extended={false}
+                onClick={handleSavedModeClick}
+                className='h-12 min-w-12 max-w-12 shadow-[0_2px_6px_#0000001f]'
+                iconClassName={cn('size-[22px]', isOnlyBookmarked ? 'text-info' : 'text-fill-secondary-700')}
+              />
+              <CurrentLocationFAB onPermissionDenied={() => setIsPermissionDialogOpen(true)} />
+            </div>
           </div>
         }
       >
-        <KindergartenList
-          onOpenFilter={(category) => {
-            if (addressGroup) closeAddressGroup();
-            handleOpenFilter(category);
-          }}
-          onClearFilters={() => {
-            if (addressGroup) closeAddressGroup();
-            dispatch({ type: 'CLEAR_FILTERS' });
-          }}
+        {isOnlyBookmarked && !addressGroup ? (
+          <SavedKindergartens
+            items={exact ? [exact, ...searchList] : searchList}
+            referencePoint={committedState.refPoint}
+            onCompare={() => void push({ pathname: '/compare-selection' })}
+          />
+        ) : <KindergartenList
+          searchResult={isSearchResult}
+          onOpenFilter={handleOpenFilter}
+          onToggleFilter={handleToggleFilter}
           addressGroup={
             addressGroup
               ? {
@@ -267,8 +298,7 @@ function KindergartenMainPageContent() {
               : undefined
           }
           selectedFilters={committedState.filters}
-          region={searchParams?.get('region')}
-        />
+        />}
       </KindergartenListSheet>
 
       {detailItem && (
@@ -280,6 +310,23 @@ function KindergartenMainPageContent() {
           position={{ lng: committedState.refPoint?.lng ?? 0, lat: committedState.refPoint?.lat ?? 0 }}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={isPermissionDialogOpen}
+        title='위치 접근 권한이 필요해요'
+        description='내 주변 유치원을 찾고 거리를 확인하려면 설정에서 위치 접근을 허용해 주세요.'
+        cancelLabel='닫기'
+        confirmLabel='설정가기'
+        onClose={() => setIsPermissionDialogOpen(false)}
+        onConfirm={() => {
+          setIsPermissionDialogOpen(false);
+          if (isNativeWebView()) {
+            openSystemSetting();
+          } else {
+            toast({ title: '브라우저의 사이트 설정에서 위치 접근을 허용해 주세요.' });
+          }
+        }}
+      />
 
       <RequiredTermsConsentSheetHost />
     </>

@@ -202,7 +202,10 @@ export function transition(current: SearchState, event: SearchEvent, ctx: Search
     }
 
     case 'CLEAR_QUERY': {
-      return applyQueryTransition(current, '');
+      const next = { ...current, query: '' };
+      return current.scope === 'global' && current.filters.length === 0
+        ? applyScopeTransition(next, 'nearby')
+        : next;
     }
 
     case 'CLEAR_FILTERS': {

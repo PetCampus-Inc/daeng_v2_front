@@ -14,11 +14,17 @@ import { formatDistance } from '@shared/lib';
 interface AutoCompleteListProps {
   data: Autocomplete;
   query: string;
+  bookmarkedIds?: string[];
+  memoedIds?: string[];
+  showDistance?: boolean;
   onSuggestionClick?: (suggestion: RegionSuggestion | FilterItemSuggestion) => void;
   onPlaceClick?: (place: AutocompletePlace) => void;
 }
 
-export function AutoCompleteList({ data, query, onSuggestionClick, onPlaceClick }: AutoCompleteListProps) {
+export function AutoCompleteList({ data, query, bookmarkedIds = [], memoedIds = [], showDistance = true, onSuggestionClick, onPlaceClick }: AutoCompleteListProps) {
+  const getPlacePriority = (id: string) => memoedIds.includes(id) ? 0 : bookmarkedIds.includes(id) ? 1 : 2;
+  const places = [...data.place].sort((left, right) => getPlacePriority(String(left.id)) - getPlacePriority(String(right.id)));
+
   const getSuggestionIcon = (suggestion: (typeof data.suggestion)[0]) => {
     if (isRegionSuggestion(suggestion)) return 'Map' as const;
     return FILTER_ICON_MAP[suggestion.code] ?? 'LocationFill';
@@ -40,7 +46,7 @@ export function AutoCompleteList({ data, query, onSuggestionClick, onPlaceClick 
               >
                 <div className='gap-x2 border-primitive-neutral-100 py-x4 flex w-full items-center border-b'>
                   <Icon icon={getSuggestionIcon(suggestion)} className='text-fill-secondary-400' />
-                  <p className='body1-extrabold text-text-primary'>
+                  <p className='body1-bold text-text-primary'>
                     <HighlightedText text={suggestion.label} query={query} />
                     <span className='text-text-tertiary'> ({suggestion.count}개)</span>
                   </p>
@@ -53,33 +59,30 @@ export function AutoCompleteList({ data, query, onSuggestionClick, onPlaceClick 
 
       {data.place.length > 0 && (
         <ul className='flex flex-col'>
-          {data.place.map((place) => (
+          {places.map((place) => (
             <li key={place.id}>
               <button
                 onClick={() => onPlaceClick?.(place)}
                 className='px-x4 hover:rounded-r2 hover:bg-fill-secondary-50 w-full text-left'
               >
                 <div className='gap-x2 border-primitive-neutral-100 py-x4 flex w-full items-center border-b'>
-                  <Icon icon='LocationFill' className='text-fill-secondary-400 shrink-0' />
+                  <Icon
+                    icon={getPlacePriority(String(place.id)) === 0 ? 'Note' : getPlacePriority(String(place.id)) === 1 ? 'BookmarkFill' : 'LocationFill'}
+                    className='text-fill-secondary-400 size-5 shrink-0'
+                  />
 
                   <div className='gap-x1 flex min-w-0 flex-auto flex-col overflow-hidden'>
-                    <p className='body1-extrabold text-text-primary truncate'>
-                      <HighlightedText text={place.title} query={query} />
-                    </p>
-                    <span className='label-medium text-text-tertiary truncate'>{place.roadAddress}</span>
+                    <div className='gap-x2 flex min-w-0 items-baseline'>
+                      <p className='body1-bold text-text-primary truncate'><HighlightedText text={place.title} query={query} /></p>
+                      <span className='caption1-regular text-text-tertiary truncate'>
+                        {place.ctg.split(',').map((tag) => CTG[tag.trim() as keyof typeof CTG] || tag.trim()).join('·')}
+                      </span>
+                    </div>
+                    <span className='caption1-regular text-text-tertiary truncate'>{place.roadAddress}</span>
                   </div>
-
-                  <div className='gap-x1 flex min-w-0 shrink flex-col overflow-hidden text-right'>
-                    <span className='label-medium text-text-tertiary truncate'>
-                      {place.ctg
-                        .split(',')
-                        .map((tag) => CTG[tag.trim() as keyof typeof CTG] || tag.trim())
-                        .join(', ')}
-                    </span>
-                    <span className='label-medium text-text-tertiary whitespace-nowrap'>
-                      {formatDistance(place.dist)}
-                    </span>
-                  </div>
+                  {showDistance && Number.isFinite(place.dist) && (
+                    <span className='caption1-regular text-text-tertiary shrink-0 whitespace-nowrap'>{formatDistance(place.dist)}</span>
+                  )}
                 </div>
               </button>
             </li>

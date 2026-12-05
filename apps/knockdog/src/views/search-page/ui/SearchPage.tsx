@@ -1,140 +1,149 @@
-import { useState } from 'react';
+import { useState, type RefObject } from 'react';
+import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { Icon, TextField, TextFieldInput } from '@knockdog/ui';
-import { Header } from '@widgets/Header';
+import { ActionButton, Icon } from '@knockdog/ui';
+import { cn } from '@knockdog/ui/lib';
 import { AutoCompleteList, RecentlyKeywordList, searchQueryOptions } from '@features/search';
-import type { RegionSuggestion, FilterItemSuggestion, AutocompletePlace } from '@entities/kindergarten';
-import { useBasePoint } from '@entities/user';
+import { DEFAULT_MAP_CENTER } from '@features/kindergarten-map';
+import { bookmarkQueries } from '@entities/bookmark';
+import type { RegionSuggestion, FilterItemSuggestion, AutocompletePlace, RecentSearchKeyword } from '@entities/kindergarten';
+import { memoQueries } from '@entities/memo';
+import { useBasePoint, useUserStore, type UserAddress } from '@entities/user';
+import { route } from '@shared/constants/route';
+import { useHideNativeTabBar, useStackNavigation } from '@shared/lib/bridge';
 import { useSearchHistory } from '@shared/store';
+import { NearbySearchBar } from '@shared/ui/nearby-search-bar';
+import { tokenUtils } from '@shared/utils';
 
-export function SearchPage({ inputRef }: { inputRef?: React.RefObject<HTMLInputElement | null> }) {
+const SearchPage = ({ inputRef }: { inputRef?: RefObject<HTMLInputElement | null> }) => {
   const searchParams = useSearchParams();
-  const [localQuery, setLocalQuery] = useState(() => searchParams.get('query') ?? '');
-  const { coord } = useBasePoint();
-  const { data } = useQuery({
-    ...searchQueryOptions.autocomplete({ query: localQuery.trim(), coord }),
-  });
-
-  const { addRecentSearchKeyword } = useSearchHistory();
   const router = useRouter();
+  const { push } = useStackNavigation();
+  useHideNativeTabBar(true);
+  const [localQuery, setLocalQuery] = useState(() => searchParams.get('query') ?? '');
+  const query = localQuery.trim();
+  const { coord } = useBasePoint();
+  const user = useUserStore((state) => state.user);
+  const isLoggedIn = !!user || tokenUtils.hasAccessToken();
+  const { data, isPlaceholderData } = useQuery(searchQueryOptions.autocomplete({ query, coord: coord ?? DEFAULT_MAP_CENTER }));
+  const hasSuggestions = !!query && !isPlaceholderData && !!(data?.suggestion.length || data?.place.length);
+  const { data: bookmarks = [] } = useQuery({ ...bookmarkQueries.list(), enabled: isLoggedIn && !!query });
+  const { data: memos } = useQuery({ ...memoQueries.list(), enabled: isLoggedIn && !!query });
+  const { addRecentSearchKeyword } = useSearchHistory();
+  const home = user?.addresses?.find(({ type }) => type === 'HOME');
+  const other = user?.addresses?.find(({ type }) => type === 'OTHER');
 
-  const handleSuggestionClick = (suggestion: RegionSuggestion | FilterItemSuggestion) => {
-    if (suggestion.type === 'REGION') {
-      const params = new URLSearchParams(searchParams.toString());
-      params.set('query', suggestion.label);
-      params.set('region', suggestion.code);
-      params.set('bottomSheetSnapIndex', '1');
-
-      addRecentSearchKeyword({
-        type: 'REGION',
-        label: suggestion.label,
-        code: suggestion.code,
-        coord: suggestion.coord,
-        zoom: suggestion.zoom,
-      });
-
-      router.replace(`/?${params.toString()}`);
-    } else {
-      // FILTER_ITEM 타입 검색
-      const params = new URLSearchParams(searchParams.toString());
-      params.set('filters', suggestion.code);
-      params.set('bottomSheetSnapIndex', '1');
-
-      addRecentSearchKeyword({
-        type: 'FILTER_ITEM',
-        label: suggestion.label,
-        code: suggestion.code,
-      });
-
-      router.replace(`/?${params.toString()}`);
-    }
-  };
-
-  const handlePlaceClick = (place: AutocompletePlace) => {
+  const handleSearch = (keyword: RecentSearchKeyword) => {
     const params = new URLSearchParams(searchParams.toString());
-    params.set('query', place.title);
+    params.set('searchResult', '1');
     params.set('bottomSheetSnapIndex', '1');
+    params.delete('bounds');
+    params.delete('searchLock');
+    params.delete('searchCenter');
+    params.delete('searchedLevel');
+    params.delete('saved');
+    params.set('scope', 'global');
 
-    addRecentSearchKeyword({
-      type: 'USER_QUERY',
-      label: place.title,
-    });
+    if (keyword.type === 'FILTER_ITEM') {
+      const filters = new Set(params.get('filters')?.split(',').filter(Boolean));
+      filters.add(keyword.code);
+      params.set('filters', Array.from(filters).join(','));
+    } else {
+      params.set('query', keyword.label);
+      if (keyword.type === 'REGION') {
+        params.set('region', keyword.code);
+        params.set('center', `${keyword.coord.lat},${keyword.coord.lng}`);
+        params.set('searchCenter', `${keyword.coord.lat},${keyword.coord.lng}`);
+        params.set('zoom', String(keyword.zoom));
+      } else {
+        params.delete('region');
+        params.delete('zoom');
+      }
+    }
 
+    addRecentSearchKeyword(keyword);
     router.replace(`/?${params.toString()}`);
   };
 
-  const handleSubmit = () => {
-    if (localQuery.trim()) {
-      const params = new URLSearchParams(searchParams.toString());
-      params.set('query', localQuery.trim());
-      params.set('bottomSheetSnapIndex', '1');
+  const handleSuggestionClick = (suggestion: RegionSuggestion | FilterItemSuggestion) => {
+    handleSearch(suggestion);
+  };
 
-      addRecentSearchKeyword({
-        type: 'USER_QUERY',
-        label: localQuery.trim(),
-      });
+  const handlePlaceClick = (place: AutocompletePlace) => {
+    addRecentSearchKeyword({ type: 'USER_QUERY', label: place.title });
+    void push({ pathname: `/kindergarten/${place.id}`, params: { entrySource: 'search' } });
+  };
 
-      router.replace(`/?${params.toString()}`);
+  const handleEditPlaces = () => {
+    void push({ pathname: isLoggedIn ? route.mypage.profile.location.root : route.auth.login.root });
+  };
+
+  const handleAddressClick = (address?: UserAddress) => {
+    if (!address) {
+      handleEditPlaces();
+      return;
     }
+    const params = new URLSearchParams(searchParams.toString());
+    for (const key of ['query', 'region', 'bounds', 'searchCenter', 'searchedLevel', 'searchLock', 'filters', 'saved']) {
+      params.delete(key);
+    }
+    const center = `${address.lat},${address.lng}`;
+    params.set('scope', 'nearby');
+    params.set('center', center);
+    params.set('refPoint', center);
+    params.set('zoom', '15');
+    params.set('bottomSheetSnapIndex', '1');
+    params.set('searchResult', '1');
+    router.replace(`/?${params.toString()}`);
   };
 
   return (
-    <div className='flex h-full flex-col'>
-      {/* 검색창 헤더 */}
-      <Header>
-        <Header.LeftSection>
-          <Header.BackButton onClick={() => router.back()} />
-        </Header.LeftSection>
-
-        <div className='relative mx-2 min-w-0 flex-1'>
-          <TextField
-            prefix={<Icon icon='Search' className='size-x6 text-fill-secondary-700' />}
-            className='bg-fill-secondary-50 h-x12 min-w-0 border-0'
-          >
-            <TextFieldInput
-              ref={inputRef}
-              type='search'
-              placeholder='업체 또는 주소를 검색하세요'
-              aria-label='검색어 입력'
-              autoFocus
-              value={localQuery}
-              onChange={(e) => setLocalQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                  handleSubmit();
-                }
-              }}
+    <div className='bg-bg-0 flex h-dvh flex-col pt-(--safe-area-inset-top,0px)'>
+      <div className='px-x4 shrink-0 pt-[18px]'>
+        <NearbySearchBar
+          inputRef={inputRef}
+          value={localQuery}
+          onBack={() => window.history.length > 1 ? router.back() : router.replace('/')}
+          onClear={() => setLocalQuery('')}
+          onChange={setLocalQuery}
+          onSubmit={() => query && handleSearch({ type: 'USER_QUERY', label: query })}
+        />
+        {!hasSuggestions && <div className='border-line-100 flex min-h-[53px] items-center justify-between gap-x2 border-b pr-1 pl-2'>
+          <div className='body1-regular flex min-w-0 items-center gap-x2'>
+            <button type='button' onClick={() => handleAddressClick(home)} className={cn('flex shrink-0 items-center gap-x1', home ? 'text-text-secondary' : 'text-text-caption')}>
+              <Icon icon='Home' className='size-[18px]' />집
+            </button>
+            <span aria-hidden='true' className='bg-line-200 h-3.5 w-px shrink-0' />
+            <button type='button' onClick={() => handleAddressClick(other)} className={cn('flex min-w-0 items-center gap-x1', other ? 'text-text-secondary' : 'text-text-caption')}>
+              <Image src='/images/search-company.svg' alt='' width={18} height={18} className='shrink-0' unoptimized />
+              <span className='truncate'>{other?.alias || '회사'}</span>
+            </button>
+          </div>
+          <ActionButton size='small' variant='secondaryLine' className='radius-full border-line-400 caption1-medium h-7 min-w-[49px] shrink-0 px-2' onClick={handleEditPlaces}>
+            편집
+          </ActionButton>
+        </div>}
+      </div>
+      <main className='min-h-0 flex-1 overflow-y-auto' aria-label='검색 후보 및 기록'>
+        {query ? (
+          data && !isPlaceholderData && (
+            <AutoCompleteList
+              data={data}
+              query={query}
+              bookmarkedIds={bookmarks.map((bookmark) => String(bookmark.id))}
+              memoedIds={memos?.memos.map((memo) => String(memo.shopId)) ?? []}
+              showDistance={!!coord}
+              onSuggestionClick={handleSuggestionClick}
+              onPlaceClick={handlePlaceClick}
             />
-            {localQuery && (
-              <button
-                type='button'
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  setLocalQuery('');
-                }}
-                aria-label='검색 결과 초기화'
-                className='absolute top-1/2 right-4 flex -translate-y-1/2 cursor-pointer items-center justify-center'
-              >
-                <Icon icon='DeleteInput' className='size-x5 text-primitive-neutral-700' />
-              </button>
-            )}
-          </TextField>
-        </div>
-      </Header>
-
-      <main className='flex-1 overflow-y-auto'>
-        {localQuery.trim() && data ? (
-          <AutoCompleteList
-            data={data}
-            query={localQuery}
-            onSuggestionClick={handleSuggestionClick}
-            onPlaceClick={handlePlaceClick}
-          />
+          )
         ) : (
-          <RecentlyKeywordList />
+          <RecentlyKeywordList onSearch={handleSearch} />
         )}
       </main>
     </div>
   );
-}
+};
+
+export { SearchPage };

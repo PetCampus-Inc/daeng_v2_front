@@ -13,3 +13,4 @@ export * from './ui/PhoneCallSheet';
 export * from './ui/SearchHeader';
 
 export { KindergartenList } from './ui/KindergartenList';
+export { SavedKindergartens } from './ui/SavedKindergartens';

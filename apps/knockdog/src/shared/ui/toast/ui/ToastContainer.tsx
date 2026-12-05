@@ -26,6 +26,7 @@ function ToastItem({
   open,
   onDismiss,
   onRemove,
+  action,
 }: {
   id: string;
   title?: ReactNode;
@@ -37,6 +38,7 @@ function ToastItem({
   open: boolean;
   onDismiss: (id: string) => void;
   onRemove: (id: string) => void;
+  action?: import('../model/types').ToastItem['action'];
 }) {
   const handleDismissWithRemove = (toastId: string) => {
     onDismiss(toastId);
@@ -50,7 +52,21 @@ function ToastItem({
         if (!isOpen) handleDismissWithRemove(id);
       }}
       duration={duration}
-      title={title}
+      title={action ? (
+        <span className='gap-x2 flex w-full items-center justify-between'>
+          <span>{title}</span>
+          <button
+            type='button'
+            className='body2-semibold shrink-0 px-2 text-primitive-neutral-300'
+            onClick={() => {
+              handleDismissWithRemove(id);
+              action.onSelect();
+            }}
+          >
+            {action.label}
+          </button>
+        </span>
+      ) : title}
       description={description}
       className={className}
       variant={shape}

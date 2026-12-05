@@ -1,125 +1,192 @@
 'use client';
 
-import { useMemo } from 'react';
-import { ComparisonHistoryCard, useComparisonHistoryQuery } from '@features/compare';
+import { useMemo, useState } from 'react';
+import { ActionButton, Checkbox } from '@knockdog/ui';
+import { Header } from '@widgets/Header';
+import {
+  ComparisonHistoryCard,
+  useComparisonHistoryQuery,
+  useDeleteComparisonHistoryMutation,
+} from '@features/compare';
 import type { ComparisonHistoryItem } from '@entities/compare';
+import { useNativeBackToClose } from '@shared/lib/bridge';
+import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
+import { toast } from '@shared/ui/toast';
 import { EmptyResultSection } from './EmptyResultSection';
 
-/**
- * 배열 형식의 날짜를 YYYY.MM.DD 형식으로 변환
- * @param dateArray [year, month, day, hour, minute, second, nanoseconds]
- * @returns YYYY.MM.DD 형식 (예: "2025.12.17")
- */
-function formatDate(dateArray: number[]): string {
-  const [year, month, day] = dateArray;
+function formatDate([year, month, day]: number[]) {
   return `${year}.${String(month).padStart(2, '0')}.${String(day).padStart(2, '0')}`;
 }
 
-function groupByDate(items: ComparisonHistoryItem[]): Map<string, ComparisonHistoryItem[]> {
-  const grouped = new Map<string, ComparisonHistoryItem[]>();
-
-  for (const item of items) {
-    const dateKey = formatDate(item.comparedAt);
-    const existing = grouped.get(dateKey) || [];
-    grouped.set(dateKey, [...existing, item]);
+function compareDates(left: ComparisonHistoryItem, right: ComparisonHistoryItem) {
+  for (const [index, value] of right.comparedAt.entries()) {
+    const difference = value - (left.comparedAt[index] ?? 0);
+    if (difference !== 0) return difference;
   }
-
-  return grouped;
+  return 0;
 }
 
-function HistoryTab({ searchQuery = '' }: { searchQuery?: string }) {
-  const { data: historyItems = [], isLoading, error } = useComparisonHistoryQuery();
+interface HistoryTabProps {
+  searchQuery?: string;
+  onBack: () => void;
+}
 
-  const filteredHistoryItems = useMemo(() => {
-    if (!searchQuery.trim()) return historyItems;
+function HistoryTab({ searchQuery = '', onBack }: HistoryTabProps) {
+  const { data: historyItems, isLoading, isError } = useComparisonHistoryQuery();
+  const { mutateAsync: deleteHistory, isPending: isDeleting } = useDeleteComparisonHistoryMutation();
+  const [isEditing, setIsEditing] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(new Set<number>());
+  const [deletionIds, setDeletionIds] = useState<number[] | null>(null);
 
+  const rows = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    return historyItems.filter((item) => {
-      // kindergartens 배열에서 left와 right의 name을 모두 확인
-      if (item.kindergartens.length !== 2) return false;
-      const [left, right] = item.kindergartens;
-      if (!left || !right) return false;
-      return left.name.toLowerCase().includes(query) || right.name.toLowerCase().includes(query);
-    });
+    return (historyItems ?? [])
+      .flatMap((item) => {
+        const [left, right] = item.kindergartens;
+        if (item.kindergartens.length !== 2 || !left || !right) return [];
+        if (query && ![left, right].some(({ name }) => name.toLowerCase().includes(query))) return [];
+        return [{ ...item, kindergartens: [left, right] as [typeof left, typeof right] }];
+      })
+      .sort(compareDates);
   }, [historyItems, searchQuery]);
 
-  const groupedByDate = useMemo(() => {
-    return groupByDate(filteredHistoryItems);
-  }, [filteredHistoryItems]);
+  const selected = rows.filter(({ id }) => selectedIds.has(id)).map(({ id }) => id);
+  const isAllSelected = rows.length > 0 && selected.length === rows.length;
 
-  const sortedDates = useMemo(() => {
-    // 날짜 문자열을 Date 객체로 변환하여 내림차순 정렬 (최신 날짜가 위에)
-    return Array.from(groupedByDate.keys()).sort((a, b) => {
-      const dateA = new Date(a.replace(/\./g, '-'));
-      const dateB = new Date(b.replace(/\./g, '-'));
-      return dateB.getTime() - dateA.getTime();
-    });
-  }, [groupedByDate]);
-
-  if (isLoading) {
-    return <DelayedLoadingSpinner isLoading={isLoading} layout='content' className='bg-fill-secondary-50 h-full' />;
-  }
-
-  if (error) {
-    return (
-      <div className='bg-fill-secondary-50 flex h-full min-h-0 flex-col items-center justify-center'>
-        <div className='body1-regular text-text-tertiary'>데이터를 불러오는 중 오류가 발생했습니다.</div>
-      </div>
-    );
-  }
-
-  if (filteredHistoryItems.length === 0) {
-    // 검색어가 있고 필터링 결과가 없을 때
-    if (searchQuery.trim() && historyItems.length > 0) {
-      return (
-        <div className='bg-fill-secondary-50 flex h-full min-h-0 flex-col'>
-          <EmptyResultSection searchQuery={searchQuery} />
-        </div>
-      );
+  const handleBack = () => {
+    if (isDeleting) return;
+    if (deletionIds) {
+      setDeletionIds(null);
+    } else if (isEditing) {
+      setIsEditing(false);
+      setSelectedIds(new Set());
+    } else {
+      onBack();
     }
-    // 검색어가 없고 비교 내역이 없을 때
-    return (
-      <div className='bg-fill-secondary-50 flex h-full min-h-0 flex-col items-center justify-center'>
-        <div className='body1-regular text-text-tertiary'>비교 내역이 없습니다.</div>
-      </div>
-    );
-  }
+  };
+
+  useNativeBackToClose(true, handleBack);
+
+  const handleToggle = (id: number, checked: boolean) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+
+  const handleDelete = async () => {
+    if (!deletionIds?.length || isDeleting) return;
+    const deletedIds = await deleteHistory(deletionIds);
+    setDeletionIds(null);
+    setSelectedIds(new Set());
+    setIsEditing(false);
+    toast({
+      title: deletedIds.size === deletionIds.length ? '비교기록을 삭제했어요' : '삭제하지 못했어요. 다시 시도해 주세요',
+      type: 'success',
+    });
+  };
 
   return (
-    <div className='bg-fill-secondary-50 flex h-full min-h-0 flex-col'>
-      <div className='min-h-0 flex-1 overflow-y-auto'>
-        <div className='mt-1 flex flex-col'>
-          {sortedDates.map((dateKey) => {
-            const items = groupedByDate.get(dateKey) || [];
-            return (
-              <div key={dateKey} className='mt-6 flex flex-col'>
-                <div className='h3-extrabold mb-4 px-4'>{dateKey}</div>
-                <div className='flex flex-col px-4'>
-                  {items.map((item) => {
-                    // kindergartens 배열이 정확히 2개인 경우에만 렌더링
-                    if (item.kindergartens.length !== 2) {
-                      return null;
-                    }
-                    const [first, second] = item.kindergartens;
-                    if (!first || !second) {
-                      return null;
-                    }
-                    return (
-                      <ComparisonHistoryCard
-                        key={item.id}
-                        id={item.id}
-                        kindergartens={[first, second]}
-                        className='mb-4'
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
+    <div className='flex min-h-0 flex-1 flex-col bg-white'>
+      <Header className='shrink-0'>
+        <Header.LeftSection>
+          <Header.BackButton aria-label='뒤로' onClick={handleBack} disabled={isDeleting} />
+        </Header.LeftSection>
+        <Header.Title>비교기록</Header.Title>
+        {!isEditing && rows.length > 0 && (
+          <Header.RightSection>
+            <button type='button' className='body1-bold text-text-tertiary' onClick={() => setIsEditing(true)}>
+              편집하기
+            </button>
+          </Header.RightSection>
+        )}
+      </Header>
+
+      {isEditing && (
+        <div className='flex shrink-0 items-center justify-between px-4 pt-6 pb-4'>
+          <Checkbox
+            size='sm'
+            checked={isAllSelected}
+            disabled={isDeleting || rows.length === 0}
+            onCheckedChange={(checked) => setSelectedIds(new Set(checked ? rows.map(({ id }) => id) : []))}
+            className='[&_[data-slot=checkbox-indicator][data-checked]]:border-fill-secondary-700 [&_[data-slot=checkbox-indicator][data-checked]]:bg-fill-secondary-700 cursor-pointer gap-3 [&_[data-slot=checkbox-indicator]]:rounded-full'
+          >
+            <span className='body2-semibold text-text-primary'>전체 선택</span>
+          </Checkbox>
+          <span
+            className={`caption1-semibold ${selected.length > 0 ? 'text-text-accent' : 'text-text-caption'}`}
+            aria-live='polite'
+          >
+            {selected.length}개 선택
+          </span>
         </div>
+      )}
+
+      <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain px-4'>
+        {isLoading ? (
+          <DelayedLoadingSpinner isLoading layout='content' className='h-full' />
+        ) : isError && rows.length === 0 ? (
+          <p className='body1-regular text-text-tertiary flex h-full items-center justify-center text-center'>
+            데이터를 불러오는 중 오류가 발생했습니다.
+          </p>
+        ) : rows.length > 0 ? (
+          <ul className={isEditing ? '' : 'pt-5'}>
+            {rows.map(({ id, kindergartens, comparedAt }) => (
+              <li key={id} className='border-line-100 not-last:border-b'>
+                <ComparisonHistoryCard
+                  kindergartens={kindergartens}
+                  date={formatDate(comparedAt)}
+                  selection={
+                    isEditing
+                      ? {
+                          checked: selectedIds.has(id),
+                          disabled: isDeleting,
+                          onChange: (checked) => handleToggle(id, checked),
+                        }
+                      : undefined
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+        ) : searchQuery.trim() && historyItems?.length ? (
+          <EmptyResultSection searchQuery={searchQuery} />
+        ) : (
+          <div className='flex h-full flex-col items-center justify-center gap-1 pb-14 text-center'>
+            <p className='h2-extrabold text-text-primary'>아직 비교한 유치원이 없어요</p>
+            <p className='body1-regular text-text-tertiary'>
+              관심 있는 유치원을 비교하면
+              <br />
+              이곳에서 다시 확인할 수 있어요.
+            </p>
+          </div>
+        )}
       </div>
+
+      {isEditing && (
+        <div className='shrink-0 p-4' data-bottom-cta>
+          <ActionButton
+            size='large'
+            disabled={selected.length === 0 || isDeleting}
+            onClick={() => setDeletionIds(selected)}
+          >
+            <span className='body1-bold'>삭제하기</span>
+          </ActionButton>
+        </div>
+      )}
+
+      <ConfirmDialog
+        isOpen={!!deletionIds}
+        title='비교 기록을 삭제할까요?'
+        description='비교 기록을 삭제하면 다시 볼 수 없어요.'
+        cancelLabel='닫기'
+        confirmLabel='삭제하기'
+        onClose={() => !isDeleting && setDeletionIds(null)}
+        onConfirm={() => void handleDelete()}
+      />
     </div>
   );
 }
