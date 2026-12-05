@@ -2,6 +2,7 @@
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@knockdog/ui';
 import { useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { overlay } from 'overlay-kit';
 
 import { HistoryTab } from './HistoryTab';
@@ -9,7 +10,7 @@ import { CompareMode } from './CompareMode';
 import { ListMode } from './ListMode';
 import type { FilterState } from '@features/bookmarked-list';
 import type { BookmarkItem } from '@entities/bookmark';
-import { useCompareStore } from '@shared/store';
+import { useCompareStore, useWebBottomNavStore } from '@shared/store';
 import { useUserStore, useAddUserAddressMutation, USER_ADDRESS_TYPE, type UserAddress } from '@entities/user';
 import { openConfirmDialog, useHideNativeTabBar, useStackNavigation } from '@shared/lib/bridge';
 import { route } from '@shared/constants/route';
@@ -47,6 +48,8 @@ function SaveTabs({
   compareRequested,
   onExitRequestedCompare,
 }: SaveTabsProps) {
+  const router = useRouter();
+  const historyRequested = useSearchParams().get('history') === '1';
   const reset = useCompareStore((state) => state.reset);
   const user = useUserStore((state) => state.user);
   const { pushForResult } = useStackNavigation();
@@ -55,7 +58,14 @@ function SaveTabs({
   const [isCompareMode, setIsCompareMode] = useState(false);
   const [activeTab, setActiveTab] = useState('KINDERGARTEN');
   const hasHandledCompareRequest = useRef(false);
-  useHideNativeTabBar(!isCompareMode && activeTab === 'HISTORY');
+  const isSaveOverlayOpen = historyRequested || isCompareMode || activeTab === 'HISTORY';
+  const setSaveOverlayOpen = useWebBottomNavStore((state) => state.setSaveOverlayOpen);
+  useHideNativeTabBar(isSaveOverlayOpen);
+
+  useEffect(() => {
+    setSaveOverlayOpen(isSaveOverlayOpen);
+    return () => setSaveOverlayOpen(false);
+  }, [isSaveOverlayOpen, setSaveOverlayOpen]);
 
   const proceedToCompareMode = async () => {
     try {
@@ -152,23 +162,35 @@ function SaveTabs({
   }, []);
 
   useEffect(() => {
-    if (!compareRequested || isLoading || comparisonBookmarks.length < 2 || hasHandledCompareRequest.current) return;
+    if (
+      historyRequested ||
+      !compareRequested ||
+      isLoading ||
+      comparisonBookmarks.length < 2 ||
+      hasHandledCompareRequest.current
+    ) return;
     hasHandledCompareRequest.current = true;
     void handleEnterCompareMode();
-  }, [comparisonBookmarks.length, compareRequested, handleEnterCompareMode, isLoading]);
+  }, [comparisonBookmarks.length, compareRequested, handleEnterCompareMode, historyRequested, isLoading]);
 
   const bookmarkCount = bookmarks.length ?? 0;
 
-  if (isCompareMode) {
+  if (isCompareMode && !historyRequested) {
     return <CompareMode bookmarks={comparisonBookmarks} onCloseClick={handleExitCompareMode} />;
   }
 
-  if (activeTab === 'HISTORY') {
+  if (historyRequested || activeTab === 'HISTORY') {
     return (
       <SafeArea edges={['top', 'bottom']} className='fixed inset-0 z-[110] mx-auto flex max-w-120 flex-col bg-white'>
         <HistoryTab
-          searchQuery={searchQuery}
+          searchQuery={historyRequested ? '' : searchQuery}
           onBack={() => {
+            if (historyRequested) {
+              setIsCompareMode(false);
+              setActiveTab('KINDERGARTEN');
+              router.replace('/save');
+              return;
+            }
             if (!isNativeWebView() && window.history.state?.compareHistory === 'save') window.history.back();
             else setActiveTab('KINDERGARTEN');
           }}

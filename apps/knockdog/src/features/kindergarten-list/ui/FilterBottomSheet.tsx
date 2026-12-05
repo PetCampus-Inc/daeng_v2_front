@@ -2,8 +2,6 @@ import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ActionButton } from '@knockdog/ui';
 import type { FilterOption } from '@entities/kindergarten';
-import { useNativeTabBarDim } from '@shared/lib/bridge';
-import { isNativeWebView } from '@shared/lib/device';
 import { waitForOverlayHistoryPop } from '@shared/lib/overlay-history';
 import { useWebBottomNavStore } from '@shared/store';
 import type { Bounds, Coord } from '@shared/types';
@@ -36,9 +34,7 @@ const FilterBottomSheet = ({
     applyFilters,
   } = useLocalSearchFilter({ initialFilters, onApply });
 
-  useNativeTabBarDim(isOpen);
   useEffect(() => {
-    if (isNativeWebView()) return;
     setFilterBottomSheetOpen(isOpen);
     return () => setFilterBottomSheetOpen(false);
   }, [isOpen, setFilterBottomSheetOpen]);

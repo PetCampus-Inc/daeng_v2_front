@@ -2,11 +2,13 @@
 
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { ActionButton, Avatar, AvatarFallback, AvatarImage, Icon } from '@knockdog/ui';
 import { Header } from '@widgets/Header';
 import { CompareCompleteTabs } from '@widgets/compare-complete-tabs';
 import { useComparisonsQuery } from '@features/compare';
 import {
+  comparisonsQueryKeys,
   serializeCategories,
   resolveIds,
   s3ToUrl,
@@ -18,13 +20,15 @@ import { useUserStore } from '@entities/user';
 import { useStackNavigation } from '@shared/lib/bridge';
 import { useCompareStore } from '@shared/store';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
+import { isNativeWebView } from '@shared/lib/device';
 import { useShare } from '@shared/lib/device/useShare';
 import { syncWebViewQuery } from '@shared/lib/sync-webview-query';
 
 function CompareCompletePage() {
   const params = useSearchParams();
   const share = useShare();
-  const { push, replace, back } = useStackNavigation();
+  const { push, replace } = useStackNavigation();
+  const queryClient = useQueryClient();
   const user = useUserStore((state) => state.user);
 
   const qsKey = params.toString();
@@ -59,12 +63,11 @@ function CompareCompletePage() {
     if (params.get('fromSelection') === '1') {
       useCompareStore.getState().reset();
       syncWebViewQuery.syncCompareStore(useCompareStore.getState().selectedIds);
-      void back();
-    } else if (coords) {
-      void replace({ pathname: '/' });
-    } else {
-      void back();
     }
+    const queryKey = comparisonsQueryKeys.history();
+    void queryClient.invalidateQueries({ queryKey });
+    syncWebViewQuery.invalidate(queryKey);
+    void replace(isNativeWebView() ? { pathname: '/compare-history' } : { pathname: '/save', query: { history: '1' } });
   };
 
   return (

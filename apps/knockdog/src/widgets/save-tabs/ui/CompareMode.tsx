@@ -11,7 +11,7 @@ import { createKindergartenMainQueryOptions, toKindergartenMain } from '@entitie
 import { memoQueries } from '@entities/memo';
 import { useUserStore } from '@entities/user';
 import { useCompareStore } from '@shared/store';
-import { useHideNativeTabBar, useNativeBackHandler, useStackNavigation } from '@shared/lib/bridge';
+import { useNativeBackHandler, useStackNavigation } from '@shared/lib/bridge';
 import { webViewSyncChannel } from '@shared/lib/sync-webview-query';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { SafeArea } from '@shared/ui/safe-area';
@@ -73,8 +73,6 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
   const hiddenCount = selected.filter((id) => !visibleRows.some(({ bookmark }) => String(bookmark.id) === id)).length;
   const canCompare = selected.length === COMPARE_LIMIT;
   const isFiltering = filters.length > 0 && details.some((query) => query.isLoading);
-
-  useHideNativeTabBar(true);
 
   useEffect(() => {
     if (isNativeWebView()) return;

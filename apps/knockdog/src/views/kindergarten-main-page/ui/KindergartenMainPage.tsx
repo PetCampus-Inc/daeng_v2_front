@@ -33,7 +33,7 @@ import { boundsSnapshotToBounds, toBoundsSnapshot } from '@features/kindergarten
 import type { FilterOption, KindergartenListItem } from '@entities/kindergarten';
 import { getLocationPermission, isEqualCoord, requestLocationPermission, useBottomSheetSnapIndex } from '@shared/lib';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
-import { useBasePointType } from '@shared/store';
+import { useBasePointType, useWebBottomNavStore } from '@shared/store';
 import { openSystemSetting, useHideNativeTabBar, useNativeBackToClose, useNativeTabBarDim } from '@shared/lib/bridge';
 import { isNativeWebView } from '@shared/lib/device';
 import { toast } from '@shared/ui/toast';
@@ -64,6 +64,7 @@ function KindergartenMainPageContent() {
   const { liveState, committedState, searchState, dispatch } = useSearchMachine();
   const { isOnlyBookmarked, toggleBookmarked } = useDisplayFilterContext();
   const isSearchResult = !isOnlyBookmarked && (searchParams.get('searchResult') === '1' || !!searchParams.get('query'));
+  const isFilterBottomSheetOpen = useWebBottomNavStore((state) => state.isFilterBottomSheetOpen);
 
   const { searchList, exact, isFilterActive } = useFilteredSearchList();
   const pinGroups = useMemo(() => groupKindergartenPins(searchList, exact), [searchList, exact]);
@@ -85,7 +86,7 @@ function KindergartenMainPageContent() {
   useNativeBackToClose(!!addressGroup && !isPermissionDialogOpen, closeAddressGroup);
   useNativeBackToClose(isPermissionDialogOpen, () => setIsPermissionDialogOpen(false));
   useNativeTabBarDim(isPermissionDialogOpen);
-  useHideNativeTabBar(isSearchResult);
+  useHideNativeTabBar(isSearchResult || isFilterBottomSheetOpen);
 
   const handleSavedModeClick = () => {
     setMapSheet(null);
