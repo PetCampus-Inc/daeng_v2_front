@@ -35,6 +35,7 @@ interface SaveTabsProps {
   filterState: FilterState;
   onBookmarksRefetch: () => Promise<void>;
   compareRequested?: boolean;
+  compareOnly?: boolean;
   onExitRequestedCompare?: () => void;
 }
 
@@ -46,6 +47,7 @@ function SaveTabs({
   filterState,
   onBookmarksRefetch,
   compareRequested,
+  compareOnly,
   onExitRequestedCompare,
 }: SaveTabsProps) {
   const router = useRouter();
@@ -178,6 +180,8 @@ function SaveTabs({
   if (isCompareMode && !historyRequested) {
     return <CompareMode bookmarks={comparisonBookmarks} onCloseClick={handleExitCompareMode} />;
   }
+
+  if (compareOnly) return null;
 
   if (historyRequested || activeTab === 'HISTORY') {
     return (

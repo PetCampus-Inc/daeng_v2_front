@@ -10,11 +10,18 @@ import { useBookmarkFilter } from '@features/bookmarked-list';
 import { bookmarkQueries } from '@entities/bookmark/api/bookmarkQueries';
 import { SafeArea } from '@shared/ui/safe-area';
 import { useRequireAuth } from '@shared/ui/private-access/model/useRequireAuth';
-import { useTabNavigation } from '@shared/lib/bridge';
+import { useStackNavigation, useTabNavigation } from '@shared/lib/bridge';
 import { useDebounced } from '@shared/lib';
 
-export function SaveMainPage({ compareRequested = false }: { compareRequested?: boolean }) {
+export function SaveMainPage({
+  compareRequested = false,
+  compareOnly = false,
+}: {
+  compareRequested?: boolean;
+  compareOnly?: boolean;
+}) {
   const router = useRouter();
+  const { back } = useStackNavigation();
   const [isSearchMode, setIsSearchMode] = useState(false);
   const [localQuery, setLocalQuery] = useState('');
 
@@ -63,8 +70,15 @@ export function SaveMainPage({ compareRequested = false }: { compareRequested?: 
   };
 
   return (
-    <SafeArea edges={['top']} className='flex h-dvh flex-col'>
-      {isSearchMode ? (
+    <SafeArea edges={compareOnly ? [] : ['top']} className={compareOnly ? 'flex min-h-0 flex-1 flex-col' : 'flex h-dvh flex-col'}>
+      {compareOnly ? (
+        <Header>
+          <Header.LeftSection>
+            <Header.CloseButton aria-label='비교하기 닫기' onClick={() => void back()} />
+          </Header.LeftSection>
+          <Header.Title>비교하기</Header.Title>
+        </Header>
+      ) : isSearchMode ? (
         <Header>
           <Header.SearchField value={localQuery} onChange={setLocalQuery} />
 
@@ -88,8 +102,12 @@ export function SaveMainPage({ compareRequested = false }: { compareRequested?: 
           <SaveTabs
             bookmarks={filteredBookmarks}
             comparisonBookmarks={bookmarks}
-            compareRequested={compareRequested}
-            onExitRequestedCompare={() => router.back()}
+            compareRequested={compareRequested || compareOnly}
+            compareOnly={compareOnly}
+            onExitRequestedCompare={() => {
+              if (compareOnly) void back();
+              else router.back();
+            }}
             isLoading={isPending}
             searchQuery={debouncedSearchQuery}
             filterState={{ refPoint, showMemoOnly, onChangeRefPoint: setRefPoint, onMemoToggle: toggleShowMemoOnly }}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { overlay } from 'overlay-kit';
 import { FloatingActionButton, Icon } from '@knockdog/ui';
 import { cn } from '@knockdog/ui/lib';
@@ -34,7 +34,7 @@ import type { FilterOption, KindergartenListItem } from '@entities/kindergarten'
 import { getLocationPermission, isEqualCoord, requestLocationPermission, useBottomSheetSnapIndex } from '@shared/lib';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { useBasePointType, useWebBottomNavStore } from '@shared/store';
-import { openSystemSetting, useHideNativeTabBar, useNativeBackToClose, useNativeTabBarDim } from '@shared/lib/bridge';
+import { openSystemSetting, useHideNativeTabBar, useNativeBackToClose, useNativeTabBarDim, useStackNavigation } from '@shared/lib/bridge';
 import { isNativeWebView } from '@shared/lib/device';
 import { toast } from '@shared/ui/toast';
 
@@ -58,7 +58,7 @@ function KindergartenMainPageContent() {
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
   const mapRef = useRef<naver.maps.Map | null>(null);
   const searchParams = useSearchParams();
-  const router = useRouter();
+  const { push } = useStackNavigation();
   const hasSelectedRegion = !!searchParams.get('region');
   const queryClient = useQueryClient();
   const { liveState, committedState, searchState, dispatch } = useSearchMachine();
@@ -280,7 +280,7 @@ function KindergartenMainPageContent() {
           <SavedKindergartens
             items={exact ? [exact, ...searchList] : searchList}
             referencePoint={committedState.refPoint}
-            onCompare={() => router.push('/save?compare=1')}
+            onCompare={() => void push({ pathname: '/compare-selection' })}
           />
         ) : <KindergartenList
           searchResult={isSearchResult}
