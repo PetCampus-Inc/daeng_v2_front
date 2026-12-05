@@ -1,6 +1,6 @@
 'use client';
 
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@knockdog/ui';
+import { ActionButton, Tabs, TabsList, TabsTrigger, TabsContent } from '@knockdog/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { overlay } from 'overlay-kit';
@@ -18,6 +18,7 @@ import { toast } from '@shared/ui/toast';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { isNativeWebView } from '@shared/lib/device';
 import { SafeArea } from '@shared/ui/safe-area';
+import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 
 /** 비교 모드에 들어가려는데 등록된 집이 없을 때 띄우는 확인창 문구. 앱 확인창과 웹 확인창이 같이 쓴다. */
 const NO_HOME_ADDRESS_DIALOG = {
@@ -54,6 +55,7 @@ function SaveTabs({
   const historyRequested = useSearchParams().get('history') === '1';
   const reset = useCompareStore((state) => state.reset);
   const user = useUserStore((state) => state.user);
+  const hasHomeAddress = user?.addresses?.some((addr) => addr.type === USER_ADDRESS_TYPE.HOME);
   const { pushForResult } = useStackNavigation();
   const addAddressMutation = useAddUserAddressMutation();
 
@@ -131,7 +133,6 @@ function SaveTabs({
   };
 
   const handleEnterCompareMode = async () => {
-    const hasHomeAddress = user?.addresses?.some((addr) => addr.type === USER_ADDRESS_TYPE.HOME);
     if (!hasHomeAddress) {
       void handleOpenNoHomeAddressDialog();
       return;
@@ -181,7 +182,30 @@ function SaveTabs({
     return <CompareMode bookmarks={comparisonBookmarks} onCloseClick={handleExitCompareMode} />;
   }
 
-  if (compareOnly) return null;
+  if (compareOnly) {
+    if (isLoading) return <DelayedLoadingSpinner isLoading layout='content' />;
+
+    const hasEnoughBookmarks = comparisonBookmarks.length >= 2;
+    return (
+      <div className='flex h-full flex-col items-center justify-center gap-3 px-4 text-center'>
+        <p className='body2-regular text-text-secondary'>
+          {!hasEnoughBookmarks
+            ? '비교하려면 유치원을 2곳 이상 저장해 주세요.'
+            : hasHomeAddress
+              ? '비교 화면을 다시 열어 주세요.'
+              : '집 주소를 등록하면 유치원을 비교할 수 있어요.'}
+        </p>
+        {hasEnoughBookmarks && (
+          <ActionButton size='small' onClick={() => void handleEnterCompareMode()}>
+            다시 시도
+          </ActionButton>
+        )}
+        <ActionButton size='small' variant='secondaryLine' onClick={handleExitCompareMode}>
+          닫기
+        </ActionButton>
+      </div>
+    );
+  }
 
   if (historyRequested || activeTab === 'HISTORY') {
     return (

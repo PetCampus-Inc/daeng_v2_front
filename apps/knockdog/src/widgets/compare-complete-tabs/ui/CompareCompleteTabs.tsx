@@ -10,10 +10,13 @@ interface CompareCompleteTabsProps {
   left: KindergartenComparison;
   right: KindergartenComparison;
   referencePointOptions: { value: ReferencePointType; label: string }[];
+  referencePointIndex: number;
   onReferencePointChange: (value: ReferencePointType) => void;
 }
 
-function CompareCompleteTabs({ left, right, referencePointOptions, onReferencePointChange }: CompareCompleteTabsProps) {
+function CompareCompleteTabs({
+  left, right, referencePointOptions, referencePointIndex, onReferencePointChange,
+}: CompareCompleteTabsProps) {
   const distanceSlides = createDistanceSlides(left, right, referencePointOptions);
 
   return (
@@ -24,6 +27,7 @@ function CompareCompleteTabs({ left, right, referencePointOptions, onReferencePo
         <SwipeCarousel
           title='거리 비교'
           slides={distanceSlides}
+          activeIndex={referencePointIndex}
           onIndexChange={(index) => {
             const option = referencePointOptions[index];
             if (option) onReferencePointChange(option.value);

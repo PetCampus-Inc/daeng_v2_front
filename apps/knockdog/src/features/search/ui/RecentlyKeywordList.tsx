@@ -20,8 +20,8 @@ export function RecentlyKeywordList({ onSearch }: { onSearch: (keyword: RecentSe
     void push({ pathname: `/kindergarten/${id}` });
   };
 
-  const handleRecentKeywordClick = (keyword: string) => {
-    const entry = recentSearchKeywords.find(({ label }) => label === keyword);
+  const handleRecentKeywordClick = (_keyword: string, index: number) => {
+    const entry = recentSearchKeywords[index];
     if (entry) onSearch(entry);
   };
 

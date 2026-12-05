@@ -42,6 +42,7 @@ const SearchPage = ({ inputRef }: { inputRef?: RefObject<HTMLInputElement | null
     params.delete('searchLock');
     params.delete('searchCenter');
     params.delete('searchedLevel');
+    params.delete('saved');
     params.set('scope', 'global');
 
     if (keyword.type === 'FILTER_ITEM') {
@@ -84,7 +85,7 @@ const SearchPage = ({ inputRef }: { inputRef?: RefObject<HTMLInputElement | null
       return;
     }
     const params = new URLSearchParams(searchParams.toString());
-    for (const key of ['query', 'region', 'bounds', 'searchCenter', 'searchedLevel', 'searchLock', 'filters']) {
+    for (const key of ['query', 'region', 'bounds', 'searchCenter', 'searchedLevel', 'searchLock', 'filters', 'saved']) {
       params.delete(key);
     }
     const center = `${address.lat},${address.lng}`;

@@ -46,13 +46,14 @@ function CompareCompletePage() {
             type === 'HOME' ? REFERENCE_POINT_TYPE.HOME : alias || REFERENCE_POINT_TYPE[type as ReferencePointType],
         }))
         .sort((first, second) => Number(second.value === 'HOME') - Number(first.value === 'HOME'));
+  const referencePointIndex = Math.max(0, referencePointOptions.findIndex(({ value }) => value === referencePoint));
+  const activeReferencePoint = referencePointOptions[referencePointIndex]?.value;
+  const selectedAddress = user?.addresses?.find((address) => address.type === activeReferencePoint);
 
   const { data, isPending, isError, refetch } = useComparisonsQuery(ids, coords);
   const [left, right] = ids.map((id) => data?.find((item) => item && String(item.id) === id));
 
   const handleShare = () => {
-    const type = referencePoint ?? referencePointOptions[0]?.value;
-    const selectedAddress = user?.addresses?.find((address) => address.type === type);
     if (!left || !right || !selectedAddress) return;
 
     const url = `https://app.knockdog.net/compare-complete?ids=${left.id},${right.id}&lat=${selectedAddress.lat}&lng=${selectedAddress.lng}`;
@@ -82,7 +83,7 @@ function CompareCompletePage() {
             <button
               type='button'
               className='body1-bold text-text-tertiary py-1 disabled:opacity-50'
-              disabled={!left || !right || referencePointOptions.length === 0}
+              disabled={!left || !right || !selectedAddress}
               onClick={handleShare}
             >
               공유하기
@@ -136,6 +137,7 @@ function CompareCompletePage() {
               left={left}
               right={right}
               referencePointOptions={referencePointOptions}
+              referencePointIndex={referencePointIndex}
               onReferencePointChange={setReferencePoint}
             />
           </div>

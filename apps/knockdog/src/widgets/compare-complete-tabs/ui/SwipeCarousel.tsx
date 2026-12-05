@@ -7,10 +7,11 @@ import { SlideProps } from '@entities/compare';
 interface SwipeCarouselProps {
   title?: string;
   slides: SlideProps[];
+  activeIndex?: number;
   onIndexChange?: (index: number) => void;
 }
 
-function SwipeCarousel({ title, slides, onIndexChange }: SwipeCarouselProps) {
+function SwipeCarousel({ title, slides, activeIndex, onIndexChange }: SwipeCarouselProps) {
   const [slideIndex, setSlideIndex] = useState(0);
   const count = slides.length;
   const startX = useRef(0);
@@ -19,10 +20,10 @@ function SwipeCarousel({ title, slides, onIndexChange }: SwipeCarouselProps) {
   const trackRef = useRef<HTMLDivElement | null>(null);
 
   const clampIndex = (index: number) => Math.max(0, Math.min(count - 1, index));
-  const currentIndex = clampIndex(slideIndex);
+  const currentIndex = clampIndex(activeIndex ?? slideIndex);
   const goTo = (index: number) => {
     const nextIndex = clampIndex(index);
-    setSlideIndex(nextIndex);
+    if (activeIndex === undefined) setSlideIndex(nextIndex);
     if (nextIndex !== currentIndex) onIndexChange?.(nextIndex);
   };
   const prev = () => goTo(currentIndex - 1);
