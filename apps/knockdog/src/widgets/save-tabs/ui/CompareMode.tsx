@@ -77,9 +77,11 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
   useHideNativeTabBar(true);
 
   useEffect(() => {
-    if (!isNativeWebView() && !window.history.state?.compareSelection) {
+    if (isNativeWebView()) return;
+    if (!window.history.state?.compareSelection) {
       window.history.pushState({ compareSelection: true }, '', window.location.href);
     }
+    setShowHistory(window.history.state?.compareHistory === 'selection');
   }, []);
 
   useEffect(() => {
@@ -123,9 +125,14 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
     onCloseClick();
   };
 
+  const handleCloseHistory = () => {
+    if (!isNativeWebView() && window.history.state?.compareHistory === 'selection') window.history.back();
+    else setShowHistory(false);
+  };
+
   const handleClose = () => {
     if (confirmExit) setConfirmExit(false);
-    else if (showHistory) setShowHistory(false);
+    else if (showHistory) handleCloseHistory();
     else if (selected.length) setConfirmExit(true);
     else leave();
   };
@@ -136,8 +143,12 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
     if (isNativeWebView()) return;
 
     const handlePopState = () => {
-      if (isLeaving.current || window.history.state?.compareSelection) return;
-      if (showHistory || selected.length > 0) {
+      if (isLeaving.current) return;
+      if (window.history.state?.compareSelection) {
+        setShowHistory(window.history.state?.compareHistory === 'selection');
+        return;
+      }
+      if (selected.length > 0) {
         window.history.pushState({ compareSelection: true }, '', window.location.href);
       }
       handleClose();
@@ -156,25 +167,33 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
 
   return (
     <SafeArea edges={['top', 'bottom']} className='fixed inset-0 z-[110] mx-auto flex max-w-120 flex-col bg-white'>
-      <Header className='shrink-0' innerClassName='gap-2 [&:has([data-header-back]):has([data-header-title])]:gap-x-1'>
-        <Header.LeftSection>
-          {showHistory ? <Header.BackButton onClick={handleClose} /> : <Header.CloseButton onClick={handleClose} />}
-        </Header.LeftSection>
-        <Header.Title>{showHistory ? '비교 기록' : '비교하기'}</Header.Title>
-        {!showHistory && (
-          <Header.RightSection>
-            <button type='button' className='label-semibold text-text-tertiary' onClick={() => setShowHistory(true)}>
-              비교기록
-            </button>
-          </Header.RightSection>
-        )}
-      </Header>
       {showHistory ? (
-        <div className='flex min-h-0 flex-1 flex-col'>
-          <HistoryTab />
-        </div>
+        <HistoryTab onBack={handleCloseHistory} />
       ) : (
         <>
+          <Header
+            className='shrink-0'
+            innerClassName='gap-2 [&:has([data-header-back]):has([data-header-title])]:gap-x-1'
+          >
+            <Header.LeftSection>
+              <Header.CloseButton onClick={handleClose} />
+            </Header.LeftSection>
+            <Header.Title>비교하기</Header.Title>
+            <Header.RightSection>
+              <button
+                type='button'
+                className='label-semibold text-text-tertiary'
+                onClick={() => {
+                  if (!isNativeWebView()) {
+                    window.history.pushState({ compareSelection: true, compareHistory: 'selection' }, '');
+                  }
+                  setShowHistory(true);
+                }}
+              >
+                비교기록
+              </button>
+            </Header.RightSection>
+          </Header>
           <div className='shrink-0 px-4 pt-8 pb-8'>
             <h1 className='h2-semibold text-text-primary'>비교할 유치원을 선택해 주세요</h1>
             <p className='body2-regular text-text-tertiary mt-2'>
@@ -284,14 +303,15 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
             )}
             <ActionButton
               size='large'
-              className='body1-bold'
               disabled={!canCompare}
               onClick={() => {
                 if (canCompare)
                   push({ pathname: '/compare-complete', query: { ids: selected.join(','), fromSelection: '1' } });
               }}
             >
-              비교하기 ({selected.length}/{COMPARE_LIMIT})
+              <span className='body1-bold'>
+                비교하기 ({selected.length}/{COMPARE_LIMIT})
+              </span>
             </ActionButton>
           </div>
         </>

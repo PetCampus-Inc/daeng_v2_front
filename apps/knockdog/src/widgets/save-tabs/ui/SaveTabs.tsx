@@ -11,11 +11,12 @@ import type { FilterState } from '@features/bookmarked-list';
 import type { BookmarkItem } from '@entities/bookmark';
 import { useCompareStore } from '@shared/store';
 import { useUserStore, useAddUserAddressMutation, USER_ADDRESS_TYPE, type UserAddress } from '@entities/user';
-import { openConfirmDialog, useStackNavigation } from '@shared/lib/bridge';
+import { openConfirmDialog, useHideNativeTabBar, useStackNavigation } from '@shared/lib/bridge';
 import { route } from '@shared/constants/route';
 import { toast } from '@shared/ui/toast';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { isNativeWebView } from '@shared/lib/device';
+import { SafeArea } from '@shared/ui/safe-area';
 
 /** 비교 모드에 들어가려는데 등록된 집이 없을 때 띄우는 확인창 문구. 앱 확인창과 웹 확인창이 같이 쓴다. */
 const NO_HOME_ADDRESS_DIALOG = {
@@ -54,6 +55,7 @@ function SaveTabs({
   const [isCompareMode, setIsCompareMode] = useState(false);
   const [activeTab, setActiveTab] = useState('KINDERGARTEN');
   const hasHandledCompareRequest = useRef(false);
+  useHideNativeTabBar(!isCompareMode && activeTab === 'HISTORY');
 
   const proceedToCompareMode = async () => {
     try {
@@ -139,6 +141,17 @@ function SaveTabs({
   }, []);
 
   useEffect(() => {
+    if (isNativeWebView()) return;
+
+    const restoreHistoryTab = () => {
+      setActiveTab(window.history.state?.compareHistory === 'save' ? 'HISTORY' : 'KINDERGARTEN');
+    };
+    restoreHistoryTab();
+    window.addEventListener('popstate', restoreHistoryTab);
+    return () => window.removeEventListener('popstate', restoreHistoryTab);
+  }, []);
+
+  useEffect(() => {
     if (!compareRequested || isLoading || comparisonBookmarks.length < 2 || hasHandledCompareRequest.current) return;
     hasHandledCompareRequest.current = true;
     void handleEnterCompareMode();
@@ -150,8 +163,29 @@ function SaveTabs({
     return <CompareMode bookmarks={comparisonBookmarks} onCloseClick={handleExitCompareMode} />;
   }
 
+  if (activeTab === 'HISTORY') {
+    return (
+      <SafeArea edges={['top', 'bottom']} className='fixed inset-0 z-[110] mx-auto flex max-w-120 flex-col bg-white'>
+        <HistoryTab
+          searchQuery={searchQuery}
+          onBack={() => {
+            if (!isNativeWebView() && window.history.state?.compareHistory === 'save') window.history.back();
+            else setActiveTab('KINDERGARTEN');
+          }}
+        />
+      </SafeArea>
+    );
+  }
+
   return (
-    <Tabs value={activeTab} onValueChange={setActiveTab} className='flex h-full flex-col'>
+    <Tabs
+      value={activeTab}
+      onValueChange={(value) => {
+        if (value === 'HISTORY' && !isNativeWebView()) window.history.pushState({ compareHistory: 'save' }, '');
+        setActiveTab(value);
+      }}
+      className='flex h-full flex-col'
+    >
       <TabsList scrollable className='sticky top-0 z-101 bg-white'>
         <TabsTrigger value='KINDERGARTEN'>관심 유치원 ({bookmarkCount})</TabsTrigger>
         <TabsTrigger value='HISTORY'>비교 기록</TabsTrigger>
@@ -165,10 +199,6 @@ function SaveTabs({
           isLoading={isLoading}
           onCompareClick={handleEnterCompareMode}
         />
-      </TabsContent>
-      {/* 비교 기록 탭 */}
-      <TabsContent value='HISTORY' className='flex min-h-0 flex-1 flex-col'>
-        <HistoryTab searchQuery={searchQuery} />
       </TabsContent>
     </Tabs>
   );

@@ -31,8 +31,8 @@ function getComparisonHistory(): Promise<ApiResponse<ComparisonHistoryItem[]>> {
 }
 
 // 비교 내역 삭제
-function deleteComparisonHistory(id: number): Promise<ApiResponse<void>> {
-  return api.delete(`kindergarten/comparisons/history/${id}`).json();
+async function deleteComparisonHistory(id: number): Promise<void> {
+  await api.delete(`kindergarten/comparisons/history/${id}`);
 }
 
 export { getComparisons, getComparisonHistory, deleteComparisonHistory };
