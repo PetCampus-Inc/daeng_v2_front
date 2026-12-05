@@ -27,6 +27,7 @@ function isToastOptions(value: unknown): value is ToastOptions {
     typeof value === 'object' &&
     value != null &&
     ('title' in value ||
+      'action' in value ||
       'nativeTitle' in value ||
       'titleParts' in value ||
       'icon' in value ||
@@ -81,7 +82,7 @@ function presentToast(id: string, resolvedOptions: ToastOptions): void {
   const bottomOffset = isBottomPosition ? measureBottomCtaOffset() : undefined;
 
   // 네이티브 환경인 경우 bridge를 통해 앱 toast 호출
-  if (isNativeWebView()) {
+  if (isNativeWebView() && !resolvedOptions.action) {
     const bridge = getBridgeInstance();
     if (bridge) {
       const titleFromParts = resolvedOptions.titleParts?.map((part) => part.text).join('');
@@ -119,6 +120,7 @@ function presentToast(id: string, resolvedOptions: ToastOptions): void {
 
   store.getState().push({
     id,
+    action: resolvedOptions.action,
     title: resolvedOptions.title ?? defaults.title,
     description: resolvedOptions.description ?? defaults.description,
     duration: resolvedOptions.duration ?? defaults.duration ?? 2000,
@@ -180,11 +182,10 @@ function dismissToast(id?: string): void {
       bridge.request(METHODS.toastDismiss, { id }).catch((error) => {
         console.error('[toast] Bridge dismiss failed:', error);
       });
-      return;
     }
   }
 
-  // 웹 환경인 경우 로컬 toast dismiss
+  // 앱에서도 실행취소 버튼이 있는 토스트는 WebView에 표시한다.
   if (id) {
     dismissFromAllChannels(id);
   }
@@ -201,11 +202,9 @@ function clearToast(): void {
       bridge.request(METHODS.toastClear, {}).catch((error) => {
         console.error('[toast] Bridge clear failed:', error);
       });
-      return;
     }
   }
 
-  // 웹 환경인 경우 로컬 toast clear
   clearAllChannels();
 }
 

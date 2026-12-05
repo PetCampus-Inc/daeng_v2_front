@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { IconButton } from '@knockdog/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Header } from '@widgets/Header';
@@ -12,7 +13,8 @@ import { useRequireAuth } from '@shared/ui/private-access/model/useRequireAuth';
 import { useTabNavigation } from '@shared/lib/bridge';
 import { useDebounced } from '@shared/lib';
 
-export function SaveMainPage() {
+export function SaveMainPage({ compareRequested = false }: { compareRequested?: boolean }) {
+  const router = useRouter();
   const [isSearchMode, setIsSearchMode] = useState(false);
   const [localQuery, setLocalQuery] = useState('');
 
@@ -84,7 +86,9 @@ export function SaveMainPage() {
       <div className='web:pb-(--bottom-bar-height) webview:pb-0 min-h-0 flex-1'>
         {isMounted && isLoggedIn && (
           <SaveTabs
-            bookmarks={filteredBookmarks}
+            bookmarks={compareRequested ? bookmarks : filteredBookmarks}
+            compareRequested={compareRequested}
+            onExitRequestedCompare={() => router.back()}
             isLoading={isPending}
             searchQuery={debouncedSearchQuery}
             filterState={{ refPoint, showMemoOnly, onChangeRefPoint: setRefPoint, onMemoToggle: toggleShowMemoOnly }}

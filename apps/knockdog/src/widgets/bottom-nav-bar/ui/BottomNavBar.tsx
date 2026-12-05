@@ -29,7 +29,8 @@ function isActiveNavItem(pathname: string, href: string) {
 function BottomNavBarLinks() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const isSearchResult = pathname === '/' && (searchParams.get('searchResult') === '1' || !!searchParams.get('query'));
+  const isSearchResult = pathname === '/' && searchParams.get('saved') !== 'true' &&
+    (searchParams.get('searchResult') === '1' || !!searchParams.get('query'));
   const showOwnerBottomNav = useShowOwnerBottomNav();
   const isTermsOverlayOpen = useRequiredTermsConsentOverlayStore((state) => state.isBlockingOverlayOpen);
   const isFilterBottomSheetOpen = useWebBottomNavStore((state) => state.isFilterBottomSheetOpen);

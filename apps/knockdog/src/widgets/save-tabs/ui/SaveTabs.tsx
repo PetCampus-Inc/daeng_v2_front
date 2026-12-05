@@ -1,7 +1,7 @@
 'use client';
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@knockdog/ui';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { overlay } from 'overlay-kit';
 
 import { HistoryTab } from './HistoryTab';
@@ -30,9 +30,13 @@ interface SaveTabsProps {
   searchQuery?: string;
   filterState: FilterState;
   onBookmarksRefetch: () => Promise<void>;
+  compareRequested?: boolean;
+  onExitRequestedCompare?: () => void;
 }
 
-function SaveTabs({ bookmarks, isLoading, searchQuery = '', filterState, onBookmarksRefetch }: SaveTabsProps) {
+function SaveTabs({
+  bookmarks, isLoading, searchQuery = '', filterState, onBookmarksRefetch, compareRequested, onExitRequestedCompare,
+}: SaveTabsProps) {
   const reset = useCompareStore((state) => state.reset);
   const user = useUserStore((state) => state.user);
   const { pushForResult } = useStackNavigation();
@@ -40,6 +44,7 @@ function SaveTabs({ bookmarks, isLoading, searchQuery = '', filterState, onBookm
 
   const [isCompareMode, setIsCompareMode] = useState(false);
   const [activeTab, setActiveTab] = useState('KINDERGARTEN');
+  const hasHandledCompareRequest = useRef(false);
 
   const proceedToCompareMode = async () => {
     try {
@@ -115,7 +120,14 @@ function SaveTabs({ bookmarks, isLoading, searchQuery = '', filterState, onBookm
   const handleExitCompareMode = () => {
     reset();
     setIsCompareMode(false);
+    if (compareRequested) onExitRequestedCompare?.();
   };
+
+  useEffect(() => {
+    if (!compareRequested || isLoading || bookmarks.length < 2 || hasHandledCompareRequest.current) return;
+    hasHandledCompareRequest.current = true;
+    void handleEnterCompareMode();
+  }, [bookmarks.length, compareRequested, handleEnterCompareMode, isLoading]);
 
   const bookmarkCount = bookmarks.length ?? 0;
 

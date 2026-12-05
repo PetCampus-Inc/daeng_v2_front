@@ -9,14 +9,18 @@ import { BannerImageSlider } from './BannerImageSlider';
 
 const OPERATING_STATUSES = ['영업 전', '영업 중', '영업 종료', '오늘 휴무'];
 
-interface KindergartenListItemProps extends KindergartenResult {
+interface KindergartenListItemProps extends Pick<KindergartenResult,
+  'id' | 'title' | 'banner' | 'ctg' | 'dist' | 'serviceTags' | 'pickupType' | 'rating' | 'reviewCount' | 'verified' | 'memo' | 'bookmarked'
+> {
+  businessStatus?: KindergartenResult['businessStatus'];
+  savedMode?: boolean;
   onSelect?: () => void;
   onBookmarkClick?: (id: string, bookmarked: boolean) => void;
 }
 
 const KindergartenListItem = ({
   id, title, banner, ctg, dist, businessStatus, serviceTags, pickupType,
-  rating, reviewCount, verified, memo, bookmarked = false, onBookmarkClick, onSelect,
+  rating, reviewCount, verified, memo, bookmarked = false, savedMode = false, onBookmarkClick, onSelect,
 }: KindergartenListItemProps) => {
   const { pushForResult } = useStackNavigation();
   const { setSnapIndex } = useBottomSheetSnapIndex();
@@ -76,7 +80,7 @@ const KindergartenListItem = ({
           disabled={isBookmarkPending}
           className={cn(
             'absolute top-4 -right-[9px] z-20 h-6 w-8',
-            bookmarked ? 'text-text-accent' : 'text-text-tertiary'
+            bookmarked ? (savedMode ? 'text-fill-secondary-700' : 'text-text-accent') : 'text-text-tertiary'
           )}
           iconClassName='size-7'
           onClick={() => onBookmarkClick(id, bookmarked)}

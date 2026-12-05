@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { overlay } from 'overlay-kit';
 import { FloatingActionButton, Icon } from '@knockdog/ui';
 import { cn } from '@knockdog/ui/lib';
@@ -22,6 +22,7 @@ import {
   KindergartenItemSheet,
   KindergartenList,
   KindergartenListSheet,
+  SavedKindergartens,
   SearchHeader,
 } from '@features/kindergarten-list';
 import { SearchStateProvider, useSearchMachine } from '@features/kindergarten-map/model/useSearchMachine';
@@ -57,11 +58,12 @@ function KindergartenMainPageContent() {
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
   const mapRef = useRef<naver.maps.Map | null>(null);
   const searchParams = useSearchParams();
-  const isSearchResult = searchParams.get('searchResult') === '1' || !!searchParams.get('query');
+  const router = useRouter();
   const hasSelectedRegion = !!searchParams.get('region');
   const queryClient = useQueryClient();
   const { liveState, committedState, searchState, dispatch } = useSearchMachine();
   const { isOnlyBookmarked, toggleBookmarked } = useDisplayFilterContext();
+  const isSearchResult = !isOnlyBookmarked && (searchParams.get('searchResult') === '1' || !!searchParams.get('query'));
 
   const { searchList, exact, isFilterActive } = useFilteredSearchList();
   const pinGroups = useMemo(() => groupKindergartenPins(searchList, exact), [searchList, exact]);
@@ -89,7 +91,6 @@ function KindergartenMainPageContent() {
     setMapSheet(null);
     setSelectedMarkerId(null);
     toggleBookmarked();
-    if (!isOnlyBookmarked) setSnapIndex(1);
   };
 
   /**
@@ -198,7 +199,7 @@ function KindergartenMainPageContent() {
         ref={mapRef}
         exact={exact}
         hasSelectedRegion={hasSelectedRegion}
-        openExactAutomatically={!isSearchResult}
+        openExactAutomatically={!isSearchResult && !isOnlyBookmarked}
         pinGroups={pinGroups}
         isFilterActive={isFilterActive || isSearchResult}
         selectedMarkerId={selectedMarkerId}
@@ -241,7 +242,7 @@ function KindergartenMainPageContent() {
         onCollapse={addressGroup ? () => setMapSheet(null) : undefined}
         fabSlot={
           <div className='pointer-events-none absolute inset-x-0 bottom-full h-0'>
-            {isCollapsed && (
+            {isCollapsed && !isOnlyBookmarked && (
               <div className='pointer-events-auto absolute bottom-5 left-1/2 -translate-x-1/2'>
                 <ListFAB onClick={() => setSnapIndex(2)} />
               </div>
@@ -274,7 +275,13 @@ function KindergartenMainPageContent() {
           </div>
         }
       >
-        <KindergartenList
+        {isOnlyBookmarked && !addressGroup ? (
+          <SavedKindergartens
+            items={exact ? [exact, ...searchList] : searchList}
+            referencePoint={committedState.refPoint}
+            onCompare={() => router.push('/save?compare=1')}
+          />
+        ) : <KindergartenList
           searchResult={isSearchResult}
           onOpenFilter={handleOpenFilter}
           onToggleFilter={handleToggleFilter}
@@ -290,7 +297,7 @@ function KindergartenMainPageContent() {
               : undefined
           }
           selectedFilters={committedState.filters}
-        />
+        />}
       </KindergartenListSheet>
 
       {detailItem && (

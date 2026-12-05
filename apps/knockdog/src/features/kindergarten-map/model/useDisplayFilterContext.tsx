@@ -1,5 +1,6 @@
 import { createSafeContext } from '@shared/lib';
 import { useMemo, useState, type ReactNode } from 'react';
+import { parseAsBoolean, useQueryState } from 'nuqs';
 
 interface DisplayFilterContextValue {
   isOnlyBookmarked: boolean;
@@ -18,7 +19,7 @@ const [DisplayFilterContext, useDisplayFilterContext] =
   createSafeContext<DisplayFilterContextValue>('DisplayFilterContext');
 
 export function DisplayFilterProviderImpl({ children }: { children: ReactNode }) {
-  const [isOnlyBookmarked, setOnlyBookmarked] = useState(false);
+  const [isOnlyBookmarked, setOnlyBookmarked] = useQueryState('saved', parseAsBoolean.withDefault(false));
   const [isOnlyMemoed, setOnlyMemoed] = useState(false);
   const [isOnlyVerified, setOnlyVerified] = useState(false);
 
@@ -41,7 +42,7 @@ export function DisplayFilterProviderImpl({ children }: { children: ReactNode })
       toggleVerified,
       isFilterActive,
     }),
-    [isOnlyBookmarked, isOnlyMemoed, isOnlyVerified]
+    [isOnlyBookmarked, isOnlyMemoed, isOnlyVerified, setOnlyBookmarked]
   );
 
   return <DisplayFilterContext value={value}>{children}</DisplayFilterContext>;

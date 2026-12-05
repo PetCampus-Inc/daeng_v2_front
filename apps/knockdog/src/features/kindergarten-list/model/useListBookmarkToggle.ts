@@ -1,6 +1,6 @@
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { bookmarkQueries, deleteBookmark, postBookmark } from '@entities/bookmark';
+import { bookmarkQueries, deleteBookmark, postBookmark, type BookmarkItem } from '@entities/bookmark';
 import { trackSchoolBookmarkChanged } from '@shared/lib/analytics';
 import { toast } from '@shared/ui/toast';
 
@@ -9,21 +9,46 @@ const LIST_BOOKMARK_MUTATION_KEY = [...bookmarkQueries.keys.all(), 'nearby-list'
 interface ToggleBookmarkParams {
   id: string;
   bookmarked: boolean;
+  removed?: { item: BookmarkItem; index: number };
+  onRestored?: () => void;
 }
 
-const useListBookmarkToggle = () => {
+const useListBookmarkToggle = (savedMode = false) => {
   const queryClient = useQueryClient();
+  const bookmarkKey = bookmarkQueries.keys.all();
 
-  const { mutate } = useMutation({
+  const { mutate } = useMutation<unknown, Error, ToggleBookmarkParams>({
     mutationKey: LIST_BOOKMARK_MUTATION_KEY,
     mutationFn: ({ id, bookmarked }: ToggleBookmarkParams) => bookmarked ? deleteBookmark(id) : postBookmark(id),
-    onSuccess: async (_response, { id, bookmarked }) => {
+    onSuccess: async (_response, { id, bookmarked, removed, onRestored }) => {
       trackSchoolBookmarkChanged({
         listing_id: id,
         is_bookmarked: bookmarked ? 0 : 1,
-        entry_point: 'search',
+        entry_point: savedMode ? 'bookmark_list' : 'search',
       });
-      await queryClient.invalidateQueries({ queryKey: bookmarkQueries.keys.all() });
+
+      if (savedMode && removed) {
+        await queryClient.cancelQueries({ queryKey: bookmarkKey });
+        queryClient.setQueryData<BookmarkItem[]>(bookmarkKey, (items = []) => {
+          const nextItems = items.filter((item) => String(item.id) !== id);
+          if (!bookmarked) nextItems.splice(removed.index, 0, removed.item);
+          return nextItems;
+        });
+        void queryClient.invalidateQueries({ queryKey: bookmarkKey, refetchType: 'none' });
+        if (!bookmarked) onRestored?.();
+        toast({
+          title: bookmarked ? '저장 목록에서 삭제했어요' : '저장 해제를 취소했어요',
+          type: 'success',
+          className: 'mx-4 w-[calc(100%-2rem)]',
+          action: bookmarked ? {
+            label: '실행취소',
+            onSelect: () => mutate({ id, bookmarked: false, removed, onRestored }),
+          } : undefined,
+        });
+        return;
+      }
+
+      await queryClient.invalidateQueries({ queryKey: bookmarkKey });
 
       if (!bookmarked) {
         toast({
@@ -41,7 +66,10 @@ const useListBookmarkToggle = () => {
       return pending?.id === params.id;
     } })) return;
 
-    mutate(params);
+    const items = savedMode ? queryClient.getQueryData<BookmarkItem[]>(bookmarkKey) : undefined;
+    const index = items?.findIndex((item) => String(item.id) === params.id) ?? -1;
+    const item = items?.[index];
+    mutate({ ...params, removed: item ? { item, index } : undefined });
   };
 
   return { toggleBookmark };

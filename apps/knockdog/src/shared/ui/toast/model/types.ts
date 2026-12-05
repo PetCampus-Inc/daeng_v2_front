@@ -8,10 +8,16 @@ import type {
 import type { ReactNode } from 'react';
 import type { ToastStore } from './store';
 
+interface ToastAction {
+  label: string;
+  onSelect: () => void;
+}
+
 /**
  * 웹 로컬 Toast Item
  */
 export type ToastItem = {
+  action?: ToastAction;
   id: string;
   title?: ReactNode;
   description?: string;
@@ -32,6 +38,7 @@ export type Store = ToastStore;
  * title은 웹에서 ReactNode 하이라이트 가능, 네이티브는 string/titleParts 전송
  */
 export type ToastOptions = {
+  action?: ToastAction;
   id?: string;
   title?: ReactNode;
   /** 네이티브 bridge 전송용. title이 ReactNode일 때 사용 */
