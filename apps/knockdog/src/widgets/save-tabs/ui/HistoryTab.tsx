@@ -9,7 +9,6 @@ import {
   useDeleteComparisonHistoryMutation,
 } from '@features/compare';
 import type { ComparisonHistoryItem } from '@entities/compare';
-import { REQUEST_FAILED_MESSAGE } from '@shared/api';
 import { useNativeBackToClose } from '@shared/lib/bridge';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
@@ -82,15 +81,12 @@ function HistoryTab({ searchQuery = '', onBack }: HistoryTabProps) {
     if (!deletionIds?.length || isDeleting) return;
     const deletedIds = await deleteHistory(deletionIds);
     setDeletionIds(null);
-    const failedIds = deletionIds.filter((id) => !deletedIds.has(id));
-    setSelectedIds(new Set(failedIds));
-    if (failedIds.length > 0) {
-      toast(deletedIds.size > 0 ? '일부 비교 기록을 삭제하지 못했어요. 다시 시도해 주세요.' : REQUEST_FAILED_MESSAGE);
-      return;
-    }
-
+    setSelectedIds(new Set());
     setIsEditing(false);
-    toast({ title: '비교기록에서 삭제했어요', type: 'success' });
+    toast({
+      title: deletedIds.size === deletionIds.length ? '비교기록을 삭제했어요' : '삭제하지 못했어요. 다시 시도해 주세요',
+      type: 'success',
+    });
   };
 
   return (
@@ -116,7 +112,7 @@ function HistoryTab({ searchQuery = '', onBack }: HistoryTabProps) {
             checked={isAllSelected}
             disabled={isDeleting || rows.length === 0}
             onCheckedChange={(checked) => setSelectedIds(new Set(checked ? rows.map(({ id }) => id) : []))}
-            className='cursor-pointer gap-3 [&_[data-slot=checkbox-indicator]]:rounded-full [&_[data-slot=checkbox-indicator][data-checked]]:border-fill-secondary-700 [&_[data-slot=checkbox-indicator][data-checked]]:bg-fill-secondary-700'
+            className='[&_[data-slot=checkbox-indicator][data-checked]]:border-fill-secondary-700 [&_[data-slot=checkbox-indicator][data-checked]]:bg-fill-secondary-700 cursor-pointer gap-3 [&_[data-slot=checkbox-indicator]]:rounded-full'
           >
             <span className='body2-semibold text-text-primary'>전체 선택</span>
           </Checkbox>
@@ -159,9 +155,14 @@ function HistoryTab({ searchQuery = '', onBack }: HistoryTabProps) {
         ) : searchQuery.trim() && historyItems?.length ? (
           <EmptyResultSection searchQuery={searchQuery} />
         ) : (
-          <p className='body1-regular text-text-tertiary flex h-full items-center justify-center'>
-            비교 내역이 없습니다.
-          </p>
+          <div className='flex h-full flex-col items-center justify-center gap-1 pb-14 text-center'>
+            <p className='h2-extrabold text-text-primary'>아직 비교한 유치원이 없어요</p>
+            <p className='body1-regular text-text-tertiary'>
+              관심 있는 유치원을 비교하면
+              <br />
+              이곳에서 다시 확인할 수 있어요.
+            </p>
+          </div>
         )}
       </div>
 

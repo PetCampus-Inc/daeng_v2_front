@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { ActionButton, Avatar, AvatarFallback, AvatarImage, Checkbox, Icon } from '@knockdog/ui';
 import { Header } from '@widgets/Header';
+import { useComparisonHistoryQuery } from '@features/compare';
 import { findDistanceByRefPoint } from '@features/bookmarked-list';
 import { isSelectedIds, s3ToUrl, serializeCategories, type CTag } from '@entities/compare';
 import type { BookmarkItem } from '@entities/bookmark';
@@ -33,6 +34,8 @@ interface CompareModeProps {
 }
 
 export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
+  const { data: historyItems } = useComparisonHistoryQuery();
+  const hasComparisonHistory = !!historyItems?.length;
   const { push } = useStackNavigation();
   const user = useUserStore((state) => state.user);
   const home = user?.addresses?.find((address) => address.type === 'HOME');
@@ -177,20 +180,22 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
               <Header.CloseButton onClick={handleClose} />
             </Header.LeftSection>
             <Header.Title>비교하기</Header.Title>
-            <Header.RightSection>
-              <button
-                type='button'
-                className='label-semibold text-text-tertiary'
-                onClick={() => {
-                  if (!isNativeWebView()) {
-                    window.history.pushState({ compareSelection: true, compareHistory: 'selection' }, '');
-                  }
-                  setShowHistory(true);
-                }}
-              >
-                비교기록
-              </button>
-            </Header.RightSection>
+            {hasComparisonHistory && (
+              <Header.RightSection>
+                <button
+                  type='button'
+                  className='label-semibold text-text-tertiary'
+                  onClick={() => {
+                    if (!isNativeWebView()) {
+                      window.history.pushState({ compareSelection: true, compareHistory: 'selection' }, '');
+                    }
+                    setShowHistory(true);
+                  }}
+                >
+                  비교기록
+                </button>
+              </Header.RightSection>
+            )}
           </Header>
           <div className='shrink-0 px-4 pt-8 pb-8'>
             <h1 className='h2-semibold text-text-primary'>비교할 유치원을 선택해 주세요</h1>
