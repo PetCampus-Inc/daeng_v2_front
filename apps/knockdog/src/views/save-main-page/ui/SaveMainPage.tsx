@@ -86,7 +86,8 @@ export function SaveMainPage({ compareRequested = false }: { compareRequested?: 
       <div className='web:pb-(--bottom-bar-height) webview:pb-0 min-h-0 flex-1'>
         {isMounted && isLoggedIn && (
           <SaveTabs
-            bookmarks={compareRequested ? bookmarks : filteredBookmarks}
+            bookmarks={filteredBookmarks}
+            comparisonBookmarks={bookmarks}
             compareRequested={compareRequested}
             onExitRequestedCompare={() => router.back()}
             isLoading={isPending}

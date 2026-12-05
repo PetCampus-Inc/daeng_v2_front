@@ -1,5 +1,13 @@
 @import 'tailwindcss';
 @import '@knockdog/ui/styles';
+
+@font-face {
+  font-family: Pretendard;
+  src: url('/fonts/Pretendard-Bold.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
 @config '@knockdog/ui/tailwind-config';
 @source '@knockdog/ui';
 

@@ -1,4 +1,4 @@
-import type { KindergartenComparison, ReferencePointType, SlideProps, TransportationType } from '@entities/compare';
+import type { KindergartenComparison, ReferencePointType, SlideProps } from '@entities/compare';
 import { getTransitTime, getDistanceString, TRANSPORTATION_TYPE } from '@entities/compare';
 import { getDirectionParticle } from '@shared/utils';
 
@@ -10,10 +10,10 @@ export function createDistanceSlides(
   return referencePointOptions.map(({ value: refPoint, label: refPointLabel }) => {
     const directionParticle = getDirectionParticle(refPointLabel);
 
-    const transportRows = Object.entries(TRANSPORTATION_TYPE).map(([transportType, transportTypeLabel]) => ({
-      label: transportTypeLabel,
-      left: { value: getTransitTime(left, refPoint, transportType as TransportationType) },
-      right: { value: getTransitTime(right, refPoint, transportType as TransportationType) },
+    const transportRows = (['WALKING', 'TRANSIT', 'DRIVING'] as const).map((transportType) => ({
+      label: transportType === 'DRIVING' ? '차량' : TRANSPORTATION_TYPE[transportType],
+      left: { value: getTransitTime(left, refPoint, transportType) },
+      right: { value: getTransitTime(right, refPoint, transportType) },
     }));
 
     const distanceRow = {

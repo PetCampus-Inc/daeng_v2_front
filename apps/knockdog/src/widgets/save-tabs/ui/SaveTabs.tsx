@@ -15,6 +15,7 @@ import { openConfirmDialog, useStackNavigation } from '@shared/lib/bridge';
 import { route } from '@shared/constants/route';
 import { toast } from '@shared/ui/toast';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
+import { isNativeWebView } from '@shared/lib/device';
 
 /** 비교 모드에 들어가려는데 등록된 집이 없을 때 띄우는 확인창 문구. 앱 확인창과 웹 확인창이 같이 쓴다. */
 const NO_HOME_ADDRESS_DIALOG = {
@@ -26,6 +27,7 @@ const NO_HOME_ADDRESS_DIALOG = {
 
 interface SaveTabsProps {
   bookmarks: BookmarkItem[];
+  comparisonBookmarks: BookmarkItem[];
   isLoading: boolean;
   searchQuery?: string;
   filterState: FilterState;
@@ -35,7 +37,14 @@ interface SaveTabsProps {
 }
 
 function SaveTabs({
-  bookmarks, isLoading, searchQuery = '', filterState, onBookmarksRefetch, compareRequested, onExitRequestedCompare,
+  bookmarks,
+  comparisonBookmarks,
+  isLoading,
+  searchQuery = '',
+  filterState,
+  onBookmarksRefetch,
+  compareRequested,
+  onExitRequestedCompare,
 }: SaveTabsProps) {
   const reset = useCompareStore((state) => state.reset);
   const user = useUserStore((state) => state.user);
@@ -124,22 +133,21 @@ function SaveTabs({
   };
 
   useEffect(() => {
-    if (!compareRequested || isLoading || bookmarks.length < 2 || hasHandledCompareRequest.current) return;
+    if (isNativeWebView() || !window.history.state?.compareSelection) return;
+    hasHandledCompareRequest.current = true;
+    setIsCompareMode(true);
+  }, []);
+
+  useEffect(() => {
+    if (!compareRequested || isLoading || comparisonBookmarks.length < 2 || hasHandledCompareRequest.current) return;
     hasHandledCompareRequest.current = true;
     void handleEnterCompareMode();
-  }, [bookmarks.length, compareRequested, handleEnterCompareMode, isLoading]);
+  }, [comparisonBookmarks.length, compareRequested, handleEnterCompareMode, isLoading]);
 
   const bookmarkCount = bookmarks.length ?? 0;
 
   if (isCompareMode) {
-    return (
-      <CompareMode
-        bookmarks={bookmarks}
-        filterState={filterState}
-        searchQuery={searchQuery}
-        onCloseClick={handleExitCompareMode}
-      />
-    );
+    return <CompareMode bookmarks={comparisonBookmarks} onCloseClick={handleExitCompareMode} />;
   }
 
   return (
