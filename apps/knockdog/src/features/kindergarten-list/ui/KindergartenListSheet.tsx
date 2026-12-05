@@ -62,7 +62,7 @@ export function KindergartenListSheet({ fabSlot, children, searchResult = false,
             className={cn(
               'pointer-events-auto absolute inset-x-0 flex h-full max-h-none flex-col rounded-t-[24px] shadow-[0px_-2px_10px] shadow-black/6 focus-visible:outline-none',
               hidden && 'hidden',
-              isFullExtended && 'shadow-none'
+              isFullExtended && (searchResult ? 'shadow-none' : 'shadow-[0_-4px_16px] shadow-black/10')
             )}
           >
             {!isFullExtended && fabSlot}

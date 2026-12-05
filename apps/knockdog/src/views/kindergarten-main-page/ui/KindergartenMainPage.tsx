@@ -241,7 +241,7 @@ function KindergartenMainPageContent() {
         onCollapse={addressGroup ? () => setMapSheet(null) : undefined}
         fabSlot={
           <div className='pointer-events-none absolute inset-x-0 bottom-full h-0'>
-            {isSearchResult && isCollapsed && (
+            {isCollapsed && (
               <div className='pointer-events-auto absolute bottom-5 left-1/2 -translate-x-1/2'>
                 <ListFAB onClick={() => setSnapIndex(2)} />
               </div>

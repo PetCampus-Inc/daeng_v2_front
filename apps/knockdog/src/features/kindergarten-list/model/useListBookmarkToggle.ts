@@ -1,75 +1,56 @@
-import { type InfiniteData, type QueryKey, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { bookmarkQueries, deleteBookmark, postBookmark } from '@entities/bookmark';
-import { type KindergartenList } from '@entities/kindergarten';
 import { trackSchoolBookmarkChanged } from '@shared/lib/analytics';
+import { toast } from '@shared/ui/toast';
 
-export function useListBookmarkToggle(listQueryKey: QueryKey) {
+const LIST_BOOKMARK_MUTATION_KEY = [...bookmarkQueries.keys.all(), 'nearby-list'];
+
+interface ToggleBookmarkParams {
+  id: string;
+  bookmarked: boolean;
+}
+
+const useListBookmarkToggle = () => {
   const queryClient = useQueryClient();
 
-  return useMutation({
-    mutationFn: async ({ id, bookmarked }: { id: string; bookmarked: boolean }) => {
-      return bookmarked ? deleteBookmark(id) : postBookmark(id);
-    },
-    onMutate: async ({ id, bookmarked }) => {
-      const bookmarkKey = bookmarkQueries.keys.all();
-      await Promise.all([
-        queryClient.cancelQueries({ queryKey: listQueryKey }),
-        queryClient.cancelQueries({ queryKey: bookmarkKey }),
-      ]);
-
-      const previousListData = queryClient.getQueryData<InfiniteData<KindergartenList>>(listQueryKey);
-      const previousBookmarks = queryClient.getQueryData(bookmarkKey);
-
-      // 검색 리스트 캐시 낙관적 업데이트
-      queryClient.setQueryData<InfiniteData<KindergartenList>>(listQueryKey, (prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          pages: prev.pages.map((page) => ({
-            ...page,
-            schoolResult: {
-              ...page.schoolResult,
-              exact:
-                page.schoolResult.exact?.id === id
-                  ? { ...page.schoolResult.exact, bookmarked: !bookmarked }
-                  : page.schoolResult.exact,
-              list: page.schoolResult.list.map((item) =>
-                item.id === id ? { ...item, bookmarked: !bookmarked } : item
-              ),
-            },
-          })),
-        };
-      });
-
-      // 북마크 리스트 캐시 낙관적 업데이트
-      if (previousBookmarks) {
-        queryClient.setQueryData(bookmarkKey, (prev: unknown) => {
-          if (!Array.isArray(prev)) return prev;
-          if (bookmarked) {
-            return prev.filter((item) => (item.shopId ?? item.id) !== id);
-          } else {
-            return [...prev, { id, shopId: id }];
-          }
-        });
-      }
-
-      return { previousListData, previousBookmarks };
-    },
-    onSuccess: (_data, variables) => {
+  const { mutate } = useMutation({
+    mutationKey: LIST_BOOKMARK_MUTATION_KEY,
+    mutationFn: ({ id, bookmarked }: ToggleBookmarkParams) => bookmarked ? deleteBookmark(id) : postBookmark(id),
+    onSuccess: async (_response, { id, bookmarked }) => {
       trackSchoolBookmarkChanged({
-        listing_id: variables.id,
-        is_bookmarked: variables.bookmarked ? 0 : 1,
+        listing_id: id,
+        is_bookmarked: bookmarked ? 0 : 1,
         entry_point: 'search',
       });
-    },
-    onError: (_err, _variables, context) => {
-      if (context?.previousListData) {
-        queryClient.setQueryData(listQueryKey, context.previousListData);
-      }
-      if (context?.previousBookmarks) {
-        queryClient.setQueryData(bookmarkQueries.keys.all(), context.previousBookmarks);
+      await queryClient.invalidateQueries({ queryKey: bookmarkQueries.keys.all() });
+
+      if (!bookmarked) {
+        toast({
+          title: '저장 목록에 추가했어요',
+          type: 'success',
+          className: 'mx-4 w-[calc(100%-2rem)]',
+        });
       }
     },
   });
-}
+
+  const toggleBookmark = (params: ToggleBookmarkParams) => {
+    if (queryClient.isMutating({ mutationKey: LIST_BOOKMARK_MUTATION_KEY, predicate: (mutation) => {
+      const pending = mutation.state.variables as ToggleBookmarkParams | undefined;
+      return pending?.id === params.id;
+    } })) return;
+
+    mutate(params);
+  };
+
+  return { toggleBookmark };
+};
+
+const useIsListBookmarkPending = (id: string) =>
+  useIsMutating({
+    mutationKey: LIST_BOOKMARK_MUTATION_KEY,
+    predicate: (mutation) => (mutation.state.variables as ToggleBookmarkParams | undefined)?.id === id,
+  }) > 0;
+
+export { useIsListBookmarkPending, useListBookmarkToggle };

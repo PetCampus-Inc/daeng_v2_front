@@ -4,7 +4,6 @@ import { cn } from '@knockdog/ui/lib';
 import { useDisplayFilterContext, useFilteredSearchList, useSearchMachine } from '@features/kindergarten-map';
 import { FILTER_OPTIONS, type FilterOption, type KindergartenListItem as KindergartenResult } from '@entities/kindergarten';
 import { LocationPermissionError, useBottomSheetSnapIndex, useGeolocationQuery } from '@shared/lib';
-import { toast } from '@shared/ui/toast';
 import { DelayedLoadingSpinner, LoadingSpinner } from '@shared/ui/loading-spinner';
 
 import { useFabExtension } from '../model/useFabExtension';
@@ -55,8 +54,8 @@ export function KindergartenList({ searchResult = false, onOpenFilter, onToggleF
   const { isFabExtended, sentinelRef } = useFabExtension();
 
   const { isOnlyBookmarked, isOnlyMemoed, isOnlyVerified, toggleMemoed, toggleVerified } = useDisplayFilterContext();
-  const { listQuery, searchListQueryKey, searchList, exact, totalCount } = useFilteredSearchList();
-  const { mutate } = useListBookmarkToggle(searchListQueryKey);
+  const { listQuery, searchList, exact, totalCount } = useFilteredSearchList();
+  const { toggleBookmark } = useListBookmarkToggle();
 
   const { fetchNextPage, hasNextPage, isFetchingNextPage } = listQuery;
 
@@ -117,11 +116,7 @@ export function KindergartenList({ searchResult = false, onOpenFilter, onToggleF
   }, [isEmpty, setSnapIndex]);
 
   const handleBookmarkClick = (id: string, bookmarked: boolean) => {
-    mutate({ id, bookmarked }, {
-      onSuccess: () => {
-        if (!bookmarked) toast({ title: '저장 목록에 추가했어요' });
-      },
-    });
+    toggleBookmark({ id, bookmarked });
   };
 
   useEffect(() => {
@@ -220,7 +215,7 @@ export function KindergartenList({ searchResult = false, onOpenFilter, onToggleF
                 </div>
               </div>
               {hasScrolledFilters && (
-                <div aria-hidden='true' className='from-bg-0 pointer-events-none absolute top-0 bottom-0 left-0 w-6 bg-linear-to-r to-transparent' />
+                <div aria-hidden='true' className='from-bg-0 pointer-events-none absolute inset-y-0 left-0 w-6 bg-linear-to-r to-transparent' />
               )}
             </div>
           </div>

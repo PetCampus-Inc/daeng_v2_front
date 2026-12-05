@@ -4,6 +4,7 @@ import { ReviewRating, ServiceBadgesTruncated, type KindergartenListItem as Kind
 import { useBottomSheetSnapIndex } from '@shared/lib';
 import { useStackNavigation } from '@shared/lib/bridge';
 
+import { useIsListBookmarkPending } from '../model/useListBookmarkToggle';
 import { BannerImageSlider } from './BannerImageSlider';
 
 const OPERATING_STATUSES = ['영업 전', '영업 중', '영업 종료', '오늘 휴무'];
@@ -19,6 +20,7 @@ const KindergartenListItem = ({
 }: KindergartenListItemProps) => {
   const { pushForResult } = useStackNavigation();
   const { setSnapIndex } = useBottomSheetSnapIndex();
+  const isBookmarkPending = useIsListBookmarkPending(id);
   const statusTitle = businessStatus?.title?.replace(/\s/g, '') ?? '';
   const operatingStatus = OPERATING_STATUSES.find((label) => statusTitle.startsWith(label.replace(/\s/g, '')));
   const hasRating = rating != null && reviewCount != null && Number.isFinite(rating) && Number.isFinite(reviewCount);
@@ -70,10 +72,13 @@ const KindergartenListItem = ({
           icon={bookmarked ? 'BookmarkFill' : 'BookmarkLine'}
           aria-label={bookmarked ? '저장 해제' : '저장하기'}
           aria-pressed={bookmarked}
+          aria-busy={isBookmarkPending}
+          disabled={isBookmarkPending}
           className={cn(
-            'absolute top-4 -right-1 z-20 h-6 w-8 [&_svg]:size-5',
+            'absolute top-4 -right-[9px] z-20 h-6 w-8',
             bookmarked ? 'text-text-accent' : 'text-text-tertiary'
           )}
+          iconClassName='size-7'
           onClick={() => onBookmarkClick(id, bookmarked)}
         />
       )}
