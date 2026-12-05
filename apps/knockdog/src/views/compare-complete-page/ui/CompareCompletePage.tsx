@@ -20,7 +20,6 @@ import { useUserStore } from '@entities/user';
 import { useStackNavigation } from '@shared/lib/bridge';
 import { useCompareStore } from '@shared/store';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
-import { isNativeWebView } from '@shared/lib/device';
 import { useShare } from '@shared/lib/device/useShare';
 import { syncWebViewQuery } from '@shared/lib/sync-webview-query';
 
@@ -68,7 +67,7 @@ function CompareCompletePage() {
     const queryKey = comparisonsQueryKeys.history();
     void queryClient.invalidateQueries({ queryKey });
     syncWebViewQuery.invalidate(queryKey);
-    void replace(isNativeWebView() ? { pathname: '/compare-history' } : { pathname: '/save', query: { history: '1' } });
+    void replace({ pathname: '/compare-history' });
   };
 
   return (

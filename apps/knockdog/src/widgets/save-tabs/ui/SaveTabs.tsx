@@ -2,7 +2,7 @@
 
 import { ActionButton, Tabs, TabsList, TabsTrigger, TabsContent } from '@knockdog/ui';
 import { useEffect, useRef, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { overlay } from 'overlay-kit';
 
 import { HistoryTab } from './HistoryTab';
@@ -12,7 +12,7 @@ import type { FilterState } from '@features/bookmarked-list';
 import type { BookmarkItem } from '@entities/bookmark';
 import { useCompareStore, useWebBottomNavStore } from '@shared/store';
 import { useUserStore, useAddUserAddressMutation, USER_ADDRESS_TYPE, type UserAddress } from '@entities/user';
-import { openConfirmDialog, useHideNativeTabBar, useStackNavigation } from '@shared/lib/bridge';
+import { openConfirmDialog, useHideNativeTabBar, useStackNavigation, useTabNavigation } from '@shared/lib/bridge';
 import { route } from '@shared/constants/route';
 import { toast } from '@shared/ui/toast';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
@@ -51,7 +51,7 @@ function SaveTabs({
   compareOnly,
   onExitRequestedCompare,
 }: SaveTabsProps) {
-  const router = useRouter();
+  const { navigateToTab } = useTabNavigation();
   const historyRequested = useSearchParams().get('history') === '1';
   const reset = useCompareStore((state) => state.reset);
   const user = useUserStore((state) => state.user);
@@ -216,7 +216,7 @@ function SaveTabs({
             if (historyRequested) {
               setIsCompareMode(false);
               setActiveTab('KINDERGARTEN');
-              router.replace('/save');
+              void navigateToTab('/', { saved: 'true' });
               return;
             }
             if (!isNativeWebView() && window.history.state?.compareHistory === 'save') window.history.back();
