@@ -14,13 +14,13 @@ import { FilterList } from './FilterList';
 interface FilterBottomSheetProps {
   isOpen: boolean;
   close: () => void;
-  criteria: Omit<KindergartenSearchCriteria, 'filters'>;
+  getCriteria: (filters: FilterOption[]) => Omit<KindergartenSearchCriteria, 'filters'>;
   initialFilters: FilterOption[];
   onApply: (filters: FilterOption[]) => void;
 }
 
 const FilterBottomSheet = ({
-  isOpen, close, criteria, initialFilters, onApply,
+  isOpen, close, getCriteria, initialFilters, onApply,
 }: FilterBottomSheetProps) => {
   const setFilterBottomSheetOpen = useWebBottomNavStore((state) => state.setFilterBottomSheetOpen);
   const {
@@ -37,7 +37,7 @@ const FilterBottomSheet = ({
   }, [isOpen, setFilterBottomSheetOpen]);
 
   const { data: resultCount, isError, isFetching } = useQuery({
-    ...filterQueries.resultCount({ ...criteria, filters: localFilters }, isOpen),
+    ...filterQueries.resultCount({ ...getCriteria(localFilters), filters: localFilters }, isOpen),
   });
 
   const handleApply = async () => {

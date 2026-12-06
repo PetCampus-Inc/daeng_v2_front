@@ -28,7 +28,7 @@ import {
 import { SearchStateProvider, useSearchMachine } from '@features/kindergarten-map/model/useSearchMachine';
 import { getRegionLevel } from '@features/kindergarten-map/lib/markers';
 import { getMapCenter } from '@features/kindergarten-map/lib/map';
-import { getFilterSearchState, type BoundsSnapshot } from '@features/kindergarten-map/lib/searchMachine';
+import { getFilterSearchState, pickSearchSnapshot, type BoundsSnapshot, type SearchSnapshot } from '@features/kindergarten-map/lib/searchMachine';
 import { getSearchCriteria } from '@features/kindergarten-map/api/searchQueries';
 import { toBoundsSnapshot } from '@features/kindergarten-map/lib/bounds';
 import type { FilterOption, KindergartenListItem } from '@entities/kindergarten';
@@ -166,21 +166,23 @@ function KindergartenMainPageContent() {
     setSnapIndex(1);
   };
 
-  const handleApplyFilters = (filters: FilterOption[]) => {
+  const handleApplyFilters = (filters: FilterOption[], searchSnapshot?: SearchSnapshot) => {
     if (addressGroup) setMapSheet(null);
-    dispatch(filters.length ? { type: 'FILTERS_CHANGED', filters } : { type: 'CLEAR_FILTERS' });
+    dispatch({ type: 'FILTERS_CHANGED', filters, searchSnapshot });
     if (isCollapsed) void setSnapIndex(1);
   };
 
   const handleOpenFilter = () => {
-    const filterSearchState = getFilterSearchState({ ...searchState, viewportBounds: liveState.viewportBounds });
+    const baseState = { ...searchState, viewportBounds: liveState.viewportBounds };
+    const region = searchParams.get('region') ?? undefined;
+    const resolveFilterState = (filters: FilterOption[]) => getFilterSearchState(baseState, filters);
     overlay.open(({ isOpen, close }) => (
       <FilterBottomSheet
         isOpen={isOpen}
         close={close}
-        criteria={getSearchCriteria(filterSearchState, searchParams.get('region') ?? undefined)}
+        getCriteria={(filters) => getSearchCriteria(resolveFilterState(filters), region)}
         initialFilters={committedState.filters}
-        onApply={handleApplyFilters}
+        onApply={(filters) => handleApplyFilters(filters, pickSearchSnapshot(resolveFilterState(filters)))}
       />
     ));
   };

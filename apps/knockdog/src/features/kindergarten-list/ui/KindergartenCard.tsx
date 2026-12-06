@@ -147,7 +147,7 @@ export function KindergartenCard(props: KindergartenCardProps) {
         data-vaul-no-drag
         className='p-x4 gap-x2 flex items-center bg-white pb-[calc(env(safe-area-inset-bottom)+16px)]'
       >
-        <ActionButton variant='primaryLine' size='medium' onClick={props.onPhoneCall}>
+        <ActionButton variant='primaryLine' size='medium' disabled={!props.phoneNumber} onClick={props.onPhoneCall}>
           전화하기
         </ActionButton>
         <ActionButton variant='primaryFill' size='medium' onClick={handleReviewClick}>

@@ -43,7 +43,7 @@ const isFilterOption = (value: string): value is FilterOption => {
 const FILTERS_PARSER = createParser<FilterOption[] | null>({
   parse: (value: string) => {
     if (!value) return null;
-    const parsed = value.split(',').filter(isFilterOption);
+    const parsed = value.split(',').filter((option) => isFilterOption(option) && option !== 'OPEN_HOLIDAY');
     return parsed.length > 0 ? parsed : null;
   },
   serialize: (value) => (value?.length ? value.join(',') : ''),

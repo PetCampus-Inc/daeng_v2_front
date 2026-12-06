@@ -28,7 +28,7 @@ function toFallbackMain(item: KindergartenListItem, fallbackCoords: { lat: numbe
     banner: item.banner ?? [],
     bookmarked: item.bookmarked ?? false,
     memo: item.memo,
-    phoneNumber: item.phoneNumber,
+    phoneNumber: item.phoneNumber?.trim() ?? '',
   };
 }
 
@@ -37,6 +37,8 @@ export function useKindergartenItemSheetData({ item, position }: UseKindergarten
   const fallbackMainData = toFallbackMain(item, position);
 
   return {
-    displayData: mainData ?? fallbackMainData,
+    displayData: mainData
+      ? { ...mainData, phoneNumber: mainData.phoneNumber?.trim() || fallbackMainData.phoneNumber }
+      : fallbackMainData,
   };
 }

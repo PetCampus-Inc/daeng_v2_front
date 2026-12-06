@@ -33,7 +33,6 @@ export function useFilteredSearchList() {
           businessStatus: { code: null, title: '', description: '' },
           serviceTags: bookmark.serviceTags ?? [],
           pickupType: 'NONE',
-          phoneNumber: '',
         }];
       });
       return { filteredSearchList: savedItems, filteredExact: null, totalCount: bookmarks?.length ?? 0 };

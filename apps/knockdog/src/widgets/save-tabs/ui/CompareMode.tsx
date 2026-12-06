@@ -62,7 +62,8 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
   const rows = bookmarks.map((bookmark, index) => {
     const data = details[index]?.data;
     const detail = data && toKindergartenMain({ item: data, bookmark: [bookmark], memo: [] });
-    const services = new Set(bookmark.serviceTags ?? []);
+    const services = new Set(bookmark.serviceTags ?? bookmark.categories);
+    if (bookmark.serviceTags == null && services.has('KINDERGARTEN')) services.add('DAYCARE');
     return { bookmark, detail, services };
   });
   const visibleRows = rows.filter(

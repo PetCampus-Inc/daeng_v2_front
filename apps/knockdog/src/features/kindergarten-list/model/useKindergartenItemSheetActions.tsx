@@ -37,8 +37,10 @@ export function useKindergartenItemSheetActions({
   }, [displayData, share]);
 
   const onPhoneCall = useCallback(() => {
+    const phoneNumber = displayData?.phoneNumber?.trim();
+    if (!phoneNumber) return;
     overlay.open(({ isOpen, close }) => (
-      <PhoneCallSheet isOpen={isOpen} close={close} phoneNumber={displayData?.phoneNumber ?? ''} />
+      <PhoneCallSheet isOpen={isOpen} close={close} phoneNumber={phoneNumber} />
     ));
   }, [displayData?.phoneNumber]);
 
