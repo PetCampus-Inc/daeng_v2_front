@@ -31,10 +31,10 @@ function getComparisonHistory(): Promise<ApiResponse<ComparisonHistoryItem[]>> {
 }
 
 // 비교 내역 삭제
-async function deleteComparisonHistory(id: number): Promise<void> {
-  await api.delete(`kindergarten/comparisons/history/${id}`);
+async function deleteComparisonHistories(ids: number[]): Promise<void> {
+  await api.delete('kindergarten/comparisons/history', { searchParams: { ids: ids.join(',') } });
 }
 
-export { getComparisons, getComparisonHistory, deleteComparisonHistory };
+export { getComparisons, getComparisonHistory, deleteComparisonHistories };
 
 export type { ComparisonHistoryItem };

@@ -1,4 +1,5 @@
-import { FILTER_OPTIONS, type FilterOption } from '@entities/kindergarten';
+import { Icon } from '@knockdog/ui';
+import { FILTER_OPTIONS, OPERATING_HOUR_FILTER_ICONS, type FilterOption } from '@entities/kindergarten';
 
 import { FilterChip } from './FilterChip';
 
@@ -32,10 +33,9 @@ const FILTER_GROUPS: FilterGroup[] = [
     title: '운영 시간',
     choices: [
       filterChoice('OPEN_NOW'),
-      { label: '주말 영업' },
-      filterChoice('OPEN_HOLIDAY'),
-      { label: '이른 등원' },
-      { label: '늦은 하원' },
+      filterChoice('WEEKEND_OPEN'),
+      filterChoice('EARLY_DROP_OFF'),
+      filterChoice('LATE_PICK_UP'),
     ],
     description: '이른 등원: 오전 8시 이전 / 늦은 하원: 오후 8시 이후',
   },
@@ -71,6 +71,7 @@ const FilterList = ({ isSelected, onToggleOption }: FilterListProps) => (
         <div className='gap-x2 gap-y-2.5 flex flex-wrap'>
           {choices.map(({ option, label }) => {
             const isActive = option != null && isSelected(option);
+            const icon = option && OPERATING_HOUR_FILTER_ICONS[option as keyof typeof OPERATING_HOUR_FILTER_ICONS];
             return (
               <FilterChip
                 key={label}
@@ -82,6 +83,7 @@ const FilterList = ({ isSelected, onToggleOption }: FilterListProps) => (
                 className='disabled:opacity-60'
                 onClick={() => option && onToggleOption(option)}
               >
+                {icon && <Icon icon={icon} className='size-4' />}
                 {label}
               </FilterChip>
             );

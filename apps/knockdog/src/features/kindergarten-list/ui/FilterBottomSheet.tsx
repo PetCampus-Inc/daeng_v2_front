@@ -4,7 +4,7 @@ import { ActionButton } from '@knockdog/ui';
 import type { FilterOption } from '@entities/kindergarten';
 import { waitForOverlayHistoryPop } from '@shared/lib/overlay-history';
 import { useWebBottomNavStore } from '@shared/store';
-import type { Bounds, Coord } from '@shared/types';
+import type { KindergartenSearchCriteria } from '@entities/kindergarten/lib/serialize';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 
 import { filterQueries } from '../api/filterQueries';
@@ -14,16 +14,13 @@ import { FilterList } from './FilterList';
 interface FilterBottomSheetProps {
   isOpen: boolean;
   close: () => void;
-  bounds: Bounds | null;
+  criteria: Omit<KindergartenSearchCriteria, 'filters'>;
   initialFilters: FilterOption[];
-  keyword: string;
-  refPoint: Coord | null;
-  zoom: number;
   onApply: (filters: FilterOption[]) => void;
 }
 
 const FilterBottomSheet = ({
-  isOpen, close, bounds, initialFilters, keyword, refPoint, zoom, onApply,
+  isOpen, close, criteria, initialFilters, onApply,
 }: FilterBottomSheetProps) => {
   const setFilterBottomSheetOpen = useWebBottomNavStore((state) => state.setFilterBottomSheetOpen);
   const {
@@ -40,7 +37,7 @@ const FilterBottomSheet = ({
   }, [isOpen, setFilterBottomSheetOpen]);
 
   const { data: resultCount, isError, isFetching } = useQuery({
-    ...filterQueries.resultCount({ bounds, filters: localFilters, keyword, refPoint, zoom, isOpen }),
+    ...filterQueries.resultCount({ ...criteria, filters: localFilters }, isOpen),
   });
 
   const handleApply = async () => {

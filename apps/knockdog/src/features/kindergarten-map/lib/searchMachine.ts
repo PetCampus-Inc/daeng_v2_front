@@ -37,6 +37,11 @@ export interface MapSnapshot {
  */
 export type SearchState = SearchSnapshot & MapSnapshot;
 
+export function getFilterSearchState(state: SearchState): SearchState {
+  if (state.scope !== 'nearby' || state.refPoint || !state.viewportBounds) return state;
+  return { ...state, scope: 'bounds', searchBounds: state.viewportBounds, searchCenter: state.center };
+}
+
 export interface UrlComparableState {
   scope: SearchScope;
   searchedLevel: RegionLevel;
@@ -198,7 +203,7 @@ export function transition(current: SearchState, event: SearchEvent, ctx: Search
     }
 
     case 'FILTERS_CHANGED': {
-      return applyFilterTransition(current, event.filters, 'bounds');
+      return { ...getFilterSearchState(current), filters: event.filters };
     }
 
     case 'CLEAR_QUERY': {
@@ -209,7 +214,7 @@ export function transition(current: SearchState, event: SearchEvent, ctx: Search
     }
 
     case 'CLEAR_FILTERS': {
-      return applyFilterTransition(current, [], 'bounds');
+      return { ...getFilterSearchState(current), filters: [] };
     }
 
     case 'BASEPOINT_SYNC': {

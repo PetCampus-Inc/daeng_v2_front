@@ -1,4 +1,4 @@
-import type { OperationTime } from '@entities/kindergarten';
+import { SERVICE_TAGS, type OperationTime } from '@entities/kindergarten';
 import { DAY_OF_WEEK, sortDaysOfWeek } from '@shared/constants';
 
 interface OperationHoursCardProps {
@@ -32,7 +32,9 @@ function OperationHoursCard({ operationTime }: OperationHoursCardProps) {
     <dl className='bg-primitive-neutral-50 flex flex-col gap-4 rounded-lg p-4'>
       <div>
         <dt className='body2-bold mb-1'>
-          {OPERATION_HOURS_SERVICE_TAG_MAP[serviceTags as keyof typeof OPERATION_HOURS_SERVICE_TAG_MAP]}
+          {OPERATION_HOURS_SERVICE_TAG_MAP[serviceTags as keyof typeof OPERATION_HOURS_SERVICE_TAG_MAP] ??
+            SERVICE_TAGS[serviceTags as keyof typeof SERVICE_TAGS] ??
+            OPERATION_HOURS_SERVICE_TAG_MAP.DEFAULT}
         </dt>
 
         <div className='mb-[4px] flex'>

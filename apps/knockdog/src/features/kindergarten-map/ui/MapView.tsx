@@ -23,6 +23,7 @@ interface MapViewProps {
   pinGroups: KindergartenPinGroup[];
   exact: KindergartenListItem | null;
   isFilterActive: boolean;
+  isSavedMode?: boolean;
   hasSelectedRegion?: boolean;
   openExactAutomatically?: boolean;
   selectedMarkerId: string | null;
@@ -37,7 +38,7 @@ function isInViewport({ lat, lng }: Coord, bounds: BoundsSnapshot | null) {
 }
 
 function MapView(props: MapViewProps) {
-  const { ref, pinGroups, exact, isFilterActive, hasSelectedRegion, openExactAutomatically = true, selectedMarkerId, onOpenCard, onOpenAddressGroup, onMapClick } = props;
+  const { ref, pinGroups, exact, isFilterActive, isSavedMode, hasSelectedRegion, openExactAutomatically = true, selectedMarkerId, onOpenCard, onOpenAddressGroup, onMapClick } = props;
 
   const map = useRef<naver.maps.Map | null>(null);
   const lastGeoBoundsRef = useRef<{ swLat: number; swLng: number; neLat: number; neLng: number } | null>(null);
@@ -111,7 +112,7 @@ function MapView(props: MapViewProps) {
     return getVisiblePins(pins);
   }, [selectedMarkerId, exact?.id, isZoomedOut, labelMeasurement, loadedMap, mapState.viewportBounds, pinGroups, showBusinessMarkers]);
 
-  const { aggregation, geoBounds, dataUpdatedAt } = useAggregationQuery();
+  const { aggregation, geoBounds, dataUpdatedAt } = useAggregationQuery(!isSavedMode);
 
   /**
    * GLOBAL 스코프에서 query/filters 변동 후 agg 응답 bounds로 1회 fitBounds.
@@ -120,7 +121,7 @@ function MapView(props: MapViewProps) {
    * fitBounds 이후 최초 idle 이벤트에서 map 상태를 확정한다.
    */
   useEffect(() => {
-    if (!isMapLoaded || !map.current) return;
+    if (!isMapLoaded || !map.current || isSavedMode) return;
     if (committedState.scope !== 'global' || hasSelectedRegion) return;
     if (!geoBounds) return;
 
@@ -145,6 +146,7 @@ function MapView(props: MapViewProps) {
     geoBounds,
     hasSelectedRegion,
     isMapLoaded,
+    isSavedMode,
     committedState.filters,
     committedState.query,
     committedState.scope,

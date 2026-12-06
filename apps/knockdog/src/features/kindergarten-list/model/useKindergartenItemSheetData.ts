@@ -26,8 +26,8 @@ function toFallbackMain(item: KindergartenListItem, fallbackCoords: { lat: numbe
     serviceTags: item.serviceTags,
     pickupType: item.pickupType,
     banner: item.banner ?? [],
-    bookmarked: false,
-    memo: undefined,
+    bookmarked: item.bookmarked ?? false,
+    memo: item.memo,
     phoneNumber: item.phoneNumber,
   };
 }

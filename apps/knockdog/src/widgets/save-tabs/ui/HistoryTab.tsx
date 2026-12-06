@@ -15,6 +15,8 @@ import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 import { toast } from '@shared/ui/toast';
 import { EmptyResultSection } from './EmptyResultSection';
 
+const MAX_DELETE_COUNT = 100;
+
 function formatDate([year, month, day]: number[]) {
   return `${year}.${String(month).padStart(2, '0')}.${String(day).padStart(2, '0')}`;
 }
@@ -78,15 +80,17 @@ function HistoryTab({ searchQuery = '', onBack }: HistoryTabProps) {
   };
 
   const handleDelete = async () => {
-    if (!deletionIds?.length || isDeleting) return;
-    const deletedIds = await deleteHistory(deletionIds);
-    setDeletionIds(null);
-    setSelectedIds(new Set());
-    setIsEditing(false);
-    toast({
-      title: deletedIds.size === deletionIds.length ? '비교기록을 삭제했어요' : '삭제하지 못했어요. 다시 시도해 주세요',
-      type: 'success',
-    });
+    if (!deletionIds?.length || deletionIds.length > MAX_DELETE_COUNT || isDeleting) return;
+    try {
+      await deleteHistory(deletionIds);
+      setSelectedIds(new Set());
+      setIsEditing(false);
+      toast({ title: '비교기록을 삭제했어요', type: 'success' });
+    } catch {
+      toast('삭제하지 못했어요. 다시 시도해 주세요');
+    } finally {
+      setDeletionIds(null);
+    }
   };
 
   return (
@@ -168,9 +172,14 @@ function HistoryTab({ searchQuery = '', onBack }: HistoryTabProps) {
 
       {isEditing && (
         <div className='shrink-0 p-4' data-bottom-cta>
+          {selected.length > MAX_DELETE_COUNT && (
+            <p role='status' className='caption1-regular text-text-secondary mb-2 text-center'>
+              한 번에 {MAX_DELETE_COUNT}개까지 삭제할 수 있어요.
+            </p>
+          )}
           <ActionButton
             size='large'
-            disabled={selected.length === 0 || isDeleting}
+            disabled={selected.length === 0 || selected.length > MAX_DELETE_COUNT || isDeleting}
             onClick={() => setDeletionIds(selected)}
           >
             <span className='body1-bold'>삭제하기</span>

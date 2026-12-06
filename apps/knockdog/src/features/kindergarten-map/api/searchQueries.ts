@@ -18,6 +18,7 @@ import { isValidBoundsSnapshot } from '@entities/kindergarten/lib/is';
 
 interface SearchListQueryParams {
   state: SearchState;
+  region?: string;
   rank?: SortType;
   bookmarks?: BookmarkItem[];
   memos?: MemoItem[];
@@ -38,6 +39,13 @@ const getSearchReference = ({ scope, refPoint, searchBounds, searchCenter }: Sea
   };
 };
 
+export const getSearchCriteria = (state: SearchState, region?: string) => ({
+  refPoint: getSearchReference(state),
+  query: state.query,
+  region: state.query ? region : undefined,
+  ...buildScopeParams(state),
+});
+
 export const searchQueries = {
   keys: {
     all: () => ['kindergarten'] as const,
@@ -48,6 +56,7 @@ export const searchQueries = {
         params.state.scope,
         params.state.searchedLevel,
         params.state.query,
+        params.region,
         params.state.filters,
         serializeCoords(getSearchReference(params.state)),
         serializeBoundSnapshot(params.state.searchBounds),
@@ -72,14 +81,13 @@ export const searchQueries = {
       queryKey: [...searchQueries.keys.searchList(params)],
       queryFn: ({ pageParam = 1 }) =>
         getKindergartenSearchList({
+          ...getSearchCriteria(params.state, params.region),
           page: pageParam,
           size: 30,
           refPoint: getSearchReference(params.state)!,
           zoomLevel: params.state.zoom,
           filters: params.state.filters.length > 0 ? params.state.filters : undefined,
-          query: params.state.query || undefined,
           rank: params.rank,
-          ...buildScopeParams(params.state),
         }),
       enabled:
         isValidCoord(getSearchReference(params.state)) &&

@@ -1,5 +1,5 @@
 import type { FilterOption } from '../config/filter-options';
-import { serializeBounds, serializeFilters } from '../lib/serialize';
+import { serializeBounds, serializeFilters, serializeSearchCriteria, type KindergartenSearchCriteria } from '../lib/serialize';
 import type { Aggregation, KindergartenSearchListDto } from '../model/search-list';
 import { api } from '@shared/api';
 import { serializeCoords } from '@shared/lib';
@@ -7,30 +7,18 @@ import type { Bounds, Coord } from '@shared/types';
 
 export type SortType = 'DISTANCE' | 'REVIEW';
 
-export type KindergartenSearchListParams = {
+export type KindergartenSearchListParams = KindergartenSearchCriteria & {
   refPoint: Coord;
   zoomLevel: number;
-  bounds?: Bounds | null;
-  distance?: number;
-  query?: string;
-  filters?: FilterOption[];
   rank?: 'DISTANCE' | 'REVIEW';
   page?: number;
   size?: number;
 };
 
 export function getKindergartenSearchList(params: KindergartenSearchListParams) {
-  const serializedBounds = serializeBounds(params.bounds);
-  const serializedFilters = serializeFilters(params.filters);
-  const serializedRefPoint = serializeCoords(params.refPoint);
-
   const searchParams = new URLSearchParams({
-    refPoint: serializedRefPoint,
+    ...serializeSearchCriteria(params),
     zoomLevel: params.zoomLevel.toString(),
-    ...(serializedBounds && { bounds: serializedBounds }),
-    ...(params.distance && { distance: params.distance.toString() }),
-    ...(params.query && { query: params.query.trim() }),
-    ...(serializedFilters && { filters: serializedFilters }),
     ...(params.rank && { rank: params.rank }),
     ...(params.page && { page: params.page.toString() }),
     ...(params.size && { size: params.size.toString() }),

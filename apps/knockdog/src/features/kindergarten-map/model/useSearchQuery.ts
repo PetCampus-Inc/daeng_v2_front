@@ -1,5 +1,6 @@
 import { type InfiniteData, keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useSearchMachine } from './useSearchMachine';
 
 import { searchQueries } from '../api/searchQueries';
@@ -10,8 +11,9 @@ import { bookmarkQueries } from '@entities/bookmark';
 import { tokenUtils } from '@shared/utils';
 import { memoQueries } from '@entities/memo';
 
-export function useSearchListQuery() {
+export function useSearchListQuery(isSavedMode = false) {
   const { searchState } = useSearchMachine();
+  const region = useSearchParams().get('region') ?? undefined;
   const { rank } = useListOptionsUrlState();
   const user = useUserStore((s) => s.user);
   const isLoggedIn = !!user || tokenUtils.hasAccessToken();
@@ -28,6 +30,7 @@ export function useSearchListQuery() {
 
   const searchListOptions = searchQueries.searchList({
     state: searchState,
+    region,
     rank,
     bookmarks: isLoggedIn ? bookmarksQuery.data : [],
     memos: isLoggedIn ? memoListQuery.data?.memos : [],
@@ -50,7 +53,7 @@ export function useSearchListQuery() {
   const searchListQuery = useInfiniteQuery({
     ...searchListOptions,
     select,
-    enabled: searchListOptions.enabled && (isLoggedIn ? !bookmarksQuery.isLoading : true),
+    enabled: !isSavedMode && searchListOptions.enabled && (!isLoggedIn || !bookmarksQuery.isLoading),
     placeholderData: keepPreviousData,
   });
 
@@ -71,6 +74,8 @@ export function useSearchListQuery() {
   }, [listData]);
 
   return {
+    bookmarks: isLoggedIn ? bookmarksQuery.data : undefined,
+    memos: isLoggedIn ? memoListQuery.data?.memos : undefined,
     listQuery: searchListQuery,
     searchListQueryKey: searchListOptions.queryKey,
     searchList,
@@ -80,10 +85,11 @@ export function useSearchListQuery() {
   };
 }
 
-export function useAggregationQuery() {
+export function useAggregationQuery(enabled = true) {
   const { searchState } = useSearchMachine();
 
-  const { data, dataUpdatedAt, isLoading, isFetching } = useQuery(searchQueries.aggregation({ state: searchState }));
+  const options = searchQueries.aggregation({ state: searchState });
+  const { data, dataUpdatedAt, isLoading, isFetching } = useQuery({ ...options, enabled: enabled && options.enabled });
 
   const aggregation = useMemo(() => {
     if (!data?.aggregations) return [];

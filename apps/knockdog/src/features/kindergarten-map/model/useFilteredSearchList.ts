@@ -2,12 +2,43 @@ import { useMemo } from 'react';
 import { useSearchListQuery } from './useSearchQuery';
 import { useDisplayFilterContext } from './useDisplayFilterContext';
 import type { KindergartenListItem } from '@entities/kindergarten';
+import { CTG } from '@entities/kindergarten/config/enum';
+import { isValidCoord } from '@shared/lib';
 
 export function useFilteredSearchList() {
-  const { listQuery, searchList, exact, ...rest } = useSearchListQuery();
   const { isOnlyBookmarked, isOnlyMemoed, isOnlyVerified, isFilterActive } = useDisplayFilterContext();
+  const { listQuery, searchList, exact, bookmarks, memos, ...rest } = useSearchListQuery(isOnlyBookmarked);
 
   const filteredData = useMemo(() => {
+    if (isOnlyBookmarked) {
+      const memosById = new Map(memos?.map((memo) => [String(memo.shopId), memo]));
+      const savedItems = (bookmarks ?? []).flatMap((bookmark): KindergartenListItem[] => {
+        const coords = { lat: bookmark.lat, lng: bookmark.lng };
+        if (!isValidCoord(coords)) return [];
+        const id = String(bookmark.id);
+        return [{
+          id,
+          title: bookmark.name,
+          coords,
+          roadAddress: bookmark.location,
+          ctg: bookmark.categories.map((code) => CTG[code as keyof typeof CTG] ?? code).join(' · '),
+          banner: bookmark.thumbnailS3Key ? [bookmark.thumbnailS3Key] : [],
+          bookmarked: true,
+          memo: memosById.get(id),
+          dist: '',
+          price: bookmark.price,
+          reviewCount: bookmark.reviewCount,
+          operationTimes: { startTime: '', endTime: '' },
+          operationStatus: 'CLOSED',
+          businessStatus: { code: null, title: '', description: '' },
+          serviceTags: bookmark.serviceTags ?? [],
+          pickupType: 'NONE',
+          phoneNumber: '',
+        }];
+      });
+      return { filteredSearchList: savedItems, filteredExact: null, totalCount: bookmarks?.length ?? 0 };
+    }
+
     if (!isFilterActive) {
       return {
         filteredSearchList: searchList,
@@ -17,7 +48,6 @@ export function useFilteredSearchList() {
     }
 
     const filterFn = (item: KindergartenListItem) => {
-      if (isOnlyBookmarked) return !!item.bookmarked;
       if (!isOnlyMemoed && !isOnlyVerified) return true;
 
       return (
@@ -36,7 +66,7 @@ export function useFilteredSearchList() {
       filteredExact: filteredExactItem,
       totalCount,
     };
-  }, [searchList, exact, isOnlyBookmarked, isOnlyMemoed, isOnlyVerified, isFilterActive, listQuery.data]);
+  }, [searchList, exact, bookmarks, memos, isOnlyBookmarked, isOnlyMemoed, isOnlyVerified, isFilterActive, listQuery.data]);
 
   return {
     ...rest,

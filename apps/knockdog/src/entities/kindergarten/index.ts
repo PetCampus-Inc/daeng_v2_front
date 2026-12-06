@@ -9,7 +9,7 @@ export { getKindergartenMain, isKindergartenId } from './api/kindergarten-main';
 export type { KindergartenMainParams } from './api/kindergarten-main';
 
 /** config */
-export { SERVICE_TAGS, PICKUP, OPERATION_STATUS } from './config/enum';
+export { BUSINESS_STATUS_LABELS, OPERATING_HOUR_FILTER_ICONS, SERVICE_TAGS, PICKUP, OPERATION_STATUS } from './config/enum';
 export { FILTER_CONFIG, FILTER_OPTIONS, SHORT_CUT_FILTER_OPTIONS } from './config/filter-options';
 export type { FilterCategory, FilterOption, FilterState } from './config/filter-options';
 export { createKindergartenBasicQueryOptions } from './config/kindergartenBasicQueryKeys';
