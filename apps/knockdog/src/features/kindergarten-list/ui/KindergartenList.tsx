@@ -21,7 +21,7 @@ const QUICK_FILTERS = [
   { option: 'SMALL_DOG_ONLY', label: '소형견' },
   { option: 'MEDIUM_LARGE_DOG_ONLY', label: '중대형견' },
   { option: 'STAY_24H', label: FILTER_OPTIONS.STAY_24H },
-  { option: undefined, label: '주말 영업' },
+  { option: 'WEEKEND_OPEN', label: FILTER_OPTIONS.WEEKEND_OPEN },
   { option: 'PICKDROP', label: FILTER_OPTIONS.PICKDROP },
   { option: 'OPEN_NOW', label: FILTER_OPTIONS.OPEN_NOW },
 ] as const;

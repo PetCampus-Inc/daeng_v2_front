@@ -22,7 +22,7 @@ function CompareCompleteTabs({
   return (
     <div className='flex flex-col gap-5 px-4 pt-3 pb-10'>
       <SwipeCarousel title='이용요금' slides={createPricingSlides(left, right)} />
-      <DogServiceSection leftService={left.service} rightService={right.service} />
+      <DogServiceSection leftService={left.serviceTags ?? left.service} rightService={right.serviceTags ?? right.service} />
       {distanceSlides.length > 0 ? (
         <SwipeCarousel
           title='거리 비교'

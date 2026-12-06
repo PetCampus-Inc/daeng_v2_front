@@ -28,8 +28,9 @@ import {
 import { SearchStateProvider, useSearchMachine } from '@features/kindergarten-map/model/useSearchMachine';
 import { getRegionLevel } from '@features/kindergarten-map/lib/markers';
 import { getMapCenter } from '@features/kindergarten-map/lib/map';
-import type { BoundsSnapshot } from '@features/kindergarten-map/lib/searchMachine';
-import { boundsSnapshotToBounds, toBoundsSnapshot } from '@features/kindergarten-map/lib/bounds';
+import { getFilterSearchState, pickSearchSnapshot, type BoundsSnapshot, type SearchSnapshot } from '@features/kindergarten-map/lib/searchMachine';
+import { getSearchCriteria } from '@features/kindergarten-map/api/searchQueries';
+import { toBoundsSnapshot } from '@features/kindergarten-map/lib/bounds';
 import type { FilterOption, KindergartenListItem } from '@entities/kindergarten';
 import { getLocationPermission, isEqualCoord, requestLocationPermission, useBottomSheetSnapIndex } from '@shared/lib';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
@@ -59,7 +60,7 @@ function KindergartenMainPageContent() {
   const mapRef = useRef<naver.maps.Map | null>(null);
   const searchParams = useSearchParams();
   const { push } = useStackNavigation();
-  const hasSelectedRegion = !!searchParams.get('region');
+  const hasSelectedRegion = !!searchParams.get('region') && !!searchParams.get('query');
   const queryClient = useQueryClient();
   const { liveState, committedState, searchState, dispatch } = useSearchMachine();
   const { isOnlyBookmarked, toggleBookmarked } = useDisplayFilterContext();
@@ -165,23 +166,23 @@ function KindergartenMainPageContent() {
     setSnapIndex(1);
   };
 
-  const handleApplyFilters = (filters: FilterOption[]) => {
+  const handleApplyFilters = (filters: FilterOption[], searchSnapshot?: SearchSnapshot) => {
     if (addressGroup) setMapSheet(null);
-    dispatch(filters.length ? { type: 'FILTERS_CHANGED', filters } : { type: 'CLEAR_FILTERS' });
+    dispatch({ type: 'FILTERS_CHANGED', filters, searchSnapshot });
     if (isCollapsed) void setSnapIndex(1);
   };
 
   const handleOpenFilter = () => {
+    const baseState = { ...searchState, viewportBounds: liveState.viewportBounds };
+    const region = searchParams.get('region') ?? undefined;
+    const resolveFilterState = (filters: FilterOption[]) => getFilterSearchState(baseState, filters);
     overlay.open(({ isOpen, close }) => (
       <FilterBottomSheet
         isOpen={isOpen}
         close={close}
-        bounds={boundsSnapshotToBounds(liveState.viewportBounds ?? committedState.searchBounds)}
+        getCriteria={(filters) => getSearchCriteria(resolveFilterState(filters), region)}
         initialFilters={committedState.filters}
-        keyword={committedState.query}
-        refPoint={committedState.refPoint}
-        zoom={liveState.zoom}
-        onApply={handleApplyFilters}
+        onApply={(filters) => handleApplyFilters(filters, pickSearchSnapshot(resolveFilterState(filters)))}
       />
     ));
   };
@@ -201,6 +202,7 @@ function KindergartenMainPageContent() {
         exact={exact}
         hasSelectedRegion={hasSelectedRegion}
         openExactAutomatically={!isSearchResult && !isOnlyBookmarked}
+        isSavedMode={isOnlyBookmarked}
         pinGroups={pinGroups}
         isFilterActive={isFilterActive || isSearchResult}
         selectedMarkerId={selectedMarkerId}
@@ -230,7 +232,7 @@ function KindergartenMainPageContent() {
         </div>
       )}
 
-      {!isFullExtended && !detailItem && shouldShowRefresh && (
+      {!isOnlyBookmarked && !isFullExtended && !detailItem && shouldShowRefresh && (
         <div className='absolute top-[calc(var(--safe-area-inset-top,0px)+86px)] left-1/2 z-40 -translate-x-1/2'>
           <ResearchFAB onClick={handleRefresh} />
         </div>
@@ -278,7 +280,6 @@ function KindergartenMainPageContent() {
       >
         {isOnlyBookmarked && !addressGroup ? (
           <SavedKindergartens
-            items={exact ? [exact, ...searchList] : searchList}
             referencePoint={committedState.refPoint}
             onCompare={() => void push({ pathname: '/compare-selection' })}
           />
@@ -307,7 +308,7 @@ function KindergartenMainPageContent() {
           {...detailItem}
           isOpen
           onClose={() => setMapSheet(null)}
-          position={{ lng: committedState.refPoint?.lng ?? 0, lat: committedState.refPoint?.lat ?? 0 }}
+          position={committedState.refPoint ?? detailItem.coords}
         />
       )}
 

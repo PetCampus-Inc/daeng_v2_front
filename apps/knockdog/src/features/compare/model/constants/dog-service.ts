@@ -5,8 +5,10 @@ import {
   VISITOR_AMENITY_MAP,
   SERVICE_ICON_MAP,
 } from '@entities/kindergarten';
+import { OPERATING_HOUR_FILTER_LABELS } from '@entities/kindergarten/config/filter-options';
 
 const TOTAL_SERVICE_MAP = {
+  ...OPERATING_HOUR_FILTER_LABELS,
   ...DOG_BREED_MAP,
   ...DOG_SERVICE_MAP,
   ...DOG_SAFETY_FACILITY_MAP,

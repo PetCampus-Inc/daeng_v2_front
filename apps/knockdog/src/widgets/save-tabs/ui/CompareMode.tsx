@@ -27,6 +27,7 @@ const SERVICE_FILTERS = [
   { code: 'TRAINING', label: '훈련' },
   { code: 'REHABILITATION', label: '재활' },
 ] as const;
+type CompareServiceFilter = (typeof SERVICE_FILTERS)[number]['code'];
 
 interface CompareModeProps {
   bookmarks: BookmarkItem[];
@@ -41,7 +42,7 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
   const home = user?.addresses?.find((address) => address.type === 'HOME');
   const selectedIds = useCompareStore((state) => state.selectedIds);
   const toggle = useCompareStore((state) => state.toggle);
-  const [filters, setFilters] = useState<string[]>([]);
+  const [filters, setFilters] = useState<CompareServiceFilter[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -61,12 +62,8 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
   const rows = bookmarks.map((bookmark, index) => {
     const data = details[index]?.data;
     const detail = data && toKindergartenMain({ item: data, bookmark: [bookmark], memo: [] });
-    const services = new Set<string>([
-      ...bookmark.categories,
-      ...(data?.ctg?.split(',').map((code) => code.trim()) ?? []),
-      ...(detail?.serviceTags ?? []),
-    ]);
-    if (!detail && services.has('KINDERGARTEN')) services.add('DAYCARE');
+    const services = new Set(bookmark.serviceTags ?? bookmark.categories);
+    if (bookmark.serviceTags == null && services.has('KINDERGARTEN')) services.add('DAYCARE');
     return { bookmark, detail, services };
   });
   const visibleRows = rows.filter(
@@ -75,7 +72,6 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
   const selected = [selectedIds.left, selectedIds.right].filter((id): id is string => id != null);
   const hiddenCount = selected.filter((id) => !visibleRows.some(({ bookmark }) => String(bookmark.id) === id)).length;
   const canCompare = selected.length === COMPARE_LIMIT;
-  const isFiltering = filters.length > 0 && details.some((query) => query.isLoading);
 
   useEffect(() => {
     if (isNativeWebView()) return;
@@ -159,7 +155,7 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
     return () => window.removeEventListener('popstate', handlePopState);
   });
 
-  const handleFilterClick = (code: string) => {
+  const handleFilterClick = (code: CompareServiceFilter) => {
     setFilters((current) =>
       current.includes(code) ? current.filter((filter) => filter !== code) : [...current, code]
     );
@@ -281,14 +277,8 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
                     className='text-text-secondary flex flex-1 flex-col items-center justify-center gap-1 py-6 text-center'
                     role='status'
                   >
-                    {isFiltering ? (
-                      <p className='body2-regular'>유치원 정보를 불러오는 중이에요.</p>
-                    ) : (
-                      <>
-                        <p className='body1-semibold text-text-primary'>조건에 맞는 유치원이 없어요</p>
-                        <p className='body2-regular'>필터 설정을 변경해보세요.</p>
-                      </>
-                    )}
+                    <p className='body1-semibold text-text-primary'>조건에 맞는 유치원이 없어요</p>
+                    <p className='body2-regular'>필터 설정을 변경해보세요.</p>
                   </div>
                 )}
               </div>

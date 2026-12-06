@@ -37,6 +37,15 @@ export interface MapSnapshot {
  */
 export type SearchState = SearchSnapshot & MapSnapshot;
 
+export function getFilterSearchState(state: SearchState, filters: FilterOption[]): SearchState {
+  const next = { ...state, filters };
+  if (next.scope === 'global' && !next.query.trim() && filters.length === 0) {
+    return applyScopeTransition(next, 'nearby');
+  }
+  if (next.scope !== 'nearby' || next.refPoint || !next.viewportBounds) return next;
+  return { ...next, scope: 'bounds', searchBounds: next.viewportBounds, searchCenter: next.center };
+}
+
 export interface UrlComparableState {
   scope: SearchScope;
   searchedLevel: RegionLevel;
@@ -61,7 +70,7 @@ export type SearchEvent =
   | { type: 'ENTER' }
   | { type: 'URL_SYNC'; payload: SearchState }
   | { type: 'QUERY_CHANGED'; query: string }
-  | { type: 'FILTERS_CHANGED'; filters: FilterOption[] }
+  | { type: 'FILTERS_CHANGED'; filters: FilterOption[]; searchSnapshot?: SearchSnapshot }
   | { type: 'CLEAR_QUERY' }
   | { type: 'CLEAR_FILTERS' }
   | {
@@ -198,7 +207,9 @@ export function transition(current: SearchState, event: SearchEvent, ctx: Search
     }
 
     case 'FILTERS_CHANGED': {
-      return applyFilterTransition(current, event.filters, 'bounds');
+      return event.searchSnapshot
+        ? { ...current, ...event.searchSnapshot, filters: event.filters }
+        : getFilterSearchState(current, event.filters);
     }
 
     case 'CLEAR_QUERY': {
@@ -209,7 +220,7 @@ export function transition(current: SearchState, event: SearchEvent, ctx: Search
     }
 
     case 'CLEAR_FILTERS': {
-      return applyFilterTransition(current, [], 'bounds');
+      return getFilterSearchState(current, []);
     }
 
     case 'BASEPOINT_SYNC': {

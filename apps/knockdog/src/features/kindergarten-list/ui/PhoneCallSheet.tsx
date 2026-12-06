@@ -7,9 +7,11 @@ interface PhoneCallSheetProps {
   close: () => void;
 }
 
-export function PhoneCallSheet({ phoneNumber = '010-1234-5678', isOpen, close }: PhoneCallSheetProps) {
+export function PhoneCallSheet({ phoneNumber, isOpen, close }: PhoneCallSheetProps) {
   const callPhone = useCallPhone();
   const copy = useClipboardCopy();
+  const number = phoneNumber?.trim();
+  if (!number) return null;
 
   return (
     <BottomSheet.Root open={isOpen} onOpenChange={close}>
@@ -17,19 +19,19 @@ export function PhoneCallSheet({ phoneNumber = '010-1234-5678', isOpen, close }:
       <BottomSheet.Body className='z-modal'>
         <BottomSheet.Handle />
         <BottomSheet.Header className='border-line-100 border-b'>
-          <BottomSheet.Title>{phoneNumber}</BottomSheet.Title>
+          <BottomSheet.Title>{number}</BottomSheet.Title>
           <BottomSheet.CloseButton />
         </BottomSheet.Header>
         <div className='py-x5 flex flex-col pb-[40px]'>
           <button
-            onClick={() => callPhone(phoneNumber)}
+            onClick={() => callPhone(number)}
             className='p-x4 body1-bold text-text-primary border-line-200 active:bg-fill-secondary-50 border-b text-start'
           >
             전화 걸기
           </button>
           <button
             className='p-x4 body1-bold text-text-primary border-line-200 active:bg-fill-secondary-50 border-b text-start'
-            onClick={async () => await copy(phoneNumber)}
+            onClick={async () => await copy(number)}
           >
             전화번호 복사하기
           </button>

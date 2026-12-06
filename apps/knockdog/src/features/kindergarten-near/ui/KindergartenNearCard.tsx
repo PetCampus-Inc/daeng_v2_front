@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { Icon } from '@knockdog/ui';
-import { ServiceBadgesTruncated, OPEN_STATUS_MAP, CTAG_MAP, type KindergartenNear } from '@entities/kindergarten';
+import { ServiceBadgesTruncated, BUSINESS_STATUS_LABELS, CTAG_MAP, type KindergartenNear } from '@entities/kindergarten';
 import { BookmarkToggleIcon } from '@entities/bookmark';
 import { useStackNavigation } from '@shared/lib/bridge';
 import { resolvePublicImageSrc } from '@shared/lib/utils/resolvePublicImageSrc';
@@ -16,7 +16,7 @@ const KindergartenNearCard = ({
   dist,
   roadAddress,
   reviewCount,
-  operationStatus,
+  businessStatus,
   operationDescription,
   price,
   serviceTags,
@@ -93,12 +93,14 @@ const KindergartenNearCard = ({
           <span className='body2-bold mr-1 inline-block min-w-[52px]'>{dist.toFixed(2)}km</span>
           <span className='body2-regular text-text-tertiary'>{roadAddress}</span>
         </div>
-        <div>
-          <span className='body2-bold text-text-accent mr-1 inline-block min-w-13'>
-            {OPEN_STATUS_MAP[operationStatus]}
-          </span>
-          <span className='body2-regular text-text-tertiary'>{operationDescription}</span>
-        </div>
+        {businessStatus?.code && (
+          <div>
+            <span className='body2-bold text-text-accent mr-1 inline-block min-w-13'>
+              {BUSINESS_STATUS_LABELS[businessStatus.code]}
+            </span>
+            <span className='body2-regular text-text-tertiary'>{businessStatus.description || operationDescription}</span>
+          </div>
+        )}
         <div>
           <span className='body2-bold mr-1 inline-block min-w-13'>이용요금</span>
           <span className='body2-bold'>{price.toLocaleString()}원~</span>

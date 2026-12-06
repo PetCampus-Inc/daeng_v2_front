@@ -1,7 +1,33 @@
 import { BoundsSnapshot } from '@features/kindergarten-map/lib/searchMachine';
 import type { FilterOption } from '../config/filter-options';
 import { isValidBounds, isValidBoundsSnapshot } from './is';
-import type { Bounds } from '@shared/types';
+import { isValidCoord, serializeCoords } from '@shared/lib';
+import type { Bounds, Coord } from '@shared/types';
+
+export interface KindergartenSearchCriteria {
+  refPoint?: Coord | null;
+  bounds?: Bounds | null;
+  distance?: number;
+  query?: string;
+  region?: string;
+  filters?: FilterOption[];
+}
+
+export function serializeSearchCriteria(criteria: KindergartenSearchCriteria): Record<string, string> {
+  const refPoint = isValidCoord(criteria.refPoint) ? serializeCoords(criteria.refPoint) : undefined;
+  const bounds = serializeBounds(criteria.bounds);
+  const filters = serializeFilters(criteria.filters);
+  const query = criteria.query?.trim();
+  const region = criteria.region?.trim();
+  return {
+    ...(refPoint && { refPoint }),
+    ...(bounds && { bounds }),
+    ...(filters && { filters }),
+    ...(query && { query }),
+    ...(region && { region }),
+    ...(criteria.distance != null && { distance: String(criteria.distance) }),
+  };
+}
 
 /**
  * 지도 경계 객체를 문자열로 직렬화합니다.

@@ -1,13 +1,11 @@
 import { Icon, IconButton } from '@knockdog/ui';
 import { cn } from '@knockdog/ui/lib';
-import { ReviewRating, ServiceBadgesTruncated, type KindergartenListItem as KindergartenResult } from '@entities/kindergarten';
+import { BUSINESS_STATUS_LABELS, ReviewRating, ServiceBadgesTruncated, type KindergartenListItem as KindergartenResult } from '@entities/kindergarten';
 import { useBottomSheetSnapIndex } from '@shared/lib';
 import { useStackNavigation } from '@shared/lib/bridge';
 
 import { useIsListBookmarkPending } from '../model/useListBookmarkToggle';
 import { BannerImageSlider } from './BannerImageSlider';
-
-const OPERATING_STATUSES = ['영업 전', '영업 중', '영업 종료', '오늘 휴무'];
 
 interface KindergartenListItemProps extends Pick<KindergartenResult,
   'id' | 'title' | 'banner' | 'ctg' | 'dist' | 'serviceTags' | 'pickupType' | 'rating' | 'reviewCount' | 'verified' | 'memo' | 'bookmarked'
@@ -25,8 +23,7 @@ const KindergartenListItem = ({
   const { pushForResult } = useStackNavigation();
   const { setSnapIndex } = useBottomSheetSnapIndex();
   const isBookmarkPending = useIsListBookmarkPending(id);
-  const statusTitle = businessStatus?.title?.replace(/\s/g, '') ?? '';
-  const operatingStatus = OPERATING_STATUSES.find((label) => statusTitle.startsWith(label.replace(/\s/g, '')));
+  const operatingStatus = businessStatus?.code ? BUSINESS_STATUS_LABELS[businessStatus.code] : undefined;
   const hasRating = rating != null && reviewCount != null && Number.isFinite(rating) && Number.isFinite(reviewCount);
 
   const handleCardClick = async () => {

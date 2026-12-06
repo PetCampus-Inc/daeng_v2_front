@@ -4,11 +4,11 @@ import { useQuery } from '@tanstack/react-query';
 import { ActionButton, Switch } from '@knockdog/ui';
 import { bookmarkQueries, type BookmarkItem } from '@entities/bookmark';
 import { serializeCategories, type CTag } from '@entities/compare';
-import { createKindergartenMainQueryOptions, toKindergartenMain, type KindergartenListItem as KindergartenResult } from '@entities/kindergarten';
+import { createKindergartenMainQueryOptions, toKindergartenMain } from '@entities/kindergarten';
 import { memoQueries, type MemoItem } from '@entities/memo';
 import { useUserStore } from '@entities/user';
 import { findDistanceByRefPoint } from '@features/bookmarked-list';
-import { useBottomSheetSnapIndex } from '@shared/lib';
+import { isValidCoord, useBottomSheetSnapIndex } from '@shared/lib';
 import type { Coord } from '@shared/types';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 
@@ -16,12 +16,11 @@ import { useListBookmarkToggle } from '../model/useListBookmarkToggle';
 import { KindergartenListItem } from './KindergartenListItem';
 
 interface SavedKindergartensProps {
-  items: KindergartenResult[];
   referencePoint: Coord | null;
   onCompare: () => void;
 }
 
-const SavedKindergartens = ({ items, referencePoint, onCompare }: SavedKindergartensProps) => {
+const SavedKindergartens = ({ referencePoint, onCompare }: SavedKindergartensProps) => {
   const { isCollapsed } = useBottomSheetSnapIndex();
   const [isMemoOnly, setIsMemoOnly] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -30,7 +29,6 @@ const SavedKindergartens = ({ items, referencePoint, onCompare }: SavedKindergar
   const { toggleBookmark } = useListBookmarkToggle(true);
 
   const memos = new Map(memoData?.memos.map((memo) => [String(memo.shopId), memo]));
-  const details = new Map(items.map((item) => [String(item.id), item]));
   const visibleBookmarks = isMemoOnly ? bookmarks.filter((item) => item.memoAt || memos.has(String(item.id))) : bookmarks;
   const hasBookmarks = bookmarks.length > 0;
   const hasNoMemos = hasBookmarks && isMemoOnly;
@@ -97,13 +95,11 @@ const SavedKindergartens = ({ items, referencePoint, onCompare }: SavedKindergar
             <div ref={scrollRef} className='px-x4 min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]'>
               {visibleBookmarks.map((bookmark) => {
                 const id = String(bookmark.id);
-                const detail = details.get(id);
-                const memo = memos.get(id) ?? detail?.memo;
+                const memo = memos.get(id);
                 return (
                   <Fragment key={id}>
                     <SavedKindergartenCard
                       bookmark={bookmark}
-                      detail={detail}
                       memo={memo}
                       referencePoint={referencePoint}
                       onBookmarkClick={handleBookmarkClick}
@@ -122,27 +118,28 @@ const SavedKindergartens = ({ items, referencePoint, onCompare }: SavedKindergar
 
 interface SavedKindergartenCardProps {
   bookmark: BookmarkItem;
-  detail?: KindergartenResult;
   memo?: MemoItem;
   referencePoint: Coord | null;
   onBookmarkClick: (id: string, bookmarked: boolean) => void;
 }
 
-const SavedKindergartenCard = ({ bookmark, detail, memo, referencePoint, onBookmarkClick }: SavedKindergartenCardProps) => {
+const SavedKindergartenCard = ({ bookmark, memo, referencePoint, onBookmarkClick }: SavedKindergartenCardProps) => {
   const cardRef = useRef<HTMLDivElement>(null);
   const [hasEnteredViewport, setHasEnteredViewport] = useState(false);
   const userId = useUserStore((state) => state.user?.userId) ?? 'guest';
   const id = String(bookmark.id);
+  const coords = { lat: bookmark.lat, lng: bookmark.lng };
+  const queryPoint = referencePoint ?? (isValidCoord(coords) ? coords : null);
   const { data } = useQuery({
-    ...createKindergartenMainQueryOptions(id, referencePoint?.lng ?? 0, referencePoint?.lat ?? 0, userId),
-    enabled: !detail && !!referencePoint && hasEnteredViewport,
+    ...createKindergartenMainQueryOptions(id, queryPoint?.lng ?? 0, queryPoint?.lat ?? 0, userId),
+    enabled: !!queryPoint && hasEnteredViewport,
     staleTime: 60_000,
     retry: false,
   });
 
   useEffect(() => {
     const element = cardRef.current;
-    if (!element || detail || !referencePoint || hasEnteredViewport) return;
+    if (!element || hasEnteredViewport) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry?.isIntersecting) return;
       setHasEnteredViewport(true);
@@ -150,9 +147,9 @@ const SavedKindergartenCard = ({ bookmark, detail, memo, referencePoint, onBookm
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [detail, hasEnteredViewport, referencePoint]);
+  }, [hasEnteredViewport]);
 
-  const item = detail ?? (data && toKindergartenMain({ item: data, bookmark: [bookmark], memo: [] }));
+  const item = data && toKindergartenMain({ item: data, bookmark: [bookmark], memo: [] });
 
   return (
     <div ref={cardRef}>
@@ -161,12 +158,12 @@ const SavedKindergartenCard = ({ bookmark, detail, memo, referencePoint, onBookm
         title={item?.title ?? bookmark.name}
         banner={item?.banner?.length ? item.banner : bookmark.thumbnailS3Key ? [bookmark.thumbnailS3Key] : []}
         ctg={item?.ctg ?? serializeCategories(bookmark.categories as CTag[], '·')}
-        dist={item?.dist || findDistanceByRefPoint(bookmark.distances ?? [], 'HOME')?.distance || ''}
+        dist={(referencePoint && item?.dist) || findDistanceByRefPoint(bookmark.distances ?? [], 'HOME')?.distance || ''}
         businessStatus={item?.businessStatus}
         rating={item?.rating}
         reviewCount={item?.reviewCount ?? bookmark.reviewCount}
         verified={item?.verified}
-        serviceTags={item?.serviceTags ?? []}
+        serviceTags={item?.serviceTags ?? bookmark.serviceTags ?? []}
         pickupType={item?.pickupType ?? 'NONE'}
         memo={memo}
         bookmarked

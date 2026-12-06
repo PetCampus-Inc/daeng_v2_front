@@ -5,7 +5,7 @@ import { ActionButton, Icon } from '@knockdog/ui';
 import Image from 'next/image';
 import { overlay } from 'overlay-kit';
 import type { BottomSheetSnapPoint } from './KindergartenItemSheet';
-import { DeparturePointSheet, ReviewRating, ServiceBadgesTruncated, type KindergartenMain } from '@entities/kindergarten';
+import { BUSINESS_STATUS_LABELS, DeparturePointSheet, ReviewRating, ServiceBadgesTruncated, type KindergartenMain } from '@entities/kindergarten';
 import { resolvePublicImageSrc } from '@shared/lib/utils/resolvePublicImageSrc';
 import { KindergartenFeatureBadges } from './KindergartenFeatureBadges';
 
@@ -19,6 +19,7 @@ interface KindergartenCardProps extends KindergartenMain {
 export function KindergartenCard(props: KindergartenCardProps) {
   const [hasThumbnailError, setHasThumbnailError] = useState(false);
   const thumbnailSrc = resolvePublicImageSrc(props.banner?.[0]);
+  const statusCode = props.businessStatus?.code;
   const openDeparturePointSheet = () =>
     overlay.open(({ isOpen, close }) => (
       <DeparturePointSheet
@@ -106,19 +107,23 @@ export function KindergartenCard(props: KindergartenCardProps) {
 
         {/* 영업 정보 및 주소 영역 */}
         <div className='flex flex-col gap-y-1 self-stretch'>
-          <div className='grid grid-cols-[minmax(52px,max-content)_1fr] grid-rows-2 gap-x-2 gap-y-2 self-stretch'>
+          <div className='grid grid-cols-[minmax(52px,max-content)_1fr] gap-x-2 gap-y-2 self-stretch'>
             <span className='body2-extrabold text-text-primary col-start-1 row-start-1 overflow-hidden text-ellipsis whitespace-nowrap'>
               {props.dist}
             </span>
             <span className='body2-regular text-text-primary col-start-2 row-start-1 overflow-hidden text-ellipsis'>
               {props.roadAddress}
             </span>
-            <span className='body2-extrabold text-text-accent col-start-1 row-start-2 overflow-hidden text-ellipsis whitespace-nowrap'>
-              {props.businessStatus.title}
-            </span>
-            <span className='body2-regular text-text-primary col-start-2 row-start-2 overflow-hidden text-ellipsis'>
-              {props.businessStatus.description}
-            </span>
+            {statusCode && (
+              <>
+                <span className='body2-extrabold text-text-accent col-start-1 row-start-2 overflow-hidden text-ellipsis whitespace-nowrap'>
+                  {BUSINESS_STATUS_LABELS[statusCode]}
+                </span>
+                <span className='body2-regular text-text-primary col-start-2 row-start-2 overflow-hidden text-ellipsis'>
+                  {props.businessStatus.description}
+                </span>
+              </>
+            )}
           </div>
         </div>
 
@@ -142,7 +147,7 @@ export function KindergartenCard(props: KindergartenCardProps) {
         data-vaul-no-drag
         className='p-x4 gap-x2 flex items-center bg-white pb-[calc(env(safe-area-inset-bottom)+16px)]'
       >
-        <ActionButton variant='primaryLine' size='medium' onClick={props.onPhoneCall}>
+        <ActionButton variant='primaryLine' size='medium' disabled={!props.phoneNumber} onClick={props.onPhoneCall}>
           전화하기
         </ActionButton>
         <ActionButton variant='primaryFill' size='medium' onClick={handleReviewClick}>

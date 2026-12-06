@@ -5,8 +5,9 @@ import type { KindergartenListItemDto } from './search-list';
  * KindergartenListItem
  * @typedef {KindergartenListItemDto} DTO를 확장한 모델
  */
-export interface KindergartenListItem extends Omit<KindergartenListItemDto, 'dist'> {
+export interface KindergartenListItem extends Omit<KindergartenListItemDto, 'dist' | 'phoneNumber'> {
   dist: string; // 포맷된 거리
+  phoneNumber?: string;
   memo?: {
     shopId: string;
     content: string;
