@@ -2,7 +2,6 @@
 
 import { useState, type MouseEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useQueryState } from 'nuqs';
 import { overlay } from 'overlay-kit';
 import {
   autoUpdate,
@@ -30,7 +29,8 @@ import { useDeleteMemoMutation } from '../api/useMemoMutation';
 
 interface MemoMoreMenuProps {
   targetId: string;
-  onEdit: () => void;
+  /** 없으면 '수정하기' 항목을 숨기고 삭제만 보여준다 (개편 전 레거시 메모) */
+  onEdit?: () => void;
 }
 
 const EMPTY_MEMO: MemoResponse = { content: '', photos: [] };
@@ -41,10 +41,6 @@ interface DeleteMemoContext {
 
 function MemoMoreMenu({ targetId, onEdit }: MemoMoreMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [, setActiveTab] = useQueryState('tab', {
-    defaultValue: '기본정보',
-    shallow: true,
-  });
   const queryClient = useQueryClient();
   const queryKey = memoQueryKeys.byTargetId(targetId);
   const { mutateAsync: deleteMemoAsync, isPending } = useDeleteMemoMutation({
@@ -73,7 +69,6 @@ function MemoMoreMenu({ targetId, onEdit }: MemoMoreMenuProps) {
       });
     },
     onSuccess: () => {
-      void setActiveTab('메모');
       toast({
         type: 'success',
         nativeTitle: '자유메모를 삭제했어요',
@@ -118,7 +113,7 @@ function MemoMoreMenu({ targetId, onEdit }: MemoMoreMenuProps) {
   const handleEditClick = (event: MouseEvent) => {
     event.stopPropagation();
     setIsOpen(false);
-    onEdit();
+    onEdit?.();
   };
 
   const handleDeleteClick = (event: MouseEvent) => {
@@ -173,15 +168,17 @@ function MemoMoreMenu({ targetId, onEdit }: MemoMoreMenuProps) {
               {...getFloatingProps()}
               className='border-line-200 bg-bg-0 radius-r2 z-999 flex w-[120px] flex-col gap-4 border p-3 shadow-sm'
             >
-              <button
-                type='button'
-                role='menuitem'
-                className='body2-semibold text-text-primary flex w-full items-center justify-between'
-                onClick={handleEditClick}
-              >
-                수정하기
-                <Icon icon='Edit' className='text-text-secondary size-4' />
-              </button>
+              {onEdit ? (
+                <button
+                  type='button'
+                  role='menuitem'
+                  className='body2-semibold text-text-primary flex w-full items-center justify-between'
+                  onClick={handleEditClick}
+                >
+                  수정하기
+                  <Icon icon='Edit' className='text-text-secondary size-4' />
+                </button>
+              ) : null}
               <button
                 type='button'
                 role='menuitem'

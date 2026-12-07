@@ -34,11 +34,12 @@ function BottomNavBarLinks() {
   const showOwnerBottomNav = useShowOwnerBottomNav();
   const isTermsOverlayOpen = useRequiredTermsConsentOverlayStore((state) => state.isBlockingOverlayOpen);
   const isFilterBottomSheetOpen = useWebBottomNavStore((state) => state.isFilterBottomSheetOpen);
+  const isMapDetailSheetOpen = useWebBottomNavStore((state) => state.isMapDetailSheetOpen);
   const isSaveOverlayOpen = useWebBottomNavStore((state) => state.isSaveOverlayOpen);
   const navItems = showOwnerBottomNav ? OWNER_NAV_ITEMS : GUARDIAN_NAV_ITEMS;
   const bottomNavMarkerProps = { [BOTTOM_NAV_ATTRIBUTE]: '' };
 
-  if (isTermsOverlayOpen || isFilterBottomSheetOpen || isSearchResult || (pathname === '/save' && isSaveOverlayOpen)) {
+  if (isTermsOverlayOpen || isFilterBottomSheetOpen || isMapDetailSheetOpen || isSearchResult || (pathname === '/save' && isSaveOverlayOpen)) {
     return null;
   }
 

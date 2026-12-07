@@ -9,7 +9,13 @@ export { getKindergartenMain, isKindergartenId } from './api/kindergarten-main';
 export type { KindergartenMainParams } from './api/kindergarten-main';
 
 /** config */
-export { BUSINESS_STATUS_LABELS, OPERATING_HOUR_FILTER_ICONS, SERVICE_TAGS, PICKUP, OPERATION_STATUS } from './config/enum';
+export {
+  BUSINESS_STATUS_LABELS,
+  OPERATING_HOUR_FILTER_ICONS,
+  SERVICE_TAGS,
+  PICKUP,
+  OPERATION_STATUS,
+} from './config/enum';
 export { FILTER_CONFIG, FILTER_OPTIONS, SHORT_CUT_FILTER_OPTIONS } from './config/filter-options';
 export type { FilterCategory, FilterOption, FilterState } from './config/filter-options';
 export { createKindergartenBasicQueryOptions } from './config/kindergartenBasicQueryKeys';
@@ -21,6 +27,7 @@ export { kindergartenQueries } from './config/kindergartenQueries';
 export { isValidBounds, isEqualFilters } from './lib/is';
 export { serializeBounds, serializeFilters } from './lib/serialize';
 export { dedupeBannerKeys } from './lib/dedupeBannerKeys';
+export { resolveConnectionStatus } from './lib/connectionStatus';
 
 /** model */
 export type {
@@ -37,7 +44,7 @@ export type {
   KindergartenSearchListDto,
   KindergartenListItemDto,
 } from './model/search-list';
-export type { Kindergarten } from './model/kindergarten';
+export type { Kindergarten, KindergartenConnectionStatus } from './model/kindergarten';
 export type { KindergartenNear } from './model/kindergarten-near';
 export type { KindergartenBasic, Coord, OperationTime } from './model/kindergarten-basic';
 export type {
@@ -60,10 +67,12 @@ export {
   CTAG_MAP,
 } from './model/constants/kindergarten';
 export type { KindergartenListItem, KindergartenList, KindergartenMain } from './model/types';
-export { toKindergartenList, toKindergartenMain } from './model/mappers';
+export { toKindergartenList, toKindergartenMain, formatInfoUpdatedDate } from './model/mappers';
 
 /** ui */
 export { DeparturePointSheet } from './ui/DeparturePointSheet';
 export { ServiceBadgesTruncated } from './ui/ServiceBadgesTruncated';
 export { ServiceBadgeList } from './ui/ServiceBadgeList';
 export { ReviewRating } from './ui/ReviewRating';
+export { KindergartenStatusBadge } from './ui/KindergartenStatusBadge';
+export type { KindergartenStatusBadgeVariant } from './ui/KindergartenStatusBadge';

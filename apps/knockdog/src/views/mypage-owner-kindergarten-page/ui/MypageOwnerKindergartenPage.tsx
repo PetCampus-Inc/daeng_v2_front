@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Divider,
   Icon,
@@ -18,9 +18,9 @@ import { overlay } from 'overlay-kit';
 import { OwnerPricingContent } from '@views/mypage-owner-kindergarten-page/ui/OwnerPricingContent';
 
 import { Header } from '@widgets/Header';
-import { OperationHoursCard, ServiceTagBadge } from '@features/kindergarten-basic';
+import { InfoSection, OperationHoursSection, ServiceTagSections } from '@features/kindergarten-basic';
 import { ownerMypageContent, useOwnerKindergarten } from '@features/role-conversion';
-import { SERVICE_ICON_MAP, type KindergartenBasic } from '@entities/kindergarten';
+import { type KindergartenBasic } from '@entities/kindergarten';
 import {
   formatLastUpdatedAt,
   ownerSchoolProfileQueryKey,
@@ -101,51 +101,6 @@ function BasicInfoCard({ name, address, addressDetail = '', phone = '' }: BasicI
   );
 }
 
-interface SectionBlockProps {
-  title: string;
-  children: ReactNode;
-}
-
-function SectionBlock({ title, children }: SectionBlockProps) {
-  return (
-    <div>
-      <div className='mb-3'>
-        <span className='body1-bold'>{title}</span>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function SectionNoData() {
-  return (
-    <span className='body1-regular text-text-tertiary'>{ownerMypageContent.noConfirmedInfoText}</span>
-  );
-}
-
-interface ServiceGroupProps {
-  title: string;
-  codes?: Parameters<typeof ServiceTagBadge>[0]['code'][];
-}
-
-function ServiceGroup({ title, codes }: ServiceGroupProps) {
-  const visibleCodes = codes?.filter((code) => SERVICE_ICON_MAP[code]) ?? [];
-
-  return (
-    <SectionBlock title={title}>
-      {visibleCodes.length > 0 ? (
-        <div className='grid grid-cols-4 gap-3'>
-          {visibleCodes.map((code) => (
-            <ServiceTagBadge key={code} code={code} />
-          ))}
-        </div>
-      ) : (
-        <SectionNoData />
-      )}
-    </SectionBlock>
-  );
-}
-
 interface LinkRowProps {
   label: string;
   value?: string;
@@ -187,29 +142,27 @@ function OperationSections({ data }: OperationSectionsProps) {
   } = data ?? {};
 
   return (
-    <div className='mt-7 flex flex-col gap-12 px-4'>
-      <SectionBlock title='운영시간'>
-        {operationTimes && operationTimes.length > 0 ? (
-          operationTimes.map((operationTime) => (
-            <OperationHoursCard key={operationTime.serviceTags} operationTime={operationTime} />
-          ))
-        ) : (
-          <SectionNoData />
-        )}
-      </SectionBlock>
+    <div className='mt-7 flex flex-col gap-x8 px-4'>
+      <OperationHoursSection
+        operationTimes={operationTimes}
+        emptyText={ownerMypageContent.noConfirmedInfoText}
+      />
 
-      <ServiceGroup title='견종' codes={dogBreeds} />
-      <ServiceGroup title='강아지 서비스' codes={dogServices} />
-      <ServiceGroup title='강아지 안전·시설' codes={dogSafetyFacilities} />
-      <ServiceGroup title='방문객 편의·시설' codes={visitorAmenities} />
+      <ServiceTagSections
+        dogBreeds={dogBreeds}
+        dogServices={dogServices}
+        dogSafetyFacilities={dogSafetyFacilities}
+        visitorAmenities={visitorAmenities}
+        emptyText={ownerMypageContent.noConfirmedInfoText}
+      />
 
-      <SectionBlock title='웹사이트·SNS'>
+      <InfoSection icon='Url' title='웹사이트·SNS'>
         <dl className='bg-primitive-neutral-50 flex flex-col gap-4 rounded-lg p-4'>
           <LinkRow label='홈페이지' value={homepageUrl} />
           <LinkRow label='인스타그램' value={instagramUrl} />
           <LinkRow label='유튜브' value={youtubeUrl} />
         </dl>
-      </SectionBlock>
+      </InfoSection>
 
       <div className='flex flex-col py-4'>
         <span className='body1-bold'>최종 정보 업데이트</span>

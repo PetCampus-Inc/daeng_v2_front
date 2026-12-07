@@ -33,7 +33,15 @@ const useNativeTabBarDim = (isDimmed: boolean) => {
   }, [bridge, isDimmed]);
 };
 
-const useHideNativeTabBar = (isHidden: boolean) => {
+interface HideNativeTabBarOptions {
+  /** 앱이 Stack 화면에서 탭 화면으로 돌아오면 하단 탭을 다시 보이게 하므로, 돌아올 때 다시 숨긴다 */
+  rehideOnTabFocus?: boolean;
+}
+
+/**
+ * 하단 네이티브 탭바를 숨긴다. 숨김이 풀리면(또는 화면이 사라지면) 다시 보이게 한다.
+ */
+const useHideNativeTabBar = (isHidden: boolean, { rehideOnTabFocus = false }: HideNativeTabBarOptions = {}) => {
   const bridge = useBridge();
 
   useEffect(() => {
@@ -46,12 +54,14 @@ const useHideNativeTabBar = (isHidden: boolean) => {
     const handleResume = () => setVisible(false);
     setVisible(false);
     window.addEventListener('appresume', handleResume);
+    if (rehideOnTabFocus) window.addEventListener('knockdog:native-tab-focus', handleResume);
 
     return () => {
       window.removeEventListener('appresume', handleResume);
+      window.removeEventListener('knockdog:native-tab-focus', handleResume);
       setVisible(true);
     };
-  }, [bridge, isHidden]);
+  }, [bridge, isHidden, rehideOnTabFocus]);
 };
 
 export { useHideNativeTabBar, useNativeTabBarDim };

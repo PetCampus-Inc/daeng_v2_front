@@ -1,4 +1,5 @@
 export { ReviewCard } from './ui/ReviewCard';
+export { ReviewAiSummary } from './ui/ReviewAiSummary';
 export { ReviewRatingSummary } from './ui/ReviewRatingSummary';
 export { KnockdogReviewList } from './ui/KnockdogReviewList';
 export { KnockdogReviewSortButton } from './ui/KnockdogReviewSortButton';
