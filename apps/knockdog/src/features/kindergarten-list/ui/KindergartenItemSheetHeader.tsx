@@ -1,47 +1,42 @@
-import { type RefObject } from 'react';
-import { motion, useTransform, type MotionValue } from 'framer-motion';
-import { Header } from '@widgets/Header';
+'use client';
+
+import { SaveButton } from '@features/kindergarten-main';
+import { cn } from '@knockdog/ui/lib';
+
+/** 상세 스크롤 상단 헤더 높이(px). 탭을 헤더 밑에 고정할 때 같은 값을 쓴다 */
+const DETAIL_HEADER_HEIGHT = 66;
 
 interface KindergartenItemSheetHeaderProps {
-  ref: RefObject<HTMLDivElement | null>;
   title?: string;
-  onBack: () => void;
-  onHome: () => void;
-  onShare: () => void;
-  canShare: boolean;
-  opacity: MotionValue<number>;
+  saved: boolean;
+  /** 유치원 이름이 화면 밖으로 나갔을 때만 true */
+  visible: boolean;
+  onSave: () => void;
+  onClose: () => void;
 }
 
-export function KindergartenItemSheetHeader({
-  ref,
-  title,
-  onBack,
-  onHome,
-  onShare,
-  canShare,
-  opacity,
-}: KindergartenItemSheetHeaderProps) {
-  // opacity 0이어도 클릭을 먹어 검색바 Close가 공유로 오인되는 것 방지
-  const pointerEvents = useTransform(opacity, (value) => (value > 0.05 ? 'auto' : 'none'));
-
+/**
+ * 시트 안 상세(S-02 B) 상단 헤더: 유치원 이름 + 저장 + 닫기
+ * 이름이 화면 밖으로 나가면 나타나 상단에 고정되고, 다시 이름이 보이면 사라진다.
+ */
+function KindergartenItemSheetHeader({ title, saved, visible, onSave, onClose }: KindergartenItemSheetHeaderProps) {
   return (
-    <motion.div
-      ref={ref}
-      className='absolute top-0 left-0 z-50 w-full bg-white pt-(--safe-area-inset-top,0px)'
-      style={{ opacity, pointerEvents }}
+    <div
+      aria-hidden={!visible}
+      inert={!visible}
+      style={{ height: DETAIL_HEADER_HEIGHT }}
+      className={cn(
+        'bg-fill-secondary-0 px-x4 gap-x2 absolute inset-x-0 top-0 z-30 flex items-center justify-between transition-opacity duration-150',
+        !visible && 'pointer-events-none opacity-0'
+      )}
     >
-      <Header className='block' innerClassName='relative min-w-0 gap-x-3'>
-        <Header.LeftSection>
-          <Header.BackButton onClick={onBack} />
-          <Header.HomeButton onClick={onHome} />
-        </Header.LeftSection>
-
-        <h1 className='h3-extrabold text-text-primary min-w-0 flex-1 truncate text-left'>{title}</h1>
-
-        <Header.RightSection>
-          <Header.ShareButton onClick={onShare} disabled={!canShare} />
-        </Header.RightSection>
-      </Header>
-    </motion.div>
+      <h1 className='h2-extrabold text-text-primary min-w-0 flex-1 truncate'>{title}</h1>
+      <div className='gap-x3_5 flex shrink-0 items-center'>
+        <SaveButton variant='bookmark' appearance='plain' saved={saved} onClick={onSave} />
+        <SaveButton variant='close' appearance='plain' onClick={onClose} />
+      </div>
+    </div>
   );
 }
+
+export { KindergartenItemSheetHeader, DETAIL_HEADER_HEIGHT };

@@ -2,37 +2,21 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import { overlay } from 'overlay-kit';
-import { ActionButton, Icon } from '@knockdog/ui';
+import { Icon } from '@knockdog/ui';
 import { cn } from '@knockdog/ui/lib';
 import { useParams } from 'next/navigation';
 
-import { useStackNavigation } from '@shared/lib/bridge';
+import { isLegacyMemo } from '@entities/memo';
 import { formatKstDateLabel, formatKstDayLabel, formatKstTimeLabel, getKstDateParts } from '@shared/lib/calendar-date';
-import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 import { ImageGalleryViewer } from '@shared/ui/image-gallery-viewer';
 
 import { useMemoQuery } from '../api/useMemoQuery';
 import { toMemoPhotoUrl } from '../lib/toMemoPhotoUrl';
+import { LegacyMemoNotice } from './LegacyMemoNotice';
 import { MemoMoreMenu } from './MemoMoreMenu';
 
 interface FreeMemoSectionProps {
   kindergartenId?: string;
-}
-
-function memoScrollStorageKey(kindergartenId: string) {
-  return `kindergarten-memo-scroll:${kindergartenId}`;
-}
-
-function findScrollParent(element: HTMLElement | null) {
-  let current = element?.parentElement;
-
-  while (current) {
-    const overflow = getComputedStyle(current).overflowY;
-    if (overflow === 'auto' || overflow === 'scroll') return current;
-    current = current.parentElement;
-  }
-
-  return null;
 }
 
 function parseMemoWrittenAt(value: string | null | undefined) {
@@ -52,11 +36,14 @@ function formatMemoWrittenAt(value: string | null | undefined) {
   return `${dateLabel} ${formatKstDayLabel(date)} ${formatKstTimeLabel(date)}`;
 }
 
-export function FreeMemoSection({ kindergartenId }: FreeMemoSectionProps) {
+/**
+ * 개편 전에 쓴 자유메모(레거시 메모)를 보여주는 영역 (저장된 상담 체크리스트 화면 S-09)
+ * 사진이 있거나 100자를 넘는 메모만 보여주고, 수정은 할 수 없어 더보기 메뉴에는 삭제만 있다.
+ * 레거시 메모가 아니거나 없으면(삭제 포함) 영역 전체를 숨긴다.
+ */
+function FreeMemoSection({ kindergartenId }: FreeMemoSectionProps) {
   const params = useParams<{ id: string }>();
   const id = kindergartenId ?? params?.id;
-  const { push } = useStackNavigation();
-  const sectionRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLParagraphElement>(null);
   const [expandedContent, setExpandedContent] = useState<string | null>(null);
   const [isOverflowing, setIsOverflowing] = useState(false);
@@ -65,85 +52,6 @@ export function FreeMemoSection({ kindergartenId }: FreeMemoSectionProps) {
   const isExpanded = expandedContent === content;
   const writtenAtLabel = formatMemoWrittenAt(memo.updatedAt ?? memo.createdAt);
   const photoUrls = (memo.photos ?? []).map((photo) => toMemoPhotoUrl(photo.key));
-  const hasMemo = content.trim().length > 0 || (memo.photos ?? []).length > 0;
-
-  const handleEditMemo = () => {
-    if (!id) return;
-
-    const scrollParent = findScrollParent(sectionRef.current);
-    if (scrollParent) {
-      try {
-        sessionStorage.setItem(memoScrollStorageKey(id), String(scrollParent.scrollTop));
-      } catch {
-        // 저장소 접근이 실패해도 작성 화면 이동은 진행한다
-      }
-    }
-    push({ pathname: `/kindergarten/${id}/edit-memo` });
-  };
-
-  useLayoutEffect(() => {
-    if (!id) return;
-
-    let preserveTimerId: number | null = null;
-    let preserveParent: HTMLElement | null = null;
-
-    const clearPreserve = () => {
-      if (preserveTimerId != null) {
-        window.clearTimeout(preserveTimerId);
-        preserveTimerId = null;
-      }
-      if (preserveParent) {
-        delete preserveParent.dataset.preserveScroll;
-        preserveParent = null;
-      }
-    };
-
-    const restoreSavedScroll = () => {
-      if (document.visibilityState === 'hidden' || !sectionRef.current) return;
-
-      let raw: string | null;
-      try {
-        raw = sessionStorage.getItem(memoScrollStorageKey(id));
-      } catch {
-        return;
-      }
-      if (raw == null) return;
-
-      const scrollTop = Number(raw);
-      const scrollParent = findScrollParent(sectionRef.current);
-      if (!scrollParent || !Number.isFinite(scrollTop)) return;
-
-      try {
-        sessionStorage.removeItem(memoScrollStorageKey(id));
-      } catch {
-        // 키 삭제에 실패해도 스크롤 위치는 복원한다
-      }
-
-      clearPreserve();
-      scrollParent.dataset.preserveScroll = 'true';
-      preserveParent = scrollParent;
-      const restoreScroll = () => {
-        scrollParent.scrollTop = scrollTop;
-      };
-      restoreScroll();
-      requestAnimationFrame(() => requestAnimationFrame(restoreScroll));
-      preserveTimerId = window.setTimeout(() => {
-        delete scrollParent.dataset.preserveScroll;
-        if (preserveParent === scrollParent) preserveParent = null;
-        preserveTimerId = null;
-      }, 500);
-    };
-
-    restoreSavedScroll();
-    window.addEventListener('pageshow', restoreSavedScroll);
-    document.addEventListener('visibilitychange', restoreSavedScroll);
-
-    return () => {
-      clearPreserve();
-      window.removeEventListener('pageshow', restoreSavedScroll);
-      document.removeEventListener('visibilitychange', restoreSavedScroll);
-    };
-  }, [id]);
 
   const handleImageClick = (index: number) => {
     overlay.open(({ isOpen, close }) => (
@@ -166,42 +74,17 @@ export function FreeMemoSection({ kindergartenId }: FreeMemoSectionProps) {
 
   if (!id) throw new Error('Company ID is required for free memo section');
 
-  const header = (
-    <div className='flex items-center justify-between gap-1 py-3'>
-      <div className='flex min-w-0 items-center gap-1'>
-        <Icon icon='Note' className='text-text-accent size-6 shrink-0' />
-        <span className='h3-extrabold'>자유메모</span>
-      </div>
-      {!isLoading && hasMemo ? <MemoMoreMenu targetId={id} onEdit={handleEditMemo} /> : null}
-    </div>
-  );
-
-  if (isLoading) {
-    return (
-      <div ref={sectionRef}>
-        {header}
-        <DelayedLoadingSpinner isLoading={isLoading} layout='inline' className='py-8' />
-      </div>
-    );
-  }
-
-  if (!hasMemo) {
-    return (
-      <div ref={sectionRef}>
-        {header}
-        <p className='body1-medium text-text-tertiary p-4 text-center'>자유롭게 유치원 메모를 작성하세요</p>
-        <div className='pb-4'>
-          <ActionButton variant='secondaryLine' onClick={handleEditMemo}>
-            자유메모 작성하기
-          </ActionButton>
-        </div>
-      </div>
-    );
-  }
+  if (isLoading || !isLegacyMemo(memo)) return null;
 
   return (
-    <div ref={sectionRef}>
-      {header}
+    <div>
+      <div className='flex items-center justify-between gap-1 py-3'>
+        <div className='flex min-w-0 items-center gap-1'>
+          <Icon icon='Note' className='text-text-accent size-6 shrink-0' />
+          <span className='h3-extrabold'>자유메모</span>
+        </div>
+        <MemoMoreMenu targetId={id} />
+      </div>
       <div className='flex flex-col gap-3'>
         {writtenAtLabel ? <p className='body2-semibold text-text-secondary'>{writtenAtLabel}</p> : null}
         {photoUrls.length > 0 ? (
@@ -238,6 +121,10 @@ export function FreeMemoSection({ kindergartenId }: FreeMemoSectionProps) {
           </button>
         ) : null}
       </div>
+      <LegacyMemoNotice />
     </div>
   );
 }
+
+export { FreeMemoSection };
+export type { FreeMemoSectionProps };

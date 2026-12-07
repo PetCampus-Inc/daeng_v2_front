@@ -8,6 +8,7 @@ import { createKindergartenMainQueryOptions, toKindergartenMain } from '@entitie
 import { memoQueries, type MemoItem } from '@entities/memo';
 import { useUserStore } from '@entities/user';
 import { findDistanceByRefPoint } from '@features/bookmarked-list';
+import { useKindergartenSaveFlow } from '@features/memo';
 import { isValidCoord, useBottomSheetSnapIndex } from '@shared/lib';
 import type { Coord } from '@shared/types';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
@@ -27,6 +28,21 @@ const SavedKindergartens = ({ referencePoint, onCompare }: SavedKindergartensPro
   const { data: bookmarks = [], isPending, isError } = useQuery(bookmarkQueries.list());
   const { data: memoData } = useQuery(memoQueries.list());
   const { toggleBookmark } = useListBookmarkToggle(true);
+  const { handleSaveClick } = useKindergartenSaveFlow({
+    // 저장 해제 확인(C-05)을 거친 뒤에만 부르며, 해제 후 목록이 줄어도 스크롤 위치를 유지한다
+    toggleBookmark: (variables, options) => {
+      const scrollTop = scrollRef.current?.scrollTop;
+      toggleBookmark({
+        ...variables,
+        onSuccess: options?.onSuccess,
+        onRestored: () => {
+          if (scrollTop == null) return;
+          requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: scrollTop }));
+        },
+      });
+    },
+    shouldShowSavedSnackbar: false,
+  });
 
   const memos = new Map(memoData?.memos.map((memo) => [String(memo.shopId), memo]));
   const visibleBookmarks = isMemoOnly ? bookmarks.filter((item) => item.memoAt || memos.has(String(item.id))) : bookmarks;
@@ -34,15 +50,7 @@ const SavedKindergartens = ({ referencePoint, onCompare }: SavedKindergartensPro
   const hasNoMemos = hasBookmarks && isMemoOnly;
 
   const handleBookmarkClick = (id: string, bookmarked: boolean) => {
-    const scrollTop = scrollRef.current?.scrollTop;
-    toggleBookmark({
-      id,
-      bookmarked,
-      onRestored: () => {
-        if (scrollTop == null) return;
-        requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: scrollTop }));
-      },
-    });
+    handleSaveClick(id, bookmarked);
   };
 
   return (

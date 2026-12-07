@@ -15,7 +15,11 @@ import { toast } from '@shared/ui/toast';
 
 const TOOLTIP_KEY = 'dog-neighbors:intro';
 
-const NeighborEntry = () => {
+interface NeighborEntryProps {
+  showTooltip?: boolean;
+}
+
+const NeighborEntry = ({ showTooltip = true }: NeighborEntryProps) => {
   const userId = useUserStore((state) => state.user?.userId);
   const { push } = useStackNavigation();
   const client = useQueryClient();
@@ -30,6 +34,7 @@ const NeighborEntry = () => {
   });
 
   useEffect(() => {
+    if (!showTooltip) return;
     const count = Number(localStorage.getItem(TOOLTIP_KEY) ?? 0);
     if (count >= 3) return;
     const frame = window.requestAnimationFrame(() => {
@@ -41,7 +46,7 @@ const NeighborEntry = () => {
       window.cancelAnimationFrame(frame);
       window.clearTimeout(tooltipTimer.current);
     };
-  }, []);
+  }, [showTooltip]);
 
   const exposure = useMutation({
     mutationFn: postNeighborExposure,

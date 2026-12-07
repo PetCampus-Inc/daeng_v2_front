@@ -56,7 +56,7 @@ function isDuplicateReportError(error: unknown) {
 }
 const DETAIL_PLACEHOLDER = '신고하는 상세 이유를 입력하세요. 신고 사유 중 기타 선택 시 필수로 입력해 주세요.';
 const DETAIL_LIMIT_MESSAGE = '최대 1,000자까지 작성할 수 있어요.';
-const REPORT_SUBMITTED_MESSAGE = '신고가 접수됐어요. 검토 후 조치할게요.';
+const REPORT_SUBMITTED_MESSAGE = '신고가 접수됐어요. 내용을 검토할게요.';
 /** 신고 실패 안내창 문구. 앱 확인창과 웹 확인창이 같이 쓴다. */
 const REPORT_FAILURE_COPY = {
   title: '신고를 접수하지 못했어요',
@@ -197,6 +197,8 @@ function ReviewReportPage() {
       }
 
       toast({
+        type: 'success',
+        shape: 'rounded',
         title: REPORT_SUBMITTED_MESSAGE,
         nativeTitle: REPORT_SUBMITTED_MESSAGE,
         position: 'bottom',

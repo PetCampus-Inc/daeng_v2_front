@@ -1,5 +1,8 @@
 import type { BUSINESS_STATUS_LABELS, OPERATION_STATUS, PICKUP, SERVICE_TAGS } from '../config/enum';
 
+/** 보호자와 유치원의 연결 상태. ATTENDING=현재 연결(다니는 중), ATTENDED=연결 해제 이력(다녔던 곳) */
+export type KindergartenConnectionStatus = 'ATTENDING' | 'ATTENDED';
+
 export interface BusinessStatus {
   code?: keyof typeof BUSINESS_STATUS_LABELS | null;
   title: string;
@@ -19,7 +22,8 @@ export interface Kindergarten {
   businessStatus: BusinessStatus;
   operationStatus: keyof typeof OPERATION_STATUS;
   price: number;
-  dist: number;
+  /** 위치 정보가 없으면 서버가 null을 내려준다 */
+  dist: number | null;
   coords: {
     lat: number;
     lng: number;
@@ -29,6 +33,8 @@ export interface Kindergarten {
   rating?: number;
   verified?: boolean;
   attending?: boolean;
+  /** 서버가 아직 내려주지 않는 환경에서는 undefined, 연결 이력이 없으면 null */
+  connectionStatus?: KindergartenConnectionStatus | null;
   serviceTags: (keyof typeof SERVICE_TAGS)[];
   pickupType: keyof typeof PICKUP;
   banner: string[];

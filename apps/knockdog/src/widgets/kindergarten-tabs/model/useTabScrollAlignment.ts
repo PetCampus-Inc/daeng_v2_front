@@ -6,10 +6,12 @@ import { useRef, useEffect, useCallback, type RefObject } from 'react';
  * - spacer 높이 계산 (짧은 컨텐츠에서 탭 헤더가 상단에 고정되도록)
  * - ResizeObserver로 컨텐츠 변화 감지 → spacer 재계산 + 대기 중인 스크롤 실행
  * - double-rAF fallback (동일 높이 컨텐츠 전환 등 ResizeObserver 미발생 케이스)
+ * - stickyOffset: 탭 위에 상단 헤더가 고정될 때 그 높이만큼 비워서 정렬
  */
 export function useTabScrollAlignment(
   scrollContainerRef: RefObject<HTMLDivElement | null> | undefined,
   activeTab: string,
+  stickyOffset = 0
 ) {
   const tabsRef = useRef<HTMLDivElement>(null);
   const spacerRef = useRef<HTMLDivElement>(null);
@@ -32,7 +34,7 @@ export function useTabScrollAlignment(
 
     const tabsRect = tabsElement.getBoundingClientRect();
     const containerRect = scrollContainer.getBoundingClientRect();
-    const targetScrollTop = tabsRect.top - containerRect.top + scrollContainer.scrollTop;
+    const targetScrollTop = tabsRect.top - containerRect.top + scrollContainer.scrollTop - stickyOffset;
     const maxScrollWithoutSpacer =
       scrollContainer.scrollHeight - currentSpacerHeight - scrollContainer.clientHeight;
     const needed = Math.ceil(Math.max(0, targetScrollTop - maxScrollWithoutSpacer));
@@ -40,7 +42,7 @@ export function useTabScrollAlignment(
     if (needed !== currentSpacerHeight) {
       spacerElement.style.height = `${needed}px`;
     }
-  }, [activeTab, scrollContainerRef]);
+  }, [activeTab, scrollContainerRef, stickyOffset]);
 
   const scrollToTabs = useCallback(() => {
     const scrollContainer = scrollContainerRef?.current;
@@ -54,11 +56,11 @@ export function useTabScrollAlignment(
       const tabOffsetInContainer = tabsRect.top - containerRect.top + scrollTop;
 
       scrollContainer.scrollTo({
-        top: tabOffsetInContainer,
+        top: tabOffsetInContainer - stickyOffset,
         behavior: 'smooth',
       });
     });
-  }, [scrollContainerRef]);
+  }, [scrollContainerRef, stickyOffset]);
 
   /** recalculateSpacer + 대기 중인 스크롤이 있으면 실행 */
   const applyAlignment = useCallback(() => {

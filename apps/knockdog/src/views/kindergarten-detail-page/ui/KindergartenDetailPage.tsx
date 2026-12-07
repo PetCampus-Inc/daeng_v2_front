@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Divider, ActionButton, Icon } from '@knockdog/ui';
+import { Divider } from '@knockdog/ui';
 import Image from 'next/image';
 import { useParams } from 'next/navigation';
 import { overlay, useCurrentOverlay } from 'overlay-kit';
@@ -10,24 +10,29 @@ import { useRecentKindergartenView } from '../model/useRecentKindergartenView';
 import { KindergartenTabs } from '@widgets/kindergarten-tabs';
 import { useKindergartenTab } from '@widgets/kindergarten-tabs/model';
 import { Header } from '@widgets/Header';
-import { useKindergartenMainQuery, KindergartenMainBox, MainBannerSwiper } from '@features/kindergarten-main';
+import { useKindergartenMainQuery, KindergartenSummary, SaveButton } from '@features/kindergarten-main';
+import { KindergartenMemoSection, useKindergartenSaveFlow } from '@features/memo';
 import { toSchoolReviewHeaderRating, useSchoolReviewSummaryQuery } from '@features/review';
 import { isKindergartenId } from '@entities/kindergarten';
-import { PhoneCallSheet } from '@features/kindergarten-list';
+import {
+  DETAIL_HEADER_HEIGHT,
+  KindergartenItemSheetHeader,
+  KindergartenSheetActions,
+  PhoneCallSheet,
+  useTitleScrolledOut,
+} from '@features/kindergarten-list';
 import { useDetailBookmarkToggle } from '@features/kindergarten-list/model/useDetailBookmarkToggle';
 import { useShare } from '@shared/lib/device';
 import { getCurrentTxId, useNavigationResult, useStackNavigation, useTabNavigation } from '@shared/lib/bridge';
 import { trackSchoolDetailView, useScreenAnalyticsTitle } from '@shared/lib/analytics';
-import { safeLocalStorage } from '@shared/lib/storage';
 import { useBasePoint, useUserStore } from '@entities/user';
 import { PageError } from '@shared/ui/page-error';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 import { BottomCta } from '@shared/ui/bottom-cta';
-import { KindergartenBookmarkOnboardingSheet } from './KindergartenBookmarkOnboardingSheet';
+import { BOTTOM_CTA_ATTRIBUTE } from '@shared/constants';
 
 /** 기준점(현위치/집/회사) 미준비 시 거리 계산용 폴백 — 비교 상세와 동일 */
 const FALLBACK_COORD = { lng: 126.883439, lat: 37.511281 };
-const KINDERGARTEN_BOOKMARK_ONBOARDING_STORAGE_KEY = 'kindergarten-bookmark-onboarding-shown';
 
 function ClosedKindergartenNotice() {
   return (
@@ -52,8 +57,8 @@ function ClosedKindergartenNotice() {
 
 function KindergartenDetailPage() {
   const scrollableDivRef = useRef<HTMLDivElement>(null);
+  const { titleRef, isScrolledOut } = useTitleScrolledOut(scrollableDivRef);
   const [activeTab, setActiveTab] = useKindergartenTab();
-  const [isBookmarkOnboardingOpen, setIsBookmarkOnboardingOpen] = useState(false);
 
   const params = useParams<{ id: string }>();
   const id = params?.id;
@@ -92,6 +97,9 @@ function KindergartenDetailPage() {
   });
 
   const share = useShare();
+
+  // 저장 전엔 저장 + snackbar, 저장 후엔 삭제 확인 모달을 거친다
+  const { handleSaveClick } = useKindergartenSaveFlow({ toggleBookmark });
 
   useEffect(() => {
     setNavigationParams(getParams<{ entrySource?: string; expectsNavigationResult?: boolean }>());
@@ -180,7 +188,6 @@ function KindergartenDetailPage() {
     );
   }
 
-  const bannerImages = (kindergartenMain.banner ?? []).filter(Boolean);
   const isClosed = kindergartenMain.schoolStatus === 'CLOSED';
 
   const handleShare = () => {
@@ -194,23 +201,10 @@ function KindergartenDetailPage() {
     setActiveTab('후기'); // 후기 탭 활성화
   };
 
-  const handleBookmarkClick = (targetId: string, bookmarked: boolean) => {
+  const handleBookmarkClick = () => {
     if (isBookmarkPending) return;
 
-    const shouldShowOnboarding = !bookmarked && !safeLocalStorage.get(KINDERGARTEN_BOOKMARK_ONBOARDING_STORAGE_KEY);
-
-    toggleBookmark(
-      { id: targetId, bookmarked },
-      shouldShowOnboarding
-        ? {
-            onSuccess: () => {
-              // 앱 재설치 시 WebView 저장소가 초기화되므로, 설치 후 최초 1회만 다시 노출된다.
-              safeLocalStorage.set(KINDERGARTEN_BOOKMARK_ONBOARDING_STORAGE_KEY, '1');
-              setIsBookmarkOnboardingOpen(true);
-            },
-          }
-        : undefined
-    );
+    handleSaveClick(kindergartenMain.id, kindergartenMain.bookmarked ?? false);
   };
 
   const openPhoneCallSheet = () => {
@@ -219,86 +213,78 @@ function KindergartenDetailPage() {
     ));
   };
 
+  const isSaved = kindergartenMain.bookmarked ?? false;
+
   return (
-    <>
-      <KindergartenBookmarkOnboardingSheet
-        isOpen={isBookmarkOnboardingOpen}
-        close={() => setIsBookmarkOnboardingOpen(false)}
+    <div className='relative flex min-h-0 flex-1 flex-col bg-white'>
+      {/* 이름이 화면 밖으로 나가면 나타나는 상단 헤더 (S-02 B). 풀페이지에서 닫기는 뒤로가기와 같다 */}
+      <KindergartenItemSheetHeader
+        title={kindergartenMain.title}
+        saved={isSaved}
+        visible={isScrolledOut}
+        onSave={handleBookmarkClick}
+        onClose={() => void handleBackClick()}
       />
-      <Header>
-        <Header.LeftSection>
-          <Header.BackButton onClick={() => void handleBackClick()} />
-          <Header.HomeButton onClick={handleHomeClick} />
-        </Header.LeftSection>
-
-        <Header.Title>{kindergartenMain?.title}</Header.Title>
-
-        <Header.RightSection>
-          <Header.ShareButton onClick={handleShare} />
-        </Header.RightSection>
-      </Header>
-      <div className='flex h-[calc(100%-var(--top-bar-height))] w-full flex-col'>
-        <main className='flex-1 overflow-y-auto' ref={scrollableDivRef}>
-          <div>
-            {/* 업체 메인이미지 슬라이드형 */}
-            <MainBannerSwiper images={bannerImages} />
-          </div>
-
-          {/* 컨텐츠 영역 */}
-          <div className='relative'>
-            <div className='absolute top-[-50px]' />
-            {/* 대표 컨텐츠 영역 */}
-            <KindergartenMainBox {...kindergartenMain} {...(headerReview ?? {})} compact={isClosed} />
-            {isClosed && <ClosedKindergartenNotice />}
-            {/* Divider */}
-            {!isClosed && <Divider size='thick' />}
-            {/* 세부 컨텐츠 영역 */}
-            {/* 탭 */}
-            <KindergartenTabs
-              kindergartenId={id}
-              schoolId={kindergartenMain.schoolId}
-              scrollableDivRef={scrollableDivRef}
-              hideDetailTabs={isClosed}
-              value={activeTab}
-              onValueChange={setActiveTab}
-            />
-          </div>
-        </main>
-        {/* 하단 고정 버튼 영역 */}
-        {isClosed ? (
-          <BottomCta as='aside' className='flex w-full shrink-0 bg-white px-4 pt-5'>
-            <button
-              type='button'
-              disabled
-              className='body1-bold h-14 w-full rounded-lg bg-fill-secondary-100 text-text-secondary-inverse'
-            >
-              운영이 종료된 곳입니다
-            </button>
-          </BottomCta>
-        ) : (
-          <BottomCta as='aside' className='gap-x2 px-x4 pt-x4 flex w-full shrink-0 items-center border-t border-t-gray-100 bg-white'>
-            <ActionButton className='h-x14' disabled={!kindergartenMain.phoneNumber} variant='primaryLine' onClick={openPhoneCallSheet}>
-              전화하기
-            </ActionButton>
-            <ActionButton className='h-x14' variant='primaryFill' onClick={handleReviewClick}>
-              후기보기
-            </ActionButton>
-            <button
-              aria-label='보관하기'
-              disabled={isBookmarkPending}
-              aria-busy={isBookmarkPending}
-              className='radius-r3 bg-fill-primary-50 flex h-14 w-11 shrink-0 items-center justify-center'
-              onClick={() => handleBookmarkClick(kindergartenMain.id, kindergartenMain.bookmarked ?? false)}
-            >
-              <Icon
-                icon={kindergartenMain.bookmarked ? 'BookmarkFill' : 'BookmarkLine'}
-                className='size-x6 text-fill-primary-500'
-              />
-            </button>
-          </BottomCta>
-        )}
-      </div>
-    </>
+      <main className='flex-1 overflow-y-auto' ref={scrollableDivRef}>
+        {/* 컨텐츠 영역 */}
+        <div className='relative'>
+          <div className='absolute top-[-50px]' />
+          {/* 대표 컨텐츠 영역: 거리는 상세에서 숨기고, 사진은 최대 3장 */}
+          <KindergartenSummary
+            {...kindergartenMain}
+            {...(headerReview ?? {})}
+            titleRef={titleRef}
+            className='pt-x6 pb-x5'
+            hideBusinessStatus={isClosed}
+            onReviewClick={handleReviewClick}
+            actions={
+              <>
+                <SaveButton variant='bookmark' saved={isSaved} onClick={handleBookmarkClick} />
+                <SaveButton variant='close' onClick={() => void handleBackClick()} />
+              </>
+            }
+          >
+            <KindergartenMemoSection kindergartenId={id} isSaved={isSaved} />
+          </KindergartenSummary>
+          {isClosed && <ClosedKindergartenNotice />}
+          {/* Divider */}
+          {!isClosed && <Divider size='thick' />}
+          {/* 세부 컨텐츠 영역 */}
+          {/* 탭 */}
+          <KindergartenTabs
+            kindergartenId={id}
+            schoolId={kindergartenMain.schoolId}
+            scrollableDivRef={scrollableDivRef}
+            hideDetailTabs={isClosed}
+            stickyOffset={DETAIL_HEADER_HEIGHT}
+            value={activeTab}
+            onValueChange={setActiveTab}
+          />
+        </div>
+      </main>
+      {/* 하단 고정 버튼 영역 */}
+      {isClosed ? (
+        <BottomCta as='aside' className='flex w-full shrink-0 bg-white px-4 pt-5'>
+          <button
+            type='button'
+            disabled
+            className='body1-bold h-14 w-full rounded-lg bg-fill-secondary-100 text-text-secondary-inverse'
+          >
+            운영이 종료된 곳입니다
+          </button>
+        </BottomCta>
+      ) : (
+        // 하단 Safe Area는 화면 레이아웃이 이미 비우므로 버튼 영역에서는 다시 비우지 않는다. 토스트 위치 측정용 표식을 붙인다
+        <div {...{ [BOTTOM_CTA_ATTRIBUTE]: '' }} className='shrink-0'>
+          <KindergartenSheetActions
+            includeSafeArea={false}
+            phoneDisabled={!kindergartenMain.phoneNumber}
+            onShare={handleShare}
+            onPhoneCall={openPhoneCallSheet}
+          />
+        </div>
+      )}
+    </div>
   );
 }
 

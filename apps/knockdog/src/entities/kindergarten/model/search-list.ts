@@ -1,6 +1,6 @@
 import type { OPERATION_STATUS, SERVICE_TAGS, PICKUP } from '../config/enum';
 import type { Coord } from '@shared/types';
-import type { BusinessStatus } from './kindergarten';
+import type { BusinessStatus, KindergartenConnectionStatus } from './kindergarten';
 
 export interface KindergartenSearchListDto {
   paging: {
@@ -39,6 +39,7 @@ export interface KindergartenListItemDto {
   phoneNumber: string;
   verified?: boolean;
   attending?: boolean;
+  connectionStatus?: KindergartenConnectionStatus | null;
 }
 
 export interface Aggregation {

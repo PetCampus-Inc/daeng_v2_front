@@ -22,6 +22,7 @@ import { RemoveScroll } from 'react-remove-scroll';
 import type { KnockdogReview } from '../config/knockdogReviewMock';
 import { OWN_REVIEW_HELPFUL_MESSAGE } from '../config/reviewMessages';
 
+import { KindergartenStatusBadge } from '@entities/kindergarten';
 import { useNativeBackToClose } from '@shared/lib/bridge';
 import { ImageGalleryViewer } from '@shared/ui/image-gallery-viewer';
 import { Skeleton } from '@shared/ui/skeleton';
@@ -35,9 +36,9 @@ interface KnockdogReviewCardProps {
   onReport: (reviewId: string) => void;
 }
 
-const ENROLLMENT_LABEL = {
-  attending: '유치원을 다니는 중이에요',
-  former: '유치원을 다녔어요',
+const ENROLLMENT_BADGE_VARIANT = {
+  attending: 'attending',
+  former: 'attended',
 } as const;
 
 function formatKnockdogReviewDate(createdAt: string) {
@@ -217,6 +218,8 @@ function KnockdogReviewCard({ review, onHelpfulToggle, onEdit, onDelete, onRepor
   const [isOverflowing, setIsOverflowing] = useState(false);
   const showExpandButton = isOverflowing || isExpanded;
   const isHelpfulActive = !review.isMine && review.isHelpful;
+  /** 내가 신고했고 아직 검토 중인 리뷰는 흐리게 가린다. (위반이 아니면 서버가 신고 표시를 풀어 정상 노출) */
+  const isUnderReview = !review.isMine && review.reportedByMe === true;
 
   useLayoutEffect(() => {
     const element = contentRef.current;
@@ -238,15 +241,18 @@ function KnockdogReviewCard({ review, onHelpfulToggle, onEdit, onDelete, onRepor
   };
 
   return (
-    <article className='flex flex-col gap-5 p-4'>
+    <article className='relative flex flex-col gap-5 p-4' inert={isUnderReview}>
       <div className='flex w-full flex-col gap-2'>
         <div className='flex items-center justify-between'>
-          <div className='flex items-center gap-0.5'>
-            <span className='flex size-5 items-center justify-center'>
-              {/* eslint-disable-next-line @next/next/no-img-element -- 별 SVG 원본 크기 유지 */}
-              <img src='/images/img_review_card_star.svg' alt='' />
-            </span>
-            <p className='body1-bold text-fill-secondary-700'>{review.score.toFixed(1)}</p>
+          <div className='flex items-center gap-[13px]'>
+            <div className='flex items-center gap-0.5'>
+              <span className='flex size-5 items-center justify-center'>
+                {/* eslint-disable-next-line @next/next/no-img-element -- 별 SVG 원본 크기 유지 */}
+                <img src='/images/img_review_card_star.svg' alt='' />
+              </span>
+              <p className='body1-bold text-fill-secondary-700'>{review.score.toFixed(1)}</p>
+            </div>
+            {review.enrollment ? <KindergartenStatusBadge variant={ENROLLMENT_BADGE_VARIANT[review.enrollment]} /> : null}
           </div>
           <div className='flex items-center gap-2'>
             <p className='body2-regular text-fill-secondary-500'>{formatKnockdogReviewDate(review.createdAt)}</p>
@@ -257,18 +263,6 @@ function KnockdogReviewCard({ review, onHelpfulToggle, onEdit, onDelete, onRepor
         </div>
 
         <div className='flex flex-col gap-4'>
-          {review.enrollment && (
-            <span
-              className={cn(
-                'caption1-semibold w-fit rounded-full border bg-white px-2 py-1',
-                review.enrollment === 'attending'
-                  ? 'border-line-accent text-text-accent'
-                  : 'border-line-400 text-fill-secondary-500'
-              )}
-            >
-              {ENROLLMENT_LABEL[review.enrollment]}
-            </span>
-          )}
           <div className='flex flex-col gap-1'>
             <p ref={contentRef} className={cn('body1-regular text-text-primary whitespace-pre-wrap', !isExpanded && 'line-clamp-3')}>
               {review.content}
@@ -323,6 +317,12 @@ function KnockdogReviewCard({ review, onHelpfulToggle, onEdit, onDelete, onRepor
           </button>
         ) : null}
       </div>
+      {isUnderReview ? (
+        <div className='radius-r3 absolute inset-x-[13px] inset-y-0 z-10 flex flex-col items-center justify-center gap-x1 overflow-clip bg-white/60 px-x4 text-center backdrop-blur-[10px]'>
+          <p className='body1-bold text-text-primary'>신고해주신 내용을 검토하고 있어요</p>
+          <p className='body2-regular text-text-secondary'>규정에 위반되는 내용이라면 리뷰가 숨김처리 돼요.</p>
+        </div>
+      ) : null}
     </article>
   );
 }

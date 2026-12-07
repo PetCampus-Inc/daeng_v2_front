@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Float, FloatingActionButton, Icon } from '@knockdog/ui';
 import { cn } from '@knockdog/ui/lib';
 import { useDisplayFilterContext, useFilteredSearchList, useSearchMachine } from '@features/kindergarten-map';
+import { useKindergartenSaveFlow } from '@features/memo';
 import { FILTER_OPTIONS, type FilterOption, type KindergartenListItem as KindergartenResult } from '@entities/kindergarten';
 import { LocationPermissionError, useBottomSheetSnapIndex, useGeolocationQuery } from '@shared/lib';
 import { DelayedLoadingSpinner, LoadingSpinner } from '@shared/ui/loading-spinner';
@@ -56,6 +57,7 @@ export function KindergartenList({ searchResult = false, onOpenFilter, onToggleF
   const { isOnlyBookmarked, isOnlyMemoed, isOnlyVerified, toggleMemoed, toggleVerified } = useDisplayFilterContext();
   const { listQuery, searchList, exact, totalCount } = useFilteredSearchList();
   const { toggleBookmark } = useListBookmarkToggle();
+  const { handleSaveClick } = useKindergartenSaveFlow({ toggleBookmark, shouldShowSavedSnackbar: false });
 
   const { fetchNextPage, hasNextPage, isFetchingNextPage } = listQuery;
 
@@ -115,8 +117,9 @@ export function KindergartenList({ searchResult = false, onOpenFilter, onToggleF
     if (isEmpty) void setSnapIndex(2);
   }, [isEmpty, setSnapIndex]);
 
+  /** 저장은 바로 하고, 저장 해제는 확인 모달(C-05)을 거친다 */
   const handleBookmarkClick = (id: string, bookmarked: boolean) => {
-    toggleBookmark({ id, bookmarked });
+    handleSaveClick(id, bookmarked);
   };
 
   useEffect(() => {

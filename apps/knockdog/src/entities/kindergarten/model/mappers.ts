@@ -87,9 +87,8 @@ export function toKindergartenMain({
     .filter(Boolean)
     .map((tag) => CTG[tag as keyof typeof CTG] || tag);
 
-  const distValue = Number.isFinite(item.dist)
-    ? formatDistance(item.dist, { unit: 'kilometer' })
-    : '';
+  const distValue =
+    item.dist != null && Number.isFinite(item.dist) ? formatDistance(item.dist, { unit: 'kilometer' }) : '';
 
   return {
     ...item,
@@ -110,3 +109,13 @@ function formatMemoDate(memo: MemoItem): MemoItem {
     memoDate: memo.memoDate.replace(/-/g, '.'),
   };
 }
+
+/**
+ * 최종 정보 업데이트 날짜를 Figma 표기(YYYY-MM-DD)로 맞춘다. 서버가 `2025.07.22`처럼 점으로 줘도 같은 형식이 된다.
+ * (메모 일자는 점(YYYY.MM.DD)을 쓰므로 이 함수를 쓰지 않는다)
+ */
+function formatInfoUpdatedDate(value: string): string {
+  return value.trim().replace(/\./g, '-');
+}
+
+export { formatInfoUpdatedDate };
