@@ -20,6 +20,13 @@ const KNOCKDOG_REVIEW_SORT_OPTIONS: { value: KnockdogReviewSort; label: string }
   { value: 'helpful', label: '도움돼요순' },
 ];
 
+/** 로컬 목 리뷰(`?knockdogReview=1`)용 AI 리뷰 요약 문장 */
+const MOCK_AI_SUMMARY_LINES = [
+  '선생님들이 강아지 성향을 꼼꼼히 파악한다는 후기가 많아요',
+  '소형견 반이 따로 있어 처음 등원하는 강아지도 적응이 빨라요',
+  '주말 운영 시간이 짧아 아쉽다는 의견도 있어요',
+];
+
 const MOCK_REVIEW_IMAGE = '/images/review-mock/1.jpg';
 
 const MOCK_KNOCKDOG_REVIEWS: KnockdogReview[] = [
@@ -70,5 +77,5 @@ const MOCK_KNOCKDOG_REVIEWS: KnockdogReview[] = [
   },
 ];
 
-export { KNOCKDOG_REVIEW_SORT_OPTIONS, MOCK_KNOCKDOG_REVIEWS };
+export { KNOCKDOG_REVIEW_SORT_OPTIONS, MOCK_AI_SUMMARY_LINES, MOCK_KNOCKDOG_REVIEWS };
 export type { KnockdogReview, KnockdogReviewSort };

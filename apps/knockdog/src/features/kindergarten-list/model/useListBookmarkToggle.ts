@@ -11,6 +11,8 @@ interface ToggleBookmarkParams {
   bookmarked: boolean;
   removed?: { item: BookmarkItem; index: number };
   onRestored?: () => void;
+  /** 저장·저장 해제가 성공했을 때 더 할 일 (예: 저장 해제 시 메모 함께 삭제) */
+  onSuccess?: () => void;
 }
 
 const useListBookmarkToggle = (savedMode = false) => {
@@ -20,12 +22,13 @@ const useListBookmarkToggle = (savedMode = false) => {
   const { mutate } = useMutation<unknown, Error, ToggleBookmarkParams>({
     mutationKey: LIST_BOOKMARK_MUTATION_KEY,
     mutationFn: ({ id, bookmarked }: ToggleBookmarkParams) => bookmarked ? deleteBookmark(id) : postBookmark(id),
-    onSuccess: async (_response, { id, bookmarked, removed, onRestored }) => {
+    onSuccess: async (_response, { id, bookmarked, removed, onRestored, onSuccess }) => {
       trackSchoolBookmarkChanged({
         listing_id: id,
         is_bookmarked: bookmarked ? 0 : 1,
         entry_point: savedMode ? 'bookmark_list' : 'search',
       });
+      onSuccess?.();
 
       if (savedMode && removed) {
         await queryClient.cancelQueries({ queryKey: bookmarkKey });
@@ -60,7 +63,8 @@ const useListBookmarkToggle = (savedMode = false) => {
     },
   });
 
-  const toggleBookmark = (params: ToggleBookmarkParams) => {
+  /** options.onSuccess는 params.onSuccess와 같은 뜻이며, useKindergartenSaveFlow의 toggleBookmark 모양에 맞추기 위해 둔다 */
+  const toggleBookmark = (params: ToggleBookmarkParams, options?: { onSuccess?: () => void }) => {
     if (queryClient.isMutating({ mutationKey: LIST_BOOKMARK_MUTATION_KEY, predicate: (mutation) => {
       const pending = mutation.state.variables as ToggleBookmarkParams | undefined;
       return pending?.id === params.id;
@@ -69,7 +73,7 @@ const useListBookmarkToggle = (savedMode = false) => {
     const items = savedMode ? queryClient.getQueryData<BookmarkItem[]>(bookmarkKey) : undefined;
     const index = items?.findIndex((item) => String(item.id) === params.id) ?? -1;
     const item = items?.[index];
-    mutate({ ...params, removed: item ? { item, index } : undefined });
+    mutate({ ...params, onSuccess: options?.onSuccess ?? params.onSuccess, removed: item ? { item, index } : undefined });
   };
 
   return { toggleBookmark };

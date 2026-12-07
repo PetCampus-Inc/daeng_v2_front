@@ -1,4 +1,5 @@
 export type PushDestination =
+  | { kind: 'receivedNeighborKnocks'; dedupeKey: string }
   | { kind: 'guardianKindergarten'; petId: string; date?: string; dedupeKey: string }
   | { kind: 'attendanceRecord'; petId: string; date: string; dedupeKey: string }
   | { kind: 'ownerMemberApprovals'; dedupeKey: string }
@@ -130,6 +131,11 @@ export function resolvePushDestination(value: unknown): PushDestination {
   const payload = normalizePushPayload(value);
   if (!payload || !isSupportedPayloadVersion(payload.payloadVersion) || typeof payload.type !== 'string') {
     return { kind: 'fallback' };
+  }
+
+  if (payload.type === 'NEIGHBOR_KNOCK' || payload.type === 'NEIGHBOR_KNOCK_BATCH') {
+    const id = toPositiveId(payload.type === 'NEIGHBOR_KNOCK' ? payload.knockId : payload.windowId);
+    return id ? { kind: 'receivedNeighborKnocks', dedupeKey: `${payload.type}:${id}` } : { kind: 'fallback' };
   }
 
   if (ATTENDANCE_STATUS_TYPES.has(payload.type)) {

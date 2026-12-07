@@ -1,3 +1,5 @@
+import { MOCK_AI_SUMMARY_LINES } from '../config/knockdogReviewMock';
+
 import type { SchoolReviewSummary } from '@entities/review';
 
 interface ReviewRatingCounts {
@@ -66,14 +68,19 @@ function getReviewScorePercents(counts: ReviewRatingCounts): [number, number, nu
 /** 로컬에 전체가 있는 목 리뷰 전용. 페이지 일부 집계를 요약으로 쓰지 않는다. */
 function toCompleteReviewSummary(counts: ReviewRatingCounts): SchoolReviewSummary {
   const averageRating = getReviewAverageScore(counts);
+  const totalCount = getReviewTotalCount(counts);
 
   return {
-    totalCount: getReviewTotalCount(counts),
+    totalCount,
     averageRating,
     filledStarCount: getReviewFilledStarCount(averageRating),
     percentages: getReviewScorePercents(counts),
     canWrite: true,
     myReviewId: null,
+    aiSummary:
+      totalCount >= 3
+        ? { lines: MOCK_AI_SUMMARY_LINES, reviewCount: totalCount, generatedAt: new Date().toISOString() }
+        : null,
   };
 }
 

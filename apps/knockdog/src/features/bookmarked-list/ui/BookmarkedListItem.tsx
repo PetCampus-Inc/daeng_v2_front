@@ -5,7 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage, Icon } from '@knockdog/ui';
 import Image from 'next/image';
 import { cn } from '@knockdog/ui/lib';
 import type { BookmarkItem } from '@entities/bookmark';
-import { BookmarkToggleIcon, formatMemoAt } from '@entities/bookmark';
+import { BookmarkToggleIcon, formatMemoAt, type BookmarkRemoveConfirmation } from '@entities/bookmark';
 import type { CTag } from '@entities/compare';
 import { s3ToUrl, serializeCategories } from '@entities/compare';
 import { getShortAddress } from '@shared/lib';
@@ -16,6 +16,8 @@ interface BookmarkedListItemProps {
   bookmarkDisabled?: boolean;
   className?: string;
   onClick?: () => void;
+  /** 저장 해제를 하기 전에 거칠 확인 단계 (예: 저장 해제 확인 모달) */
+  confirmRemoveBookmark?: (id: string) => Promise<BookmarkRemoveConfirmation>;
 }
 
 function BookmarkedListItem({
@@ -24,6 +26,7 @@ function BookmarkedListItem({
   bookmarkDisabled = false,
   className,
   onClick,
+  confirmRemoveBookmark,
 }: BookmarkedListItemProps) {
   const categoryText = serializeCategories(kindergarten.categories as CTag[]);
   const memoDate = kindergarten.memoAt ? formatMemoAt(kindergarten.memoAt) : '';
@@ -57,6 +60,7 @@ function BookmarkedListItem({
                   bookmarked
                   entryPoint='bookmark_list'
                   className='text-fill-secondary-700'
+                  confirmRemove={confirmRemoveBookmark}
                 />
               </div>
             )}

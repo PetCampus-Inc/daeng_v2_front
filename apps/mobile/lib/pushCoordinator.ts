@@ -127,6 +127,13 @@ class PushCoordinator {
     const destination = this.pendingDestination;
     this.pendingDestination = null;
 
+    if (destination.kind === 'receivedNeighborKnocks') {
+      navigationRef.navigate('Tabs', { screen: 'Explore' });
+      this.applyGuardianViewForDestination('Explore');
+      navigationRef.dispatch(StackActions.push('Stack', { path: toStackWebUrl('/dog-neighbors?received=1') }));
+      return;
+    }
+
     if (destination.kind === 'attendanceRecord') {
       const params = new URLSearchParams({
         petId: destination.petId,

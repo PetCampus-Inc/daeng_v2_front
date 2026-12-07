@@ -1,4 +1,5 @@
 type NotificationInboxDestination =
+  | { kind: 'receivedNeighborKnocks' }
   | { kind: 'attendanceRecord'; petId: string; date: string }
   | { kind: 'guardianKindergarten'; petId: string; date?: string }
   | { kind: 'ownerMemberApprovals' }
@@ -122,6 +123,10 @@ const resolveNotificationInboxDestination = (
   const isTargetUnavailable = Boolean(
     options.isTargetUnavailable || payload.isTargetUnavailable || payload.disconnected
   );
+
+  if (type === 'NEIGHBOR_KNOCK' || type === 'NEIGHBOR_KNOCK_BATCH') {
+    return { kind: isTargetUnavailable ? 'unavailable' : 'receivedNeighborKnocks' };
+  }
 
   if (ATTENDANCE_RECORD_TYPES.has(type)) {
     if (isTargetUnavailable) return { kind: 'unavailable' };

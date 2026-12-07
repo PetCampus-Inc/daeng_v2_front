@@ -11,6 +11,8 @@ import type { ToastStore } from './store';
 interface ToastAction {
   label: string;
   onSelect: () => void;
+  /** 버튼 글자색 등을 바꿀 때 (기본은 밝은 회색) */
+  className?: string;
 }
 
 /**

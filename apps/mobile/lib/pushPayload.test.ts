@@ -35,3 +35,15 @@ describe('문의 답변 푸시 이동', () => {
     expect(resolvePushDestination({ payloadVersion: '1', type: 'INQUIRY_REPLIED' })).toEqual({ kind: 'fallback' });
   });
 });
+
+describe('받은 킁킁 푸시 이동', () => {
+  it.each([
+    ['NEIGHBOR_KNOCK', { knockId: '12' }, '12'],
+    ['NEIGHBOR_KNOCK_BATCH', { windowId: '34' }, '34'],
+  ])('%s 수신 시 받은 킁킁으로 이동한다', (type, id, expectedId) => {
+    expect(resolvePushDestination({ data: { payloadVersion: '1', type, ...id } })).toEqual({
+      kind: 'receivedNeighborKnocks',
+      dedupeKey: `${type}:${expectedId}`,
+    });
+  });
+});

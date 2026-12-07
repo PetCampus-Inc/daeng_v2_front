@@ -3,6 +3,7 @@
 import { EmptySection } from './EmptySection';
 import { EmptyResultSection } from './EmptyResultSection';
 import { BookmarkedListItem, findDistanceByRefPoint } from '@features/bookmarked-list';
+import { useConfirmBookmarkRemoval } from '@features/memo';
 import type { BookmarkItem } from '@entities/bookmark';
 import type { ReferencePointType } from '@entities/compare';
 
@@ -14,6 +15,8 @@ interface FavoriteListSectionProps {
 }
 
 function FavoriteListSection({ bookmarks, refPoint, searchQuery, onListItemClick }: FavoriteListSectionProps) {
+  const { confirmRemoval } = useConfirmBookmarkRemoval();
+
   // 검색어가 있고 필터링 결과가 없을 때
   if (searchQuery?.trim() && bookmarks.length === 0) {
     return (
@@ -44,6 +47,7 @@ function FavoriteListSection({ bookmarks, refPoint, searchQuery, onListItemClick
                 onClick={() => onListItemClick(kindergarten.id)}
                 kindergarten={kindergarten}
                 distanceText={distanceText}
+                confirmRemoveBookmark={confirmRemoval}
               />
             </div>
           );

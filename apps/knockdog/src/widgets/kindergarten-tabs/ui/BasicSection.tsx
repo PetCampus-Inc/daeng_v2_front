@@ -3,12 +3,13 @@
 import { useParams } from 'next/navigation';
 import {
   ExternalLinksCard,
-  LocationMap,
-  ServiceTagBadge,
-  OperationHoursCard,
+  LocationSection,
+  OperationHoursSection,
+  ServiceTagSections,
   useKindergartenBasicQuery,
 } from '@features/kindergarten-basic';
-import { SERVICE_ICON_MAP } from '@entities/kindergarten';
+import { ChecklistBanner } from '@features/checklist';
+import { formatInfoUpdatedDate } from '@entities/kindergarten';
 import { useStackNavigation } from '@shared/lib/bridge';
 
 interface BasicSectionProps {
@@ -22,7 +23,7 @@ function BasicSection({ kindergartenId }: BasicSectionProps) {
 
   if (!id) throw new Error('Company ID is required for basic section');
 
-  const { data: kindergartenBasic } = useKindergartenBasicQuery(id);
+  const { data: kindergartenBasic, isPending } = useKindergartenBasicQuery(id);
 
   const {
     dogBreeds,
@@ -35,113 +36,49 @@ function BasicSection({ kindergartenId }: BasicSectionProps) {
     coord,
     homepageUrl,
     instagramUrl,
-    youtubeUrl,
+    blogUrl,
   } = kindergartenBasic || {};
 
+  // 응답이 오기 전에 '아직 등록된 정보가 없어요' 같은 빈 상태가 먼저 보이지 않게 한다 (조회가 실패하면 빈 상태를 보여 준다)
+  if (isPending) return null;
+
   return (
-    <div className='mt-7 mb-12 flex flex-col gap-12 px-4'>
-      {/* 운영시간 */}
-      {operationTimes && operationTimes.length > 0 && (
-        <div>
-          <div className='mb-3'>
-            <span className='body1-bold'>운영시간</span>
-          </div>
-          {operationTimes?.map((operationTime) => (
-            <OperationHoursCard key={operationTime.serviceTags} operationTime={operationTime} />
-          ))}
-        </div>
-      )}
-      {/* 견종 */}
-      {dogBreeds && dogBreeds.filter((code) => SERVICE_ICON_MAP[code]).length > 0 && (
-        <div>
-          <div className='mb-3'>
-            <span className='body1-bold'>견종</span>
-          </div>
-          <div className='grid grid-cols-4 gap-3'>
-            {dogBreeds
-              ?.filter((code) => SERVICE_ICON_MAP[code])
-              .map((code) => (
-                <ServiceTagBadge key={code} code={code} />
-              ))}
-          </div>
-        </div>
-      )}
-
-      {/* 강아지 서비스 */}
-      {dogServices && dogServices.filter((code) => SERVICE_ICON_MAP[code]).length > 0 && (
-        <div>
-          <div className='mb-3'>
-            <span className='body1-bold'>강아지 서비스</span>
-          </div>
-          <div className='grid grid-cols-4 gap-3'>
-            {dogServices
-              ?.filter((code) => SERVICE_ICON_MAP[code])
-              .map((code) => (
-                <ServiceTagBadge key={code} code={code} />
-              ))}
-          </div>
-        </div>
-      )}
-
-      {/* 강아지 안전시설 */}
-      {dogSafetyFacilities && dogSafetyFacilities.filter((code) => SERVICE_ICON_MAP[code]).length > 0 && (
-        <div>
-          <div className='mb-3'>
-            <span className='body1-bold'>강아지 안전·시설</span>
-          </div>
-          <div className='grid grid-cols-4 gap-3'>
-            {dogSafetyFacilities
-              ?.filter((code) => SERVICE_ICON_MAP[code])
-              .map((code) => (
-                <ServiceTagBadge key={code} code={code} />
-              ))}
-          </div>
-        </div>
-      )}
-
-      {/* 방문객 편의 시설 */}
-      {visitorAmenities && visitorAmenities.filter((code) => SERVICE_ICON_MAP[code]).length > 0 && (
-        <div>
-          <div className='mb-3'>
-            <span className='body1-bold'>방문객 편의·시설</span>
-          </div>
-          <div className='grid grid-cols-4 gap-3'>
-            {visitorAmenities
-              ?.filter((code) => SERVICE_ICON_MAP[code])
-              .map((code) => (
-                <ServiceTagBadge key={code} code={code} />
-              ))}
-          </div>
-        </div>
-      )}
-
-      {/* 위치 */}
-      {roadAddress && coord && <LocationMap address={roadAddress} coord={coord} />}
-      {/* 웹사이트 · SNS — 유효 URL 없으면 섹션 미노출 */}
-      <ExternalLinksCard
-        homepageUrl={homepageUrl}
-        instagramUrl={instagramUrl}
-        blogUrl={youtubeUrl}
+    <div className='gap-x8 px-x4 pt-x6 pb-x8 flex flex-col'>
+      {/* 운영시간 — 값이 없는 줄은 '정보 없음', 전부 없으면 빈 상태 */}
+      <OperationHoursSection operationTimes={operationTimes} />
+      {/* 이용 가능 크기·서비스 유형·돌봄 환경·안전·시설·편의 — 등록된 항목만, 없는 섹션은 숨김 */}
+      <ServiceTagSections
+        dogBreeds={dogBreeds}
+        dogServices={dogServices}
+        dogSafetyFacilities={dogSafetyFacilities}
+        visitorAmenities={visitorAmenities}
       />
+      {/* 위치 */}
+      {roadAddress && <LocationSection address={roadAddress} coord={coord} />}
+      {/* 웹사이트 · SNS — 유효 URL 없으면 섹션 미노출 */}
+      <ExternalLinksCard homepageUrl={homepageUrl} instagramUrl={instagramUrl} blogUrl={blogUrl} />
       {/* 최종 정보 업데이트 */}
-      <div className='flex items-center justify-between py-4'>
-        <div className='flex flex-col'>
-          <span className='body1-bold'>최종 정보 업데이트</span>
-          <span className='body2-regular text-text-tertiary'>{lastUpdatedAt}</span>
+      <div className='flex items-center justify-between'>
+        <div className='gap-x0_5 flex flex-col'>
+          <span className='body2-semibold text-text-primary'>최종 정보 업데이트</span>
+          {lastUpdatedAt && (
+            <span className='caption1-regular text-fill-secondary-500'>{formatInfoUpdatedDate(lastUpdatedAt)}</span>
+          )}
         </div>
-        <div>
-          <button
-            onClick={() =>
-              push({
-                pathname: `/kindergarten/${id}/report-info-update`,
-              })
-            }
-            className='body2-bold text-text-accent mx-auto flex h-x5 w-[104px] items-center justify-center text-center underline'
-          >
-            정보와 달라요
-          </button>
-        </div>
+        <button
+          type='button'
+          onClick={() =>
+            push({
+              pathname: `/kindergarten/${id}/report-info-update`,
+            })
+          }
+          className='label-medium text-text-accent'
+        >
+          정보 수정 제보하기
+        </button>
       </div>
+      {/* 상담 체크리스트 — 저장된 게 없으면 작성 화면, 있으면 저장된 체크리스트 화면(S-09)으로 이동 */}
+      <ChecklistBanner kindergartenId={id} />
     </div>
   );
 }
