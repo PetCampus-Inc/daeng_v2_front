@@ -93,6 +93,19 @@ describe('resolveNotificationInboxDestination ticket', () => {
   });
 });
 
+describe('문의 답변 알림', () => {
+  it('답변이 달린 문의 상세로 간다', () => {
+    expect(resolveNotificationInboxDestination('INQUIRY_REPLIED', { payloadVersion: 1, inquiryId: 7 })).toEqual({
+      kind: 'inquiryDetail',
+      inquiryId: '7',
+    });
+  });
+
+  it('문의 번호가 없으면 이동하지 않는다', () => {
+    expect(resolveNotificationInboxDestination('INQUIRY_REPLIED')).toEqual({ kind: 'unavailable' });
+  });
+});
+
 describe('알림으로 일과 열기', () => {
   it('원장 지각 알림을 누르면 일과 `등원처리` 탭이 지각 토글이 켜진 상태로 열리는 곳으로 이동한다', () => {
     expect(
