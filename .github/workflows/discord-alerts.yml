@@ -2,7 +2,7 @@ name: Discord Alerts
 
 on:
   workflow_dispatch:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft, closed]
   push:
     branches: [develop, main]
@@ -48,7 +48,7 @@ jobs:
             let url = `https://github.com/${repo}`;
             let color = 0x5865f2;
 
-            if (eventName === 'pull_request_target') {
+            if (eventName === 'pull_request') {
               const pr = payload.pull_request;
               const action = payload.action;
               const status = action === 'closed' && pr.merged ? 'merged' : action;
