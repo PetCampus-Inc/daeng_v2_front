@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { overlay } from 'overlay-kit';
@@ -16,6 +15,7 @@ import {
   useFilteredSearchList,
   groupKindergartenPins,
 } from '@features/kindergarten-map';
+import { NeighborEntry } from '@features/dog-neighbors';
 import { RequiredTermsConsentSheetHost } from '@features/required-terms-consent';
 import {
   FilterBottomSheet,
@@ -250,18 +250,7 @@ function KindergartenMainPageContent() {
                 <ListFAB onClick={() => setSnapIndex(2)} />
               </div>
             )}
-            <div
-              className='radius-full bg-primitive-orange-100 border-line-200 absolute bottom-4 left-4 flex size-12 items-center justify-center border shadow-[0_2px_6px_#0000001f]'
-            >
-              <Image
-                src='/images/dog-neighbors.svg'
-                alt='킁킁 멍이웃'
-                width={24}
-                height={24}
-                unoptimized
-                className='translate-x-px translate-y-0.5'
-              />
-            </div>
+            {!isSearchResult && !isOnlyBookmarked && <NeighborEntry />}
             <div className='pointer-events-auto absolute right-4 bottom-4 flex flex-col gap-x4'>
               <FloatingActionButton
                 icon={isOnlyBookmarked ? 'BookmarkFill' : 'BookmarkLine'}

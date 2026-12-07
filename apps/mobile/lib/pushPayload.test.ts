@@ -23,3 +23,15 @@ describe('홀딩 설정 푸시 이동', () => {
     });
   });
 });
+
+describe('받은 킁킁 푸시 이동', () => {
+  it.each([
+    ['NEIGHBOR_KNOCK', { knockId: '12' }, '12'],
+    ['NEIGHBOR_KNOCK_BATCH', { windowId: '34' }, '34'],
+  ])('%s 수신 시 받은 킁킁으로 이동한다', (type, id, expectedId) => {
+    expect(resolvePushDestination({ data: { payloadVersion: '1', type, ...id } })).toEqual({
+      kind: 'receivedNeighborKnocks',
+      dedupeKey: `${type}:${expectedId}`,
+    });
+  });
+});

@@ -30,6 +30,7 @@ interface ConfirmDialogBaseProps {
   buttonLayout?: 'horizontal' | 'vertical';
   /** true면 모달 바깥을 눌러 닫을 수 있다 */
   closeOnOutside?: boolean;
+  overlayClassName?: string;
   onClose: () => void;
   /** 확인을 누르면 불린다. 모달은 저절로 닫히지 않으므로 부른 쪽이 닫고 할 일을 시작한다 */
   onConfirm: () => void;
@@ -55,6 +56,7 @@ const ConfirmDialog = ({
   confirmVariant = 'accent',
   buttonLayout = 'horizontal',
   closeOnOutside = false,
+  overlayClassName,
   onClose,
   onConfirm,
 }: ConfirmDialogProps) => {
@@ -89,6 +91,7 @@ const ConfirmDialog = ({
     <AlertDialog open={isOpen} onOpenChange={handleOpenChange}>
       <AlertDialogContent
         ref={contentRef}
+        overlayClassName={overlayClassName}
         className='radius-r4 max-w-[326px]'
         // 열릴 때 첫 버튼이 눌린 것처럼 보이지 않게 자동 포커스를 막는다.
         onOpenAutoFocus={(event) => event.preventDefault()}

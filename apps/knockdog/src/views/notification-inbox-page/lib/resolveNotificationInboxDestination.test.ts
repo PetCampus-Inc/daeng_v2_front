@@ -156,3 +156,12 @@ describe('알림으로 일과 열기', () => {
     ).toEqual({ kind: 'home' });
   });
 });
+
+describe('받은 킁킁 알림 이동', () => {
+  it.each(['NEIGHBOR_KNOCK', 'NEIGHBOR_KNOCK_BATCH'])('%s 알림을 받은 킁킁으로 연결한다', (type) => {
+    expect(resolveNotificationInboxDestination(type)).toEqual({ kind: 'receivedNeighborKnocks' });
+    expect(resolveNotificationInboxDestination(type, {}, { isTargetUnavailable: true })).toEqual({
+      kind: 'unavailable',
+    });
+  });
+});
