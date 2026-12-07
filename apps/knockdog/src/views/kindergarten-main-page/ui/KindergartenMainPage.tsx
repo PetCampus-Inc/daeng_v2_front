@@ -44,6 +44,7 @@ import {
   openSystemSetting,
   useHideNativeTabBar,
   useNativeBackToClose,
+  useNativeBackHandler,
   useNativeTabBarDim,
   useStackNavigation,
 } from '@shared/lib/bridge';
@@ -108,6 +109,7 @@ function KindergartenMainPageContent() {
   };
   useNativeBackToClose(!!addressGroup && !isPermissionDialogOpen, closeAddressGroup);
   useNativeBackToClose(isPermissionDialogOpen, () => setIsPermissionDialogOpen(false));
+  useNativeBackHandler(() => void setSnapIndex(0), !isCollapsed);
   useNativeTabBarDim(isPermissionDialogOpen);
   useHideNativeTabBar(isSearchResult || isFilterBottomSheetOpen || !!detailItem || !!pendingDetailItem, {
     rehideOnTabFocus: true,

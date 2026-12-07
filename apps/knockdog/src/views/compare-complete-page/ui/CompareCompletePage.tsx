@@ -17,20 +17,21 @@ import {
   type ReferencePointType,
 } from '@entities/compare';
 import { useUserStore } from '@entities/user';
-import { useStackNavigation } from '@shared/lib/bridge';
+import { useNativeBackHandler, useStackNavigation } from '@shared/lib/bridge';
 import { useCompareStore } from '@shared/store';
-import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
+import { LoadingSpinner } from '@shared/ui/loading-spinner';
 import { useShare } from '@shared/lib/device/useShare';
 import { syncWebViewQuery } from '@shared/lib/sync-webview-query';
 
 function CompareCompletePage() {
   const params = useSearchParams();
   const share = useShare();
-  const { push, replace } = useStackNavigation();
+  const { back, push, replace } = useStackNavigation();
   const queryClient = useQueryClient();
   const user = useUserStore((state) => state.user);
 
   const qsKey = params.toString();
+  const fromSelection = params.get('fromSelection') === '1';
   const ids = useMemo(() => resolveIds(new URLSearchParams(qsKey)), [qsKey]);
   const coords = useMemo(() => resolveCoords(new URLSearchParams(qsKey)), [qsKey]);
   const [referencePoint, setReferencePoint] = useState<ReferencePointType>();
@@ -49,8 +50,12 @@ function CompareCompletePage() {
   const activeReferencePoint = referencePointOptions[referencePointIndex]?.value;
   const selectedAddress = user?.addresses?.find((address) => address.type === activeReferencePoint);
 
-  const { data, isPending, isError, refetch } = useComparisonsQuery(ids, coords);
+  const { data, isPending, isFetching, isError, refetch } = useComparisonsQuery(ids, coords);
   const [left, right] = ids.map((id) => data?.find((item) => item && String(item.id) === id));
+  const isLoadingResult = ids.length === 2 && (isPending || (isFetching && (!left || !right)));
+
+  const handleBack = () => void back();
+  useNativeBackHandler(handleBack, fromSelection);
 
   const handleShare = () => {
     if (!left || !right || !selectedAddress) return;
@@ -60,7 +65,7 @@ function CompareCompletePage() {
   };
 
   const handleComplete = () => {
-    if (params.get('fromSelection') === '1') {
+    if (fromSelection) {
       useCompareStore.getState().reset();
       syncWebViewQuery.syncCompareStore(useCompareStore.getState().selectedIds);
     }
@@ -91,8 +96,8 @@ function CompareCompletePage() {
         </Header.RightSection>
       </Header>
 
-      {ids.length === 2 && isPending ? (
-        <DelayedLoadingSpinner isLoading layout='content' />
+      {isLoadingResult ? (
+        <LoadingSpinner layout='content' />
       ) : !left || !right || isError ? (
         <div className='flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center'>
           <p className='body2-regular text-text-secondary'>유치원 비교 정보를 불러오지 못했어요.</p>

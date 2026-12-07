@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { ActionButton, Avatar, AvatarFallback, AvatarImage, Checkbox, Icon } from '@knockdog/ui';
 import { Header } from '@widgets/Header';
@@ -15,6 +15,7 @@ import { useCompareStore } from '@shared/store';
 import { useNativeBackHandler, useStackNavigation } from '@shared/lib/bridge';
 import { webViewSyncChannel } from '@shared/lib/sync-webview-query';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
+import { LoadingSpinner } from '@shared/ui/loading-spinner';
 import { SafeArea } from '@shared/ui/safe-area';
 import { isNativeWebView } from '@shared/lib/device';
 import { HistoryTab } from './HistoryTab';
@@ -38,6 +39,7 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
   const { data: historyItems } = useComparisonHistoryQuery();
   const hasComparisonHistory = !!historyItems?.length;
   const { push } = useStackNavigation();
+  const [isOpeningResult, startOpenResult] = useTransition();
   const user = useUserStore((state) => state.user);
   const home = user?.addresses?.find((address) => address.type === 'HOME');
   const selectedIds = useCompareStore((state) => state.selectedIds);
@@ -296,10 +298,12 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
             )}
             <ActionButton
               size='large'
-              disabled={!canCompare}
+              disabled={!canCompare || isOpeningResult}
               onClick={() => {
-                if (canCompare)
-                  push({ pathname: '/compare-complete', query: { ids: selected.join(','), fromSelection: '1' } });
+                if (!canCompare || isOpeningResult) return;
+                startOpenResult(async () => {
+                  await push({ pathname: '/compare-complete', query: { ids: selected.join(','), fromSelection: '1' } });
+                });
               }}
             >
               <span className='body1-bold'>
@@ -308,6 +312,9 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
             </ActionButton>
           </div>
         </>
+      )}
+      {isOpeningResult && (
+        <LoadingSpinner layout='inline' className='absolute inset-0 z-20 bg-white' />
       )}
       <ConfirmDialog
         isOpen={confirmExit}
