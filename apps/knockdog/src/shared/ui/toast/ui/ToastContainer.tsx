@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { useStore } from 'zustand';
 import { Toast, ToastProvider } from '@knockdog/ui';
+import { cn } from '@knockdog/ui/lib';
 import type { Store } from '../model/types';
 import type { ToastPosition, ToastShape, ToastType } from '@knockdog/bridge-core';
 import { getPositionClassName } from '../lib/position-styles';
@@ -57,7 +58,7 @@ function ToastItem({
           <span>{title}</span>
           <button
             type='button'
-            className='body2-semibold shrink-0 px-2 text-primitive-neutral-300'
+            className={cn('body2-semibold shrink-0 px-2 text-primitive-neutral-300', action.className)}
             onClick={() => {
               handleDismissWithRemove(id);
               action.onSelect();

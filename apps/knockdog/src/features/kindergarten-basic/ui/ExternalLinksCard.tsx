@@ -1,10 +1,8 @@
 'use client';
 
+import { isValidExternalLinkUrl, toExternalLinkHref } from '../lib/externalLinkUrl';
+import { InfoSection } from './InfoSection';
 import { useOpenExternalLink } from '@shared/lib/bridge';
-import {
-  isValidExternalLinkUrl,
-  toExternalLinkHref,
-} from '@features/kindergarten-basic/lib/externalLinkUrl';
 
 interface ExternalLinksCardProps {
   homepageUrl?: string | null;
@@ -18,27 +16,11 @@ interface ChannelConfig {
   url: string;
 }
 
-const CHANNEL_ICON_SRC = {
-  homepage: '/images/ico_homepage_link.png',
-  instagram: '/images/ico_instagram.png',
-  blog: '/images/ico_naver_blog.png',
-} as const;
-
-function ChannelIcon({ id }: { id: ChannelConfig['id'] }) {
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- 정적 브랜드/링크 아이콘
-    <img
-      src={CHANNEL_ICON_SRC[id]}
-      alt=''
-      width={16}
-      height={16}
-      className='size-4 shrink-0 object-contain'
-      draggable={false}
-    />
-  );
-}
-
-function ExternalLinksCard({ homepageUrl, instagramUrl, blogUrl }: ExternalLinksCardProps) {
+/**
+ * 웹사이트·SNS 섹션. 등록된(유효한) 링크만 칩으로 보여 주고, 하나도 없으면 섹션을 숨긴다.
+ * 칩을 누르면 기존처럼 openExternalLink로 연다.
+ */
+const ExternalLinksCard = ({ homepageUrl, instagramUrl, blogUrl }: ExternalLinksCardProps) => {
   const openExternalLink = useOpenExternalLink();
 
   const channelCandidates: ChannelConfig[] = [
@@ -51,11 +33,8 @@ function ExternalLinksCard({ homepageUrl, instagramUrl, blogUrl }: ExternalLinks
   if (channels.length === 0) return null;
 
   return (
-    <div>
-      <div className='mb-3'>
-        <span className='body1-bold'>웹사이트 · SNS</span>
-      </div>
-      <div className='flex flex-wrap gap-2'>
+    <InfoSection icon='Url' title='웹사이트·SNS'>
+      <div className='gap-x1_5 flex flex-wrap'>
         {channels.map((channel) => {
           const href = toExternalLinkHref(channel.url);
           if (!href) return null;
@@ -65,16 +44,15 @@ function ExternalLinksCard({ homepageUrl, instagramUrl, blogUrl }: ExternalLinks
               key={channel.id}
               type='button'
               onClick={() => openExternalLink(href)}
-              className='border-line-200 bg-bg-0 radius-full body2-semibold text-text-primary inline-flex items-center gap-1 border px-3 py-2'
+              className='bg-fill-secondary-0 border-line-200 radius-full body2-semibold text-text-secondary px-x3 py-x2 inline-flex items-center border-[1.4px] border-solid whitespace-nowrap'
             >
-              <ChannelIcon id={channel.id} />
               {channel.label}
             </button>
           );
         })}
       </div>
-    </div>
+    </InfoSection>
   );
-}
+};
 
 export { ExternalLinksCard };

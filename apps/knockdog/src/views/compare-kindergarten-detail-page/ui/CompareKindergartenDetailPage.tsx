@@ -1,13 +1,14 @@
 'use client';
 
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import { Divider, IconButton } from '@knockdog/ui';
 import { useParams } from 'next/navigation';
 
 import { KindergartenTabs } from '@widgets/kindergarten-tabs';
 import { Header } from '@widgets/Header';
 import { SelectActionButtons } from '@widgets/compare-list';
-import { useKindergartenMainQuery, KindergartenMainBox, MainBannerSwiper } from '@features/kindergarten-main';
+import { useKindergartenMainQuery, KindergartenSummary } from '@features/kindergarten-main';
+import { KindergartenMemoSection } from '@features/memo';
 import { toSchoolReviewHeaderRating, useSchoolReviewSummaryQuery } from '@features/review';
 import type { SelectedIds } from '@entities/compare/model/compare';
 import { isSelectedIds } from '@entities/compare';
@@ -21,6 +22,7 @@ import { PageError } from '@shared/ui/page-error';
 
 function CompareKindergartenDetailPage() {
   const scrollableDivRef = useRef<HTMLDivElement>(null);
+  const [activeTab, setActiveTab] = useState('기본정보');
   const { back, getParams } = useStackNavigation();
   const { navigateToTab } = useTabNavigation();
 
@@ -114,8 +116,6 @@ function CompareKindergartenDetailPage() {
     );
   }
 
-  const bannerImages = (kindergartenMain.banner ?? []).filter(Boolean);
-
   return (
     <div className='flex h-full flex-col'>
       <Header className='shrink-0'>
@@ -131,16 +131,18 @@ function CompareKindergartenDetailPage() {
         </Header.RightSection>
       </Header>
       <div className='min-h-0 flex-1 overflow-y-auto' ref={scrollableDivRef}>
-        <div>
-          {/* 업체 메인이미지 슬라이드형 */}
-          <MainBannerSwiper images={bannerImages} />
-        </div>
-
         {/* 컨텐츠 영역 */}
         <div className='relative'>
           <div className='absolute top-[-50px]' />
-          {/* 대표 컨텐츠 영역 */}
-          <KindergartenMainBox {...kindergartenMain} {...(headerReview ?? {})} />
+          {/* 대표 컨텐츠 영역: 거리는 상세에서 숨기고, 사진은 최대 3장 */}
+          <KindergartenSummary
+            {...kindergartenMain}
+            {...(headerReview ?? {})}
+            className='pt-x6 pb-x5'
+            onReviewClick={() => setActiveTab('후기')}
+          >
+            <KindergartenMemoSection kindergartenId={id} isSaved={kindergartenMain.bookmarked ?? false} />
+          </KindergartenSummary>
           {/* Divider */}
           <Divider size='thick' />
           {/* 세부 컨텐츠 영역 */}
@@ -150,6 +152,8 @@ function CompareKindergartenDetailPage() {
             schoolId={kindergartenMain.schoolId}
             scrollableDivRef={scrollableDivRef}
             showNearSection={false}
+            value={activeTab}
+            onValueChange={setActiveTab}
           />
         </div>
       </div>
