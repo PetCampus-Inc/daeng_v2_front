@@ -24,6 +24,18 @@ describe('홀딩 설정 푸시 이동', () => {
   });
 });
 
+describe('문의 답변 푸시 이동', () => {
+  it('FCM 문자열 payload의 문의 상세로 이동한다', () => {
+    expect(
+      resolvePushDestination({ data: { payloadVersion: '1', type: 'INQUIRY_REPLIED', inquiryId: '7' } })
+    ).toEqual({ kind: 'inquiryDetail', inquiryId: '7', dedupeKey: 'INQUIRY_REPLIED:7' });
+  });
+
+  it('문의 번호가 없으면 기본 화면으로 이동한다', () => {
+    expect(resolvePushDestination({ payloadVersion: '1', type: 'INQUIRY_REPLIED' })).toEqual({ kind: 'fallback' });
+  });
+});
+
 describe('받은 킁킁 푸시 이동', () => {
   it.each([
     ['NEIGHBOR_KNOCK', { knockId: '12' }, '12'],

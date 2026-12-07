@@ -94,4 +94,15 @@ describe('승인 대기 진입점을 신청 탭으로 변경', () => {
       query: { source: 'inbox', schoolId: '2', kindergartenName: '똑독 유치원' },
     });
   });
+
+  it('문의 답변은 보호자·원장 알림함 모두 해당 문의 상세를 연다', () => {
+    const { result } = renderHook(() => useNotificationInboxDeepLink());
+
+    for (const audience of ['GUARDIAN', 'OWNER']) {
+      push.mockClear();
+      result.current.openNotification({ ...createItem('INQUIRY_REPLIED', { inquiryId: 7 }), audience });
+
+      expect(push).toHaveBeenCalledWith({ pathname: '/mypage/inquiry/7' });
+    }
+  });
 });

@@ -237,6 +237,13 @@ class PushCoordinator {
       return;
     }
 
+    if (destination.kind === 'inquiryDetail') {
+      navigationRef.dispatch(
+        StackActions.push('Stack', { path: toStackWebUrl(`/mypage/inquiry/${destination.inquiryId}`) })
+      );
+      return;
+    }
+
     if (destination.kind === 'album') {
       const params = new URLSearchParams({
         schoolId: destination.schoolId,

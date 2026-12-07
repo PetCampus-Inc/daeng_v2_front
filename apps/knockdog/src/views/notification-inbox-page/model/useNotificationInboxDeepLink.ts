@@ -164,6 +164,9 @@ const useNotificationInboxDeepLink = () => {
         applyGuardianViewForPath(route.owner.members.root);
         void navigateToTab('/owner/members', { filter: 'expiring', source: 'inbox' });
         return;
+      case 'inquiryDetail':
+        void push({ pathname: route.mypage.inquiry.detail.root.replace('[id]', destination.inquiryId) });
+        return;
       default:
         toast(notificationInboxContent.pageNotFoundToast);
     }

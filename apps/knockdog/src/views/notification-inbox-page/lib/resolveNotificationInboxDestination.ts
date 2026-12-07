@@ -13,6 +13,7 @@ type NotificationInboxDestination =
   | { kind: 'guardianConnectionHistory' }
   | { kind: 'ownerExpiringMembers' }
   | { kind: 'ownerDailyLate' }
+  | { kind: 'inquiryDetail'; inquiryId: string }
   | { kind: 'home' }
   | { kind: 'unavailable' };
 
@@ -77,6 +78,8 @@ const RESERVATION_DETAIL_TYPES = new Set(['RESERVATION_REMINDER']);
 /** 원장 이용권 종료 예정 — 구성원 목록(종료예정) */
 const OWNER_TICKET_EXPIRING_TYPES = new Set(['PET_TICKET_EXPIRING_OWNER']);
 
+const INQUIRY_DETAIL_TYPES = new Set(['INQUIRY_REPLIED']);
+
 function toPositiveId(value: unknown): string | null {
   const parsed = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
   return Number.isSafeInteger(parsed) && parsed > 0 ? String(parsed) : null;
@@ -115,6 +118,7 @@ const resolveNotificationInboxDestination = (
   const newsId = toPositiveId(payload.newsId);
   const reservationId = toPositiveId(payload.reservationId);
   const ticketId = toPositiveId(payload.ticketId);
+  const inquiryId = toPositiveId(payload.inquiryId);
   const date = toDateKey(payload.date);
   const isTargetUnavailable = Boolean(
     options.isTargetUnavailable || payload.isTargetUnavailable || payload.disconnected
@@ -190,6 +194,10 @@ const resolveNotificationInboxDestination = (
 
   if (OWNER_TICKET_EXPIRING_TYPES.has(type)) {
     return { kind: 'ownerExpiringMembers' };
+  }
+
+  if (INQUIRY_DETAIL_TYPES.has(type)) {
+    return inquiryId ? { kind: 'inquiryDetail', inquiryId } : { kind: 'unavailable' };
   }
 
   return { kind: 'unavailable' };
