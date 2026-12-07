@@ -50,6 +50,7 @@ export function SaveMainPage({
     data: bookmarks = [],
     isPending,
     isError,
+    isFetching,
     refetch,
   } = useQuery({
     ...bookmarkQueries.list(hasAuth),
@@ -111,6 +112,8 @@ export function SaveMainPage({
             }}
             isLoading={isPending}
             hasBookmarkError={isError}
+            isRetryingBookmarks={isFetching}
+            onRetryBookmarks={() => void refetch()}
             searchQuery={debouncedSearchQuery}
             filterState={{ refPoint, showMemoOnly, onChangeRefPoint: setRefPoint, onMemoToggle: toggleShowMemoOnly }}
             onBookmarksRefetch={async () => {

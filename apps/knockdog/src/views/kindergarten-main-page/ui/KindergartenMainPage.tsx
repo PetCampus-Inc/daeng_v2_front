@@ -104,12 +104,16 @@ function KindergartenMainPageContent() {
   }, [isDetailSheetOpen, setMapDetailSheetOpen]);
 
   const closeAddressGroup = () => {
+    setPendingDetailItem(null);
     setMapSheet(null);
     setSnapIndex(0);
   };
   useNativeBackToClose(!!addressGroup && !isPermissionDialogOpen, closeAddressGroup);
   useNativeBackToClose(isPermissionDialogOpen, () => setIsPermissionDialogOpen(false));
-  useNativeBackHandler(() => void setSnapIndex(0), !isCollapsed);
+  useNativeBackHandler(() => {
+    setPendingDetailItem(null);
+    setSnapIndex(0);
+  }, !isCollapsed || !!pendingDetailItem);
   useNativeTabBarDim(isPermissionDialogOpen);
   useHideNativeTabBar(isSearchResult || isFilterBottomSheetOpen || !!detailItem || !!pendingDetailItem, {
     rehideOnTabFocus: true,

@@ -34,6 +34,8 @@ interface SaveTabsProps {
   comparisonBookmarks: BookmarkItem[];
   isLoading: boolean;
   hasBookmarkError?: boolean;
+  isRetryingBookmarks: boolean;
+  onRetryBookmarks: () => void;
   searchQuery?: string;
   filterState: FilterState;
   onBookmarksRefetch: () => Promise<void>;
@@ -47,6 +49,8 @@ function SaveTabs({
   comparisonBookmarks,
   isLoading,
   hasBookmarkError,
+  isRetryingBookmarks,
+  onRetryBookmarks,
   searchQuery = '',
   filterState,
   onBookmarksRefetch,
@@ -252,13 +256,17 @@ function SaveTabs({
       </TabsList>
       {/* 관심 유치원 리스트 탭 */}
       <TabsContent value='KINDERGARTEN' className='flex min-h-0 flex-1 flex-col'>
-        <ListMode
-          bookmarks={bookmarks}
-          filterState={filterState}
-          searchQuery={searchQuery}
-          isLoading={isLoading}
-          onCompareClick={handleEnterCompareMode}
-        />
+        {hasBookmarkError ? (
+          <PageError layout='inline' isRetrying={isRetryingBookmarks} onRetry={onRetryBookmarks} />
+        ) : (
+          <ListMode
+            bookmarks={bookmarks}
+            filterState={filterState}
+            searchQuery={searchQuery}
+            isLoading={isLoading}
+            onCompareClick={handleEnterCompareMode}
+          />
+        )}
       </TabsContent>
     </Tabs>
   );

@@ -17,6 +17,7 @@ import { webViewSyncChannel } from '@shared/lib/sync-webview-query';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { LoadingSpinner } from '@shared/ui/loading-spinner';
 import { SafeArea } from '@shared/ui/safe-area';
+import { toast } from '@shared/ui/toast';
 import { isNativeWebView } from '@shared/lib/device';
 import { HistoryTab } from './HistoryTab';
 
@@ -302,7 +303,11 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
               onClick={() => {
                 if (!canCompare || isOpeningResult) return;
                 startOpenResult(async () => {
-                  await push({ pathname: '/compare-complete', query: { ids: selected.join(','), fromSelection: '1' } });
+                  try {
+                    await push({ pathname: '/compare-complete', query: { ids: selected.join(','), fromSelection: '1' } });
+                  } catch {
+                    toast('비교 결과 화면을 열지 못했어요. 다시 시도해 주세요');
+                  }
                 });
               }}
             >
