@@ -19,6 +19,7 @@ import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { isNativeWebView } from '@shared/lib/device';
 import { SafeArea } from '@shared/ui/safe-area';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
+import { PageError } from '@shared/ui/page-error';
 
 /** 비교 모드에 들어가려는데 등록된 집이 없을 때 띄우는 확인창 문구. 앱 확인창과 웹 확인창이 같이 쓴다. */
 const NO_HOME_ADDRESS_DIALOG = {
@@ -32,6 +33,9 @@ interface SaveTabsProps {
   bookmarks: BookmarkItem[];
   comparisonBookmarks: BookmarkItem[];
   isLoading: boolean;
+  hasBookmarkError?: boolean;
+  isRetryingBookmarks: boolean;
+  onRetryBookmarks: () => void;
   searchQuery?: string;
   filterState: FilterState;
   onBookmarksRefetch: () => Promise<void>;
@@ -44,6 +48,9 @@ function SaveTabs({
   bookmarks,
   comparisonBookmarks,
   isLoading,
+  hasBookmarkError,
+  isRetryingBookmarks,
+  onRetryBookmarks,
   searchQuery = '',
   filterState,
   onBookmarksRefetch,
@@ -60,6 +67,7 @@ function SaveTabs({
   const addAddressMutation = useAddUserAddressMutation();
 
   const [isCompareMode, setIsCompareMode] = useState(false);
+  const [isPreparingCompare, setIsPreparingCompare] = useState(!!compareOnly);
   const [activeTab, setActiveTab] = useState('KINDERGARTEN');
   const hasHandledCompareRequest = useRef(false);
   const isSaveOverlayOpen = historyRequested || isCompareMode || activeTab === 'HISTORY';
@@ -72,12 +80,15 @@ function SaveTabs({
   }, [isSaveOverlayOpen, setSaveOverlayOpen]);
 
   const proceedToCompareMode = async () => {
+    setIsPreparingCompare(true);
     try {
       await onBookmarksRefetch(); // 비교 모드 진입 시 북마크 목록 갱신
       reset();
       setIsCompareMode(true);
     } catch {
       // 에러 발생 시 비교 모드 진입 취소
+    } finally {
+      setIsPreparingCompare(false);
     }
   };
 
@@ -134,6 +145,7 @@ function SaveTabs({
 
   const handleEnterCompareMode = async () => {
     if (!hasHomeAddress) {
+      setIsPreparingCompare(false);
       void handleOpenNoHomeAddressDialog();
       return;
     }
@@ -169,12 +181,13 @@ function SaveTabs({
       historyRequested ||
       !compareRequested ||
       isLoading ||
+      hasBookmarkError ||
       comparisonBookmarks.length < 2 ||
       hasHandledCompareRequest.current
     ) return;
     hasHandledCompareRequest.current = true;
     void handleEnterCompareMode();
-  }, [comparisonBookmarks.length, compareRequested, handleEnterCompareMode, historyRequested, isLoading]);
+  }, [comparisonBookmarks.length, compareRequested, handleEnterCompareMode, hasBookmarkError, historyRequested, isLoading]);
 
   const bookmarkCount = bookmarks.length ?? 0;
 
@@ -183,17 +196,18 @@ function SaveTabs({
   }
 
   if (compareOnly) {
-    if (isLoading) return <DelayedLoadingSpinner isLoading layout='content' />;
-
     const hasEnoughBookmarks = comparisonBookmarks.length >= 2;
+    if (isLoading || addAddressMutation.isPending || (hasEnoughBookmarks && isPreparingCompare && !hasBookmarkError)) {
+      return <DelayedLoadingSpinner isLoading layout='content' />;
+    }
+    if (hasBookmarkError || addAddressMutation.isError) return <PageError layout='inline' />;
+
     return (
       <div className='flex h-full flex-col items-center justify-center gap-3 px-4 text-center'>
         <p className='body2-regular text-text-secondary'>
           {!hasEnoughBookmarks
             ? '비교하려면 유치원을 2곳 이상 저장해 주세요.'
-            : hasHomeAddress
-              ? '비교 화면을 다시 열어 주세요.'
-              : '집 주소를 등록하면 유치원을 비교할 수 있어요.'}
+            : '집 주소를 등록하면 유치원을 비교할 수 있어요.'}
         </p>
         {hasEnoughBookmarks && (
           <ActionButton size='small' onClick={() => void handleEnterCompareMode()}>
@@ -242,13 +256,17 @@ function SaveTabs({
       </TabsList>
       {/* 관심 유치원 리스트 탭 */}
       <TabsContent value='KINDERGARTEN' className='flex min-h-0 flex-1 flex-col'>
-        <ListMode
-          bookmarks={bookmarks}
-          filterState={filterState}
-          searchQuery={searchQuery}
-          isLoading={isLoading}
-          onCompareClick={handleEnterCompareMode}
-        />
+        {hasBookmarkError ? (
+          <PageError layout='inline' isRetrying={isRetryingBookmarks} onRetry={onRetryBookmarks} />
+        ) : (
+          <ListMode
+            bookmarks={bookmarks}
+            filterState={filterState}
+            searchQuery={searchQuery}
+            isLoading={isLoading}
+            onCompareClick={handleEnterCompareMode}
+          />
+        )}
       </TabsContent>
     </Tabs>
   );

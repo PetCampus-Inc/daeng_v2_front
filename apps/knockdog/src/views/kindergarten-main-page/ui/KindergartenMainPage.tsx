@@ -44,6 +44,7 @@ import {
   openSystemSetting,
   useHideNativeTabBar,
   useNativeBackToClose,
+  useNativeBackHandler,
   useNativeTabBarDim,
   useStackNavigation,
 } from '@shared/lib/bridge';
@@ -103,11 +104,16 @@ function KindergartenMainPageContent() {
   }, [isDetailSheetOpen, setMapDetailSheetOpen]);
 
   const closeAddressGroup = () => {
+    setPendingDetailItem(null);
     setMapSheet(null);
     setSnapIndex(0);
   };
   useNativeBackToClose(!!addressGroup && !isPermissionDialogOpen, closeAddressGroup);
   useNativeBackToClose(isPermissionDialogOpen, () => setIsPermissionDialogOpen(false));
+  useNativeBackHandler(() => {
+    setPendingDetailItem(null);
+    setSnapIndex(0);
+  }, !isCollapsed || !!pendingDetailItem);
   useNativeTabBarDim(isPermissionDialogOpen);
   useHideNativeTabBar(isSearchResult || isFilterBottomSheetOpen || !!detailItem || !!pendingDetailItem, {
     rehideOnTabFocus: true,
