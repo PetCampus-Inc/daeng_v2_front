@@ -68,6 +68,9 @@ const useNotificationInboxDeepLink = () => {
     }
 
     switch (destination.kind) {
+      case 'receivedNeighborKnocks':
+        void push({ pathname: '/dog-neighbors', query: { received: '1' } });
+        return;
       case 'home':
         void navigateToTab('/');
         return;
