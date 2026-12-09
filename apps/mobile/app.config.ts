@@ -18,7 +18,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: '똑독',
   slug: 'petcampus',
   owner: 'petcampus',
-  version: '4.0.0',
+  version: '4.1.0',
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   scheme: 'daengv2mobile',
