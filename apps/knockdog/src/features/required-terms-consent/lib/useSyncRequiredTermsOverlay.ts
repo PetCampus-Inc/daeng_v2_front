@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { METHODS } from '@knockdog/bridge-core';
 
 import { useBridge } from '@shared/lib/bridge';
 import { isNativeWebView } from '@shared/lib/device';
+import { useForcedUpdateStore } from '@shared/store/forcedUpdateStore';
 
 import { useRequiredTermsConsentOverlayStore } from '../model/requiredTermsConsentOverlayStore';
 
@@ -82,9 +83,21 @@ function getNextTabBarVisibilityRequestId() {
   return lastTabBarVisibilityRequestId;
 }
 
-/** 약관 오버레이 노출 중 하단 탭(웹/네이티브)을 숨긴다. */
-function useSyncRequiredTermsOverlay(isOpen: boolean) {
+/** 약관 오버레이·강제 업데이트 창 노출 중 하단 탭(웹/네이티브)을 숨긴다. */
+function useSyncRequiredTermsOverlay(isOpenProp: boolean) {
   const bridge = useBridge();
+  const isUpdateRequired = useForcedUpdateStore((state) => state.isRequired);
+  const isOpen = isOpenProp || isUpdateRequired;
+  // 업데이트 창이 떠 있는 채 앱이 돌아오면 네이티브가 탭바를 되살렸을 수 있어 숨김을 다시 요청한다.
+  const [resumeTick, setResumeTick] = useState(0);
+
+  useEffect(() => {
+    if (!isUpdateRequired) return;
+    const handleResume = () => setResumeTick((tick) => tick + 1);
+    window.addEventListener('appresume', handleResume);
+    return () => window.removeEventListener('appresume', handleResume);
+  }, [isUpdateRequired]);
+
   const setBlockingOverlayOpen = useRequiredTermsConsentOverlayStore((state) => state.setBlockingOverlayOpen);
 
   useEffect(() => {
@@ -110,13 +123,15 @@ function useSyncRequiredTermsOverlay(isOpen: boolean) {
       }
       setBlockingOverlayOpen(false);
     };
-  }, [bridge, isOpen, setBlockingOverlayOpen]);
+  }, [bridge, isOpen, resumeTick, setBlockingOverlayOpen]);
 
   useEffect(() => {
     return () => {
       setBlockingOverlayOpen(false);
 
       if (!isNativeWebView()) return;
+      // 업데이트 창이 아직 떠 있으면 탭바를 되살리지 않는다.
+      if (useForcedUpdateStore.getState().isRequired) return;
 
       latestTabBarRequestAbort?.abort();
       const restoreAbortController = new AbortController();
