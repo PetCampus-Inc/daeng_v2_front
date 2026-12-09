@@ -17,6 +17,7 @@
     "@gorhom/portal": "^1.0.14",
     "@knockdog/bridge-core": "workspace:*",
     "@knockdog/bridge-native": "workspace:*",
+    "@microsoft/react-native-clarity": "4.9.2",
     "@react-native-firebase/analytics": "26.2.0",
     "@react-native-firebase/app": "^26.2.0",
     "@react-native-firebase/messaging": "^26.2.0",
