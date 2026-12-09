@@ -33,6 +33,18 @@ describe('resolveRecordingConsentMessage', () => {
     expect(resolveRecordingConsentMessage({ userId: 'user1', consents: undefined, now: 900 })).toBeNull();
   });
 
+  it('consentsLoadFailedWithoutData_returnsDisabledWithNow', () => {
+    expect(
+      resolveRecordingConsentMessage({ userId: 'user1', consents: undefined, now: 900, loadFailed: true })
+    ).toEqual({ enabled: false, observedAt: 900 });
+  });
+
+  it('consentsLoadFailedButCached_usesCachedValue', () => {
+    expect(
+      resolveRecordingConsentMessage({ userId: 'user1', consents: consents(true), now: 900, loadFailed: true })
+    ).toEqual({ enabled: true, observedAt: 500 });
+  });
+
   it('agreedTrue_returnsEnabledWithObservedAt', () => {
     expect(resolveRecordingConsentMessage({ userId: 'user1', consents: consents(true), now: 900 })).toEqual({
       enabled: true,

@@ -7,15 +7,10 @@ import { useSyncRequiredTermsOverlay } from '@features/required-terms-consent/li
 
 import { useForcedUpdate } from '../model/useForcedUpdate';
 
-/** 최소 버전 미만 앱을 막는 전체 화면 덮개. 닫는 방법이 없고, 앱(네이티브 웹뷰)에서만 동작한다. */
-function ForcedUpdateGate() {
-  const { isRequired } = useForcedUpdate();
+/** 업데이트 창이 떠 있는 동안에만 마운트된다. 하단 탭바를 숨기고(약관 시트와 같은 경로), 닫히면 되살린다. */
+function ForcedUpdateDialog() {
   const { openStore } = useAppVersion();
-
-  // 업데이트 창이 떠 있는 동안 하단 탭바를 숨긴다(약관 시트와 같은 경로).
-  useSyncRequiredTermsOverlay(false);
-
-  if (!isRequired) return null;
+  useSyncRequiredTermsOverlay(true);
 
   return (
     <div className='z-modal fixed inset-0 flex items-center justify-center bg-[rgba(15,20,26,0.7)] p-6'>
@@ -38,6 +33,13 @@ function ForcedUpdateGate() {
       </div>
     </div>
   );
+}
+
+/** 최소 버전 미만 앱을 막는 전체 화면 덮개. 닫는 방법이 없고, 앱(네이티브 웹뷰)에서만 동작한다. */
+function ForcedUpdateGate() {
+  const { isRequired } = useForcedUpdate();
+  // 필요하지 않을 때는 탭바 요청을 보내지 않는다(스택 화면의 웹뷰에서도 이 게이트가 마운트된다).
+  return isRequired ? <ForcedUpdateDialog /> : null;
 }
 
 export { ForcedUpdateGate };

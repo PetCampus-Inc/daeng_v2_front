@@ -42,11 +42,11 @@ function RecordingConsentSync() {
   }, [bridge, setSupported]);
 
   const isSupported = supported === true;
-  const { data, refetch } = useOptionalConsentsQuery(isHydrated && isSupported ? (userId ?? undefined) : undefined);
+  const { data, isError, refetch } = useOptionalConsentsQuery(isHydrated && isSupported ? (userId ?? undefined) : undefined);
 
   useEffect(() => {
     if (!isHydrated || !isSupported) return;
-    const message = resolveRecordingConsentMessage({ userId, consents: data, now: Date.now() });
+    const message = resolveRecordingConsentMessage({ userId, consents: data, now: Date.now(), loadFailed: isError });
     if (!message) return;
 
     const key = `${message.enabled}:${message.observedAt}`;
@@ -56,7 +56,7 @@ function RecordingConsentSync() {
     bridge.request(METHODS.analyticsSetRecordingConsent, message).catch((error) => {
       console.warn('[analytics] native setRecordingConsent failed', error);
     });
-  }, [bridge, data, isHydrated, isSupported, userId]);
+  }, [bridge, data, isError, isHydrated, isSupported, userId]);
 
   useEffect(() => {
     if (!isHydrated || !isSupported || !userId) return;
