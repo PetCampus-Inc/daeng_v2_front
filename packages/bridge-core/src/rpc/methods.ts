@@ -56,6 +56,8 @@ const METHODS = {
   analyticsLogEvent: 'analytics.logEvent',
   analyticsLogScreenView: 'analytics.logScreenView',
   analyticsSetUserId: 'analytics.setUserId',
+  analyticsGetRecordingSupport: 'analytics.getRecordingSupport',
+  analyticsSetRecordingConsent: 'analytics.setRecordingConsent',
 } as const;
 
 type MethodName = (typeof METHODS)[keyof typeof METHODS];
