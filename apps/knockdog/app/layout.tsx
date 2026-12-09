@@ -12,6 +12,7 @@ import { AnalyticsScreenTracker } from '@shared/lib/analytics';
 import { GoogleAnalytics } from '@shared/lib/analytics/GoogleAnalytics';
 import { SyncWebViewQueryEffect } from '@shared/lib/sync-webview-query';
 import { AnalyticsUserSync } from '@features/auth';
+import { RecordingConsentSync } from '@features/recording-consent';
 import { SentryUserSync, SyncNativeMainTabModeEffect } from '@features/role-conversion';
 import { PushDeviceSyncEffect } from '@features/push';
 import { RequireAuthGate } from '@shared/ui/private-access';
@@ -96,6 +97,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <ReactQueryProvider>
               <BridgeProvider>
                 <AnalyticsUserSync />
+                <RecordingConsentSync />
                 <SentryUserSync />
                 <AnalyticsScreenTracker />
                 <SyncWebViewQueryEffect />
