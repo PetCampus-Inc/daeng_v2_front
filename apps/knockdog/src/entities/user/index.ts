@@ -67,6 +67,21 @@ export {
   type UserAgreementsStatus,
   type UserAgreementTerm,
 } from './api/userAgreement';
+export {
+  getOptionalConsents,
+  putOptionalConsent,
+  type OptionalConsentItem,
+  type OptionalConsents,
+  type PutOptionalConsentInput,
+} from './api/optionalConsents';
+export {
+  OPTIONAL_CONSENTS_QUERY_KEY,
+  optionalConsentsQueryKey,
+  useOptionalConsentsQuery,
+  usePutOptionalConsentMutation,
+} from './api/useOptionalConsentsQuery';
+export { OPTIONAL_CONSENT_CONFIG, type OptionalConsentConfig } from './model/optionalConsentConfig';
+export { knownItems, pendingItems, visibleItems } from './lib/optionalConsentItems';
 export { putPushDevice } from './api/pushDevice';
 export { usePushSettingQuery } from './api/usePushSettingQuery';
 export { usePushSettingMutation } from './api/usePushSettingMutation';
