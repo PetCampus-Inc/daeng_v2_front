@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { METHODS } from '@knockdog/bridge-core';
 
 import { useBridge } from '@shared/lib/bridge';
 import { isNativeWebView } from '@shared/lib/device';
+import { useForcedUpdateStore } from '@shared/store/forcedUpdateStore';
 
 import { useRequiredTermsConsentOverlayStore } from '../model/requiredTermsConsentOverlayStore';
 
@@ -82,41 +83,59 @@ function getNextTabBarVisibilityRequestId() {
   return lastTabBarVisibilityRequestId;
 }
 
-/** 약관 오버레이 노출 중 하단 탭(웹/네이티브)을 숨긴다. */
-function useSyncRequiredTermsOverlay(isOpen: boolean) {
+/** 지금 화면을 막고 있는 오버레이(약관 화면, 업데이트 창). 하나라도 남아 있으면 탭바를 숨긴다. */
+const openOverlays = new Set<symbol>();
+
+/** 약관 오버레이·강제 업데이트 창 노출 중 하단 탭(웹/네이티브)을 숨긴다. */
+function useSyncRequiredTermsOverlay(isOpenProp: boolean) {
   const bridge = useBridge();
+  const [overlayId] = useState(() => Symbol('blocking-overlay'));
+  const isUpdateRequired = useForcedUpdateStore((state) => state.isRequired);
+  const isOpen = isOpenProp || isUpdateRequired;
+  // 업데이트 창이 떠 있는 채 앱이 돌아오면 네이티브가 탭바를 되살렸을 수 있어 숨김을 다시 요청한다.
+  const [resumeTick, setResumeTick] = useState(0);
+
+  useEffect(() => {
+    if (!isUpdateRequired) return;
+    const handleResume = () => setResumeTick((tick) => tick + 1);
+    window.addEventListener('appresume', handleResume);
+    return () => window.removeEventListener('appresume', handleResume);
+  }, [isUpdateRequired]);
+
   const setBlockingOverlayOpen = useRequiredTermsConsentOverlayStore((state) => state.setBlockingOverlayOpen);
 
   useEffect(() => {
     latestTabBarRequestAbort?.abort();
     const abortController = new AbortController();
     latestTabBarRequestAbort = abortController;
-    setBlockingOverlayOpen(isOpen);
+    if (isOpen) openOverlays.add(overlayId);
+    const isBlocked = openOverlays.size > 0;
+    setBlockingOverlayOpen(isBlocked);
 
     if (isNativeWebView()) {
       void setNativeTabBarVisible({
         bridge,
-        visible: !isOpen,
-        retries: isOpen ? TAB_BAR_VISIBLE_RETRY_LIMIT : 1,
+        visible: !isBlocked,
+        retries: isBlocked ? TAB_BAR_VISIBLE_RETRY_LIMIT : 1,
         signal: abortController.signal,
         requestId: getNextTabBarVisibilityRequestId(),
       });
     }
 
     return () => {
+      openOverlays.delete(overlayId);
       abortController.abort();
       if (latestTabBarRequestAbort === abortController) {
         latestTabBarRequestAbort = null;
       }
-      setBlockingOverlayOpen(false);
+      setBlockingOverlayOpen(openOverlays.size > 0);
     };
-  }, [bridge, isOpen, setBlockingOverlayOpen]);
+  }, [bridge, isOpen, overlayId, resumeTick, setBlockingOverlayOpen]);
 
   useEffect(() => {
     return () => {
-      setBlockingOverlayOpen(false);
-
-      if (!isNativeWebView()) return;
+      // 위 effect의 cleanup이 먼저 돌아 자기 몫은 이미 빠져 있다. 다른 오버레이가 남아 있으면 탭바를 되살리지 않는다.
+      if (!isNativeWebView() || openOverlays.size > 0) return;
 
       latestTabBarRequestAbort?.abort();
       const restoreAbortController = new AbortController();

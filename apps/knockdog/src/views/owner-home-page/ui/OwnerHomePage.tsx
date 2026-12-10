@@ -14,6 +14,7 @@ import { Header } from '@widgets/Header';
 import { useHomeBannerDismiss } from '@entities/owner-home';
 import { useHasUnreadNotificationQuery } from '@entities/notification';
 import { useUserStore } from '@entities/user';
+import { TermsConsentHost } from '@features/required-terms-consent';
 import { route } from '@shared/constants/route';
 import { useStackNavigation } from '@shared/lib/bridge';
 import { NotificationBell } from '@shared/ui/notification-bell';
@@ -111,6 +112,7 @@ const OwnerHomePage = () => {
           />
         </div>
       </PullToRefresh>
+      <TermsConsentHost />
     </div>
   );
 };

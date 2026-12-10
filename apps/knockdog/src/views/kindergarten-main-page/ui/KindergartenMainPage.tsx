@@ -16,7 +16,7 @@ import {
   groupKindergartenPins,
 } from '@features/kindergarten-map';
 import { NeighborEntry } from '@features/dog-neighbors';
-import { RequiredTermsConsentSheetHost } from '@features/required-terms-consent';
+import { TermsConsentHost } from '@features/required-terms-consent';
 import {
   FilterBottomSheet,
   KindergartenItemSheet,
@@ -376,7 +376,7 @@ function KindergartenMainPageContent() {
         }}
       />
 
-      <RequiredTermsConsentSheetHost />
+      <TermsConsentHost />
     </>
   );
 }
