@@ -22,8 +22,11 @@ function usePutOptionalConsentMutation(userId?: string) {
 
   return useMutation({
     mutationFn: putOptionalConsent,
-    onSuccess: ({ item, observedAt }) => {
-      queryClient.setQueryData<OptionalConsents>(optionalConsentsQueryKey(userId), (previous) =>
+    onSuccess: async ({ item, observedAt }) => {
+      const queryKey = optionalConsentsQueryKey(userId);
+      // 저장 전에 시작한 조회가 늦게 끝나 방금 저장한 값을 되돌리지 않게 먼저 취소한다.
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData<OptionalConsents>(queryKey, (previous) =>
         previous
           ? {
               items: previous.items.map((current) => (current.type === item.type ? item : current)),

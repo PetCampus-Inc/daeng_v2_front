@@ -8,6 +8,7 @@ import { useStackNavigation } from '@shared/lib/bridge';
 import { requiredTermsConsentContent } from '../config/requiredTermsConsentContent';
 import { useSyncRequiredTermsOverlay } from '../lib/useSyncRequiredTermsOverlay';
 import { canSubmitA } from '../lib/termsCheckState';
+import { useModalFocus } from '../lib/useModalFocus';
 import { useTermsConsent } from '../model/useTermsConsent';
 import { TermsItemCheckControl, TermsMasterCheckControl } from './TermsCheckControl';
 
@@ -29,6 +30,7 @@ function TermsConsentHost() {
   } = useTermsConsent();
 
   useSyncRequiredTermsOverlay(isOpen);
+  const dialogRef = useModalFocus<HTMLDivElement>(isOpen && screen !== null);
 
   if (!isOpen || !screen) return null;
 
@@ -37,10 +39,12 @@ function TermsConsentHost() {
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role='dialog'
       aria-modal='true'
       aria-label={requiredTermsConsentContent.header}
-      className='z-modal bg-bg-0 fixed inset-0 flex flex-col'
+      className='z-modal bg-bg-0 fixed inset-0 flex flex-col outline-none'
     >
       <header className='flex h-14 shrink-0 items-center justify-center pt-[env(safe-area-inset-top)]'>
         <h1 className='body1-bold text-text-primary'>{requiredTermsConsentContent.header}</h1>
@@ -59,6 +63,7 @@ function TermsConsentHost() {
             type='button'
             className='border-line-200 radius-r2 flex w-full items-center gap-2 border bg-bg-0 p-4 text-left'
             aria-pressed={isAllChecked}
+            disabled={isSubmitting}
             onClick={() => handleMasterCheckedChange(!isAllChecked)}
           >
             <TermsMasterCheckControl checked={isAllChecked} />
@@ -79,6 +84,7 @@ function TermsConsentHost() {
                         type='button'
                         className='flex min-w-0 flex-1 items-center gap-2 text-left'
                         aria-pressed={isChecked}
+                        disabled={isSubmitting}
                         onClick={() => handleRequiredCheckedChange(item.id, !isChecked)}
                       >
                         <TermsItemCheckControl checked={isChecked} />
@@ -113,6 +119,7 @@ function TermsConsentHost() {
                     type='button'
                     className='flex min-w-0 flex-1 items-center gap-2 text-left'
                     aria-pressed={isChecked}
+                    disabled={isSubmitting}
                     onClick={() => handleOptionalCheckedChange(item.type, !isChecked)}
                   >
                     <TermsItemCheckControl checked={isChecked} />
@@ -135,9 +142,12 @@ function TermsConsentHost() {
             })}
           </div>
 
-          <p className='body3-regular text-text-tertiary px-4'>
-            {isScreenA ? requiredTermsConsentContent.notice : screenB.footnote}
-          </p>
+          {/* "동의하지 않아도"는 선택 항목 이야기라, 필수만 보일 때는 숨긴다. */}
+          {isScreenA && screen.optionalItems.length === 0 ? null : (
+            <p className='body3-regular text-text-tertiary px-4'>
+              {isScreenA ? requiredTermsConsentContent.notice : screenB.footnote}
+            </p>
+          )}
         </div>
       </div>
 

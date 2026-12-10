@@ -3,7 +3,7 @@ import { OPTIONAL_CONSENT_CONFIG } from '../model/optionalConsentConfig';
 
 /** 설정 표에 있는 종류만 남긴다. */
 function knownItems(items: OptionalConsentItem[]): OptionalConsentItem[] {
-  return items.filter((item) => item.type in OPTIONAL_CONSENT_CONFIG);
+  return items.filter((item) => Object.prototype.hasOwnProperty.call(OPTIONAL_CONSENT_CONFIG, item.type));
 }
 
 /**

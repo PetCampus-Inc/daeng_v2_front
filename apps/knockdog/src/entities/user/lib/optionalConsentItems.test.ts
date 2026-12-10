@@ -31,3 +31,9 @@ describe('선택 동의 항목 거르기', () => {
     expect(pendingItems([item('ANALYTICS_CONSENT', true)], true)).toHaveLength(1);
   });
 });
+
+describe('설정 표 확인', () => {
+  it('knownItems_dropsInheritedPropertyNames', () => {
+    expect(knownItems([item('constructor'), item('toString')])).toEqual([]);
+  });
+});

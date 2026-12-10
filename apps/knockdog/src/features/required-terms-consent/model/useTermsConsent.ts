@@ -24,6 +24,7 @@ import { toast } from '@shared/ui/toast';
 
 import { requiredTermsConsentContent, type RequiredTermsConsentItemId } from '../config/requiredTermsConsentContent';
 
+import { shouldOpenTermsConsent } from '../lib/shouldOpenTermsConsent';
 import { resolveTermsConsentScreen, type TermsConsentScreen } from '../lib/resolveTermsConsentScreen';
 import { canSubmitA, initialCheckState, isMasterChecked, setMaster, type TermsCheckState } from '../lib/termsCheckState';
 
@@ -103,7 +104,13 @@ function useTermsConsent() {
     items: optionalConsentsQuery.data?.items,
   });
   const screen = isSubmitting ? frozenScreen : liveScreen;
-  const isOpen = screen !== null && Boolean(userId) && (isSubmitting || (isNativeTabFocused && !isUpdateRequired));
+  const isOpen = shouldOpenTermsConsent({
+    hasScreen: screen !== null,
+    userId,
+    isSubmitting,
+    isNativeTabFocused,
+    isUpdateRequired,
+  });
   const optionalItems = screen?.optionalItems ?? [];
   const screenKey = screen
     ? `${screen.type}:${documentKey}:${screen.optionalItems.map((item) => `${item.type}@${item.legalDocumentId}`).join(',')}`

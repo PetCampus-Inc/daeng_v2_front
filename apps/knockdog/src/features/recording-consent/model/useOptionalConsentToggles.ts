@@ -73,7 +73,8 @@ function useOptionalConsentToggles(): OptionalConsentToggle[] {
       detailPath: config?.detailPath ?? '',
       // 요청이 진행 중이면 요청한 값, 실패하면 서버 값으로 돌아간다(캐시를 미리 고치지 않는다).
       checked: isThisPending ? variables.agreed : item.agreed,
-      disabled: isThisPending,
+      // 진행 상태는 마지막 요청만 알 수 있어, 하나라도 저장 중이면 모두 잠가 같은 항목의 요청이 겹치지 않게 한다.
+      disabled: isPending,
       onChange: (next: boolean) => handleChange(item.type, item.legalDocumentId, next),
     };
   });

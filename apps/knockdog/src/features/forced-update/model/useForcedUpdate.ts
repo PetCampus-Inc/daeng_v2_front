@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { METHODS } from '@knockdog/bridge-core';
 
 import { useBridge } from '@shared/lib/bridge';
@@ -16,7 +16,10 @@ function useForcedUpdate() {
   const isRequired = useForcedUpdateStore((state) => state.isRequired);
   const setRequired = useForcedUpdateStore((state) => state.setRequired);
 
+  const latestCheck = useRef(0);
+
   const check = useCallback(async () => {
+    const checkId = ++latestCheck.current;
     let result: UpdateCheck;
     try {
       const [{ version }, minVersions] = await Promise.all([
@@ -33,6 +36,8 @@ function useForcedUpdate() {
       console.warn('[forced-update] 최소 버전 확인 실패', error);
       result = { ok: false };
     }
+    // 더 늦게 시작한 확인이 있으면 이 결과는 버린다.
+    if (checkId !== latestCheck.current) return;
     setRequired(nextUpdateRequired(useForcedUpdateStore.getState().isRequired, result));
   }, [bridge, setRequired]);
 
