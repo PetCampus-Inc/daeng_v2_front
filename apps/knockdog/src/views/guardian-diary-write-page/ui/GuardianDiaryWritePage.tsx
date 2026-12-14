@@ -8,10 +8,11 @@ import { useDailyWalkMission } from '@entities/walk-mission';
 import { useGuardianSelectedPet } from '@views/guardian-kindergarten-page/model/useGuardianSelectedPet';
 import { useGuardianSelectedPetStore } from '@views/guardian-kindergarten-page/model/useGuardianSelectedPetStore';
 import { useGuardianCalendarDay } from '@views/guardian-kindergarten-page/model/useGuardianCalendarDay';
-import { useStackNavigation } from '@shared/lib/bridge';
+import { useNativeBackHandler, useStackNavigation } from '@shared/lib/bridge';
 import { formatDateKey, startOfDay } from '@shared/lib/calendar-date';
 import { buildDiaryGenerateTarget } from '@shared/lib/diary-write/buildDiaryWriteTarget';
 import { getPreviewImage } from '@shared/lib/media';
+import { openUnsavedExitDialog } from '@shared/lib/openUnsavedExitDialog';
 import { toast } from '@shared/ui/toast';
 
 import {
@@ -38,8 +39,9 @@ function GuardianDiaryWritePage() {
   const diaryPet = isFromWalkMission
     ? pets.find((pet) => String(pet.id) === requestedPetId)
     : selectedPet;
-  const importedMission = isFromWalkMission && mission.photoKey ? mission.confirmed : null;
-  const missionPhotoKey = importedMission ? mission.photoKey : null;
+  const [isMissionExcluded, setIsMissionExcluded] = useState(false);
+  const missionPhotoKey = isFromWalkMission ? mission.photoKey : null;
+  const importedMission = missionPhotoKey && !isMissionExcluded ? mission.confirmed : null;
   const hasLoadedMissionPhoto = useRef(false);
   const isCreatingRef = useRef(false);
   const [isCreating, setIsCreating] = useState(false);
@@ -89,6 +91,44 @@ function GuardianDiaryWritePage() {
 
   const importedNotice = isImported && noticeBody ? { date: formatDiaryNoticeDate(date), body: noticeBody } : null;
 
+  function handleBack() {
+    if (isCreatingRef.current) return;
+    if (!isFromWalkMission) {
+      void back();
+      return;
+    }
+    openUnsavedExitDialog({
+      title: '저장하지 않고 나갈까요?',
+      description: '입력하신 내용과 사진이 저장되지 않아요.',
+      cancelLabel: '계속 작성하기',
+      confirmLabel: '나가기',
+      onConfirm: () => void back(),
+    });
+  }
+  useNativeBackHandler(handleBack, isFromWalkMission && !isImportSheetOpen);
+
+  function handleRemovePhoto(id: string) {
+    const nextPhotos = photos.filter((photo) => photo.id !== id);
+    if (nextPhotos.length === photos.length) return;
+    setPhotos(nextPhotos);
+    if (isFromWalkMission && nextPhotos.length === 0) {
+      const title = '사진을 1장 이상 올려야 일기를 쓸 수 있어요';
+      toast({
+        shape: 'rounded',
+        position: 'bottom-above-nav',
+        className: 'mx-4 w-[calc(100%-2rem)]',
+        icon: 'info',
+        nativeTitle: title,
+        title: (
+          <span className='flex items-center gap-2'>
+            <img className='shrink-0' src='/images/walk-mission-diary-info.svg' alt='' width={20} height={20} />
+            {title}
+          </span>
+        ),
+      });
+    }
+  }
+
   function handleAddPhoto() {
     if (photos.length >= DIARY_PHOTO_LIMIT) return;
     void pickPhotos('library');
@@ -107,6 +147,7 @@ function GuardianDiaryWritePage() {
   async function handleCreateDiary(includeNotice?: boolean) {
     if (isCreatingRef.current) return;
     const withNotice = includeNotice === true || isImported;
+    if (isFromWalkMission && (!photos.length || (!text.trim() && !(withNotice && noticeBody)))) return;
     setIsImportSheetOpen(false);
     isCreatingRef.current = true;
     try {
@@ -133,6 +174,7 @@ function GuardianDiaryWritePage() {
         photos: draftPhotos.map((photo) => photo.src),
         photoKeys: draftPhotos.flatMap((photo) => (photo.tempKey ? [photo.tempKey] : [])),
         text: [text.trim(), missionText].filter(Boolean).join('\n\n'),
+        ...(importedMission ? { walkMission: importedMission } : {}),
         attendanceRecordId: withNotice ? (dateStatus?.attendance?.id ?? null) : null,
       };
       await push({
@@ -161,8 +203,9 @@ function GuardianDiaryWritePage() {
         dogName={diaryPet?.name || '강아지'}
         photos={photos}
         text={text}
-        isTextRequired={!importedNotice && !importedMission}
+        isTextRequired={!importedNotice}
         importedMission={importedMission}
+        onRemoveMission={() => setIsMissionExcluded(true)}
         isSubmitDisabled={isCreating}
         isImportVisible={isDiaryImportVisible({
           hasNotice,
@@ -171,15 +214,13 @@ function GuardianDiaryWritePage() {
         })}
         importedNotice={importedNotice}
         onAddPhoto={handleAddPhoto}
-        onRemovePhoto={(id) => setPhotos((current) => current.filter((photo) => photo.id !== id))}
+        onRemovePhoto={handleRemovePhoto}
         onTextChange={setText}
         onDismissImport={handleDismissImport}
         onImportNotice={() => setIsImportSheetOpen(true)}
         onRemoveNotice={handleRemoveNotice}
         onSubmit={handleCreateDiary}
-        onBack={() => {
-          void back();
-        }}
+        onBack={handleBack}
       />
       <DiaryNoticeImportSheet
         isOpen={isImportSheetOpen}

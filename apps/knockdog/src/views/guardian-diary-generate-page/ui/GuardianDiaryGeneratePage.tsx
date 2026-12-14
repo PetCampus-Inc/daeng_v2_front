@@ -10,6 +10,8 @@ import {
   postDiaryGeneration,
   postDiarySave,
 } from '@entities/guardian-diary';
+import { useUserStore } from '@entities/user';
+import { saveDiaryWalkMission } from '@entities/walk-mission';
 import { openConfirmDialog, useStackNavigation, useTabNavigation } from '@shared/lib/bridge';
 import { formatDateKey } from '@shared/lib/calendar-date';
 import { buildDiaryDetailTarget } from '@shared/lib/diary-write/buildDiaryWriteTarget';
@@ -38,6 +40,7 @@ function parseGenerateDate(value: string | null) {
 function GuardianDiaryGeneratePage() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
+  const userId = useUserStore((state) => state.user?.userId);
   const { back, push, getParams } = useStackNavigation();
   const { navigateToTab } = useTabNavigation();
   const [draft, setDraft] = useState<DiaryGenerateDraft | null>(null);
@@ -188,6 +191,13 @@ function GuardianDiaryGeneratePage() {
     isSavingRef.current = true;
     try {
       const detail = await postDiarySave({ generationId, body: savedBody });
+      if (draft?.walkMission && userId) {
+        try {
+          saveDiaryWalkMission(userId, detail.id, draft.walkMission);
+        } catch {
+          toast({ title: '일기는 저장했지만 이 기기에 미션 정보를 남기지 못했어요.' });
+        }
+      }
       try {
         clearDiaryRemoved(detail.petId, detail.date);
       } catch {
