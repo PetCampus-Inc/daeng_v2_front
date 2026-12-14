@@ -1,20 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActionButton } from '@knockdog/ui';
 
-import { useHideNativeTabBar, useNativeBackHandler } from '@shared/lib/bridge';
+import { useDailyWalkMission } from '@entities/walk-mission';
+import { useHideNativeTabBar, useNativeBackHandler, useStackNavigation } from '@shared/lib/bridge';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
+import { toast } from '@shared/ui/toast';
 
 const IMAGE_PATH = '/images/walk-mission';
-const MAX_REDRAWS = 3;
 const SPIN_DURATION_MS = 1400;
-const PREVIEW_MISSIONS = [
-  ['산책하면서 하트 모양 찾기', '나뭇잎, 돌, 얼룩 무엇이든 좋아요'],
-  ['안 가 본 골목 한 곳 걸어 보기', '처음 가 본 골목 풍경을 담아 보세요'],
-  ['벤치에서 쉬면서 투샷 찍기', '강아지와 함께 사진을 찍어 보세요'],
-  ['발 사진 찍기', '오늘 걸은 길과 강아지 발을 담아 보세요'],
-  ['강아지와 하늘을 한 장에 담기', '산책길의 하늘을 배경으로 찍어 보세요'],
-  ['산책길에서 큰 나무 찾기', '나무 아래에서 강아지 사진을 찍어 보세요'],
-] as const;
 
 const WHEEL_LABELS = [
   { left: 151.5, top: 57 },
@@ -30,13 +23,16 @@ interface WalkMissionEntryProps {
 }
 
 const WalkMissionEntry = ({ isVisible }: WalkMissionEntryProps) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const [isSpinning, setIsSpinning] = useState(false);
-  const [redrawsLeft, setRedrawsLeft] = useState(MAX_REDRAWS);
-  const [result, setResult] = useState<(typeof PREVIEW_MISSIONS)[number]>();
+  const mission = useDailyWalkMission();
+  const { push } = useStackNavigation();
+  const [openDay, setOpenDay] = useState<number | null>(null);
+  const [spinDay, setSpinDay] = useState<number | null>(null);
   const [rotation, setRotation] = useState(0);
   const timerRef = useRef<number | undefined>(undefined);
   const wheelRef = useRef<HTMLDivElement>(null);
+  const isOpen = openDay === mission.day && !mission.confirmed;
+  const isSpinning = spinDay === mission.day;
+  const result = isSpinning ? null : mission.result;
 
   useHideNativeTabBar(isOpen, { rehideOnTabFocus: true });
   useNativeBackHandler(() => {}, isOpen && isSpinning);
@@ -51,25 +47,67 @@ const WalkMissionEntry = ({ isVisible }: WalkMissionEntryProps) => {
   }, [isSpinning, rotation]);
 
   const handleSpin = () => {
-    if (timerRef.current !== undefined || (result && redrawsLeft === 0)) return;
+    if (isSpinning) return;
+    const index = mission.draw();
+    if (index === null) {
+      toast({ title: '미션을 뽑지 못했어요. 잠시 후 다시 시도해 주세요.' });
+      return;
+    }
 
-    const index = Math.floor(Math.random() * PREVIEW_MISSIONS.length);
     const target = (360 - (index * 60 + 30)) % 360;
     const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : SPIN_DURATION_MS;
 
-    if (result) setRedrawsLeft((count) => count - 1);
-    setResult(undefined);
-    setIsSpinning(true);
+    window.clearTimeout(timerRef.current);
+    setSpinDay(mission.day);
     setRotation(1080 + target);
     timerRef.current = window.setTimeout(() => {
-      timerRef.current = undefined;
-      setResult(PREVIEW_MISSIONS[index]);
-      setIsSpinning(false);
+      setSpinDay(null);
     }, duration);
   };
 
+  const handleConfirm = () => {
+    if (!mission.confirm()) {
+      toast({ title: '미션을 확정하지 못했어요. 잠시 후 다시 시도해 주세요.' });
+      return;
+    }
+    setOpenDay(null);
+  };
+
+  const handleOpenCertification = () => {
+    void push({ pathname: '/kindergarten/walk-mission' }).catch(() => {
+      toast({ title: '미션 인증 화면을 열지 못했어요.' });
+    });
+  };
+
+  if (mission.confirmed && !mission.photoKey) {
+    return (
+      <button
+        type='button'
+        hidden={!isVisible}
+        className='bg-bg-0 text-text-primary mt-2 flex w-full cursor-pointer items-center gap-2.5 rounded-full py-2.5 pr-4 pl-3 text-left shadow-[0_2px_10px_#0000001f] hidden:hidden'
+        onClick={handleOpenCertification}
+      >
+        <span className='bg-primitive-orange-50 grid size-[26px] shrink-0 place-items-center rounded-full'>
+          <img src={`${IMAGE_PATH}-dice.svg`} alt='' width={16} height={16} className='rotate-11' />
+        </span>
+        <span className='label-semibold min-w-0 flex-1 truncate'>{mission.confirmed[0]}</span>
+        <span className='bg-fill-primary-500 text-text-primary-inverse caption2-semibold shrink-0 rounded-lg px-3 py-2'>
+          인증하기
+        </span>
+      </button>
+    );
+  }
+
+  const handleOpenChange = (open: boolean) => {
+    if (open && mission.photoKey) {
+      handleOpenCertification();
+      return;
+    }
+    if (open || !isSpinning) setOpenDay(open ? mission.day : null);
+  };
+
   return (
-    <BottomSheet.Root open={isOpen} onOpenChange={setIsOpen} dismissible={!isSpinning}>
+    <BottomSheet.Root open={isOpen} onOpenChange={handleOpenChange} dismissible={!isSpinning}>
       <BottomSheet.Trigger asChild>
         <button
           type='button'
@@ -85,28 +123,30 @@ const WalkMissionEntry = ({ isVisible }: WalkMissionEntryProps) => {
       <BottomSheet.Portal>
         <BottomSheet.Overlay className='z-[100]' />
         <BottomSheet.Body
-          className='bg-bg-0 z-[101] overflow-y-auto rounded-t-3xl pb-[max(12px,var(--bottom-nav-inset,0px))]'
+          className='bg-bg-0 z-[101] max-h-dvh overflow-clip rounded-t-3xl pb-[max(12px,var(--bottom-nav-inset,0px))]'
           aria-describedby='walk-mission-description'
         >
-          <div className='flex h-8 shrink-0 justify-center pt-3'>
+          <div className='flex h-8 shrink-0 justify-center pt-3 [@media(max-height:500px)]:h-5 [@media(max-height:500px)]:pt-2'>
             <BottomSheet.Handle className='bg-fill-secondary-400 m-0 h-1 w-9' />
           </div>
-          <div className='flex flex-col items-center gap-1 px-4 py-3.5 text-center'>
+          <div className='flex flex-col items-center gap-1 px-4 py-3.5 text-center [@media(max-height:500px)]:py-2'>
             <BottomSheet.Title className='h3-extrabold'>오늘 뭐 하고 놀까?</BottomSheet.Title>
             <p id='walk-mission-description' className='body2-regular text-text-secondary'>
               룰렛을 돌려 오늘의 산책 미션을 뽑아요
             </p>
           </div>
           {result ? (
-            <div className='border-line-200 mx-4 my-4 flex min-h-[198px] flex-col items-center justify-center gap-2 rounded-2xl border px-4 text-center' role='status'>
-              <span className='bg-primitive-orange-50 grid size-14 place-items-center rounded-full'>
-                <img src={`${IMAGE_PATH}-dice.svg`} alt='' width={16} height={16} className='rotate-11' />
+            <div className='border-line-200 mx-6 mt-[18px] mb-[35px] flex min-h-[198px] flex-col items-center justify-center gap-4 rounded-2xl border p-5 text-center [@media(max-height:500px)]:my-2 [@media(max-height:500px)]:min-h-0 [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:p-3' role='status'>
+              <span className='bg-primitive-orange-50 grid size-16 shrink-0 place-items-center rounded-full'>
+                <img src={`${IMAGE_PATH}-hub-dice.svg`} alt='' width={16} height={16} className='scale-[2.052]' />
               </span>
-              <p className='h3-extrabold'>{result[0]}</p>
-              <p className='body2-regular text-text-secondary'>{result[1]}</p>
+              <div className='flex flex-col gap-1'>
+                <p className='h2-extrabold'>{result[0]}</p>
+                <p className='body2-regular text-text-secondary'>{result[1]}</p>
+              </div>
             </div>
           ) : (
-            <div className='relative mx-auto h-[245px] w-[232px] shrink-0' aria-hidden='true'>
+            <div className='relative mx-auto h-[245px] w-[232px] shrink-0 [@media(max-height:500px)]:[zoom:0.5]' aria-hidden='true'>
               <div
                 ref={wheelRef}
                 className='absolute inset-0 origin-[116px_126px]'
@@ -120,17 +160,28 @@ const WalkMissionEntry = ({ isVisible }: WalkMissionEntryProps) => {
               </div>
               <img src={`${IMAGE_PATH}-hub.svg`} alt='' width={76} height={76} className='absolute top-[90px] left-[78px]' />
               <span className='absolute top-[110px] left-[100px] grid size-8 place-items-center'>
-                <img src={`${IMAGE_PATH}-hub-dice.svg`} alt='' width={16} height={16} className='scale-175' />
+                <img src={`${IMAGE_PATH}-hub-dice.svg`} alt='' width={16} height={16} className='scale-[2.052]' />
               </span>
               <img src={`${IMAGE_PATH}-pointer.svg`} alt='' width={28} height={30} className='absolute top-0 left-[102px]' />
             </div>
           )}
           <div className='flex flex-col gap-1 px-4 pt-2'>
-            <ActionButton type='button' variant='primaryFill' size='large' onClick={handleSpin} disabled={isSpinning || redrawsLeft === 0}>
-              {result ? '다시 뽑기' : '룰렛 돌리기'}
-            </ActionButton>
-            <p className='body2-semibold text-text-tertiary py-3.5 text-center' role='status'>
-              {redrawsLeft > 0 ? `${redrawsLeft}번 다시 뽑을 수 있어요` : '다시 뽑기 횟수를 모두 사용했어요'}
+            {result ? (
+              <div className='grid grid-cols-2 gap-[9px] pt-1 pb-1.5'>
+                <ActionButton variant='tertiaryFill' size='medium' className='body2-bold' onClick={handleSpin} disabled={mission.redrawsLeft === 0}>
+                  다시 뽑기
+                </ActionButton>
+                <ActionButton variant='primaryFill' size='medium' className='body2-bold' onClick={handleConfirm}>
+                  이 미션으로 할게요
+                </ActionButton>
+              </div>
+            ) : (
+              <ActionButton type='button' variant='primaryFill' size='large' className='body1-bold' onClick={handleSpin} disabled={isSpinning}>
+                룰렛 돌리기
+              </ActionButton>
+            )}
+            <p className='body2-semibold text-text-tertiary py-3.5 text-center [@media(max-height:500px)]:py-1.5' role='status'>
+              {mission.redrawsLeft > 0 ? `${mission.redrawsLeft}번 다시 뽑을 수 있어요` : '오늘은 더 이상 다시 뽑을 수 없어요'}
             </p>
           </div>
         </BottomSheet.Body>
