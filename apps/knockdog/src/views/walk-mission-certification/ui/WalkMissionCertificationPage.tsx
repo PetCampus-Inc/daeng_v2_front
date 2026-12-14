@@ -10,6 +10,7 @@ import { useImagePicker, type WebImageAsset } from '@shared/lib/media';
 import { useUnsavedBrowserBackGuard } from '@shared/lib/useUnsavedBrowserBackGuard';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
+import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 import { openPhotoPermissionDialog } from '@shared/ui/photo-uploader';
 import { toast } from '@shared/ui/toast';
 
@@ -261,9 +262,11 @@ const WalkMissionCertificationPage = () => {
             </footer>
           )}
         </>
+      ) : mission.isPending ? (
+        <DelayedLoadingSpinner isLoading layout='content' />
       ) : (
         <p className='body2-regular text-text-secondary p-4' role='status'>
-          {mission.isPending ? '오늘의 미션을 불러오는 중이에요.' : mission.isError ? '오늘의 미션을 불러오지 못했어요.' : '오늘 확정한 산책 미션이 없어요.'}
+          {mission.isError ? '오늘의 미션을 불러오지 못했어요.' : '오늘 확정한 산책 미션이 없어요.'}
         </p>
       )}
       <BottomSheet.Root open={isPhotoSourceOpen && !isComplete} onOpenChange={setIsPhotoSourceOpen}>

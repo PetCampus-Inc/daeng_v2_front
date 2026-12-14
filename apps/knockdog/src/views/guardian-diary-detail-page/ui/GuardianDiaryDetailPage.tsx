@@ -21,6 +21,7 @@ import { openConfirmDialog, useNativeBackHandler, useStackNavigation, useTabNavi
 import { isNativeWebView } from '@shared/lib/device';
 import { markDiaryRemoved, readDiaryRecord, removeDiaryRecord, saveDiaryRecord } from '@shared/lib/diary-write/diaryRecord';
 import { syncWebViewQuery } from '@shared/lib/sync-webview-query';
+import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 import { toast } from '@shared/ui/toast';
 
 import {
@@ -52,9 +53,9 @@ function GuardianDiaryDetailPage() {
   const petId = searchParams.get('petId');
   const diaryIdFromQuery = searchParams.get('diaryId');
   const isFromDiaryTab = searchParams.get('fromDiaryTab') === 'true';
-  const { data: dateStatus } = useGuardianDiaryDateQuery({ petId, date: dateKey, enabled: !diaryIdFromQuery });
+  const { data: dateStatus, isFetching: isDateFetching } = useGuardianDiaryDateQuery({ petId, date: dateKey, enabled: !diaryIdFromQuery });
   const diaryId = diaryIdFromQuery || dateStatus?.diary?.id || null;
-  const { data: detail } = useGuardianDiaryDetailQuery({ diaryId });
+  const { data: detail, isFetching: isDetailFetching } = useGuardianDiaryDetailQuery({ diaryId });
   const record = useMemo(() => readDiaryRecord(dateKey, petId), [dateKey, petId]);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -201,6 +202,10 @@ function GuardianDiaryDetailPage() {
     } finally {
       isMutatingRef.current = false;
     }
+  }
+
+  if (!detail && !record && (isDateFetching || isDetailFetching)) {
+    return <DelayedLoadingSpinner isLoading layout='content' />;
   }
 
   return (

@@ -18,6 +18,7 @@ import { buildDiaryDetailTarget } from '@shared/lib/diary-write/buildDiaryWriteT
 import { parseDiaryGenerateDraft, type DiaryGenerateDraft } from '@shared/lib/diary-write/diaryGenerateDraft';
 import { clearDiaryRemoved, saveDiaryHomeReturn, saveDiaryRecord } from '@shared/lib/diary-write/diaryRecord';
 import { syncWebViewQuery } from '@shared/lib/sync-webview-query';
+import { ACTION_SPINNER_DELAY_MS, ActionLoadingOverlay } from '@shared/ui/loading-spinner';
 import { toast } from '@shared/ui/toast';
 
 import {
@@ -67,6 +68,7 @@ function GuardianDiaryGeneratePage() {
   const [visibleBody, setVisibleBody] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [hasTriedLeave, setHasTriedLeave] = useState(false);
   const [dialog, setDialog] = useState<DiaryGenerateDialog | null>(null);
   const generationRef = useRef<{ runId: number; promise: ReturnType<typeof postDiaryGeneration> } | null>(null);
@@ -197,6 +199,7 @@ function GuardianDiaryGeneratePage() {
     const savedBody = body || visibleBody;
     if (!generationId || isSavingRef.current) return;
     isSavingRef.current = true;
+    setIsSaving(true);
     try {
       const detail = await postDiarySave({ generationId, body: savedBody });
       void queryClient.invalidateQueries({ queryKey: walkMissionKeys.all });
@@ -236,14 +239,14 @@ function GuardianDiaryGeneratePage() {
           </>
         ),
       });
-      void push(
+      await push(
         buildDiaryDetailTarget({
           date,
           schoolId: searchParams.get('schoolId'),
           petId: detail.petId,
           diaryId: detail.id,
         })
-      );
+      ).catch(() => toast({ title: '저장한 일기 화면을 열지 못했어요.' }));
     } catch {
       toast({
         shape: 'rounded',
@@ -253,30 +256,34 @@ function GuardianDiaryGeneratePage() {
       });
     } finally {
       isSavingRef.current = false;
+      setIsSaving(false);
     }
   }
 
   return (
-    <GuardianDiaryGenerateForm
-      dogName={dogName}
-      dateLabel={formatDiaryDateLabel(date)}
-      photos={photos}
-      status={status}
-      hasMissingDraft={status === 'error' && !draft}
-      body={isEditing || isSaved ? body : visibleBody}
-      isEditing={isEditing}
-      isSaved={isSaved}
-      hasTriedLeave={hasTriedLeave}
-      dialog={dialog}
-      onBack={handleBack}
-      onRetry={handleRetry}
-      onEdit={() => setIsEditing(true)}
-      onBodyChange={setBody}
-      onSave={() => openGenerateDialog('save')}
-      onConfirmSave={() => handleConfirmSave()}
-      onKeepWriting={() => setDialog(null)}
-      onLeave={handleLeave}
-    />
+    <>
+      <GuardianDiaryGenerateForm
+        dogName={dogName}
+        dateLabel={formatDiaryDateLabel(date)}
+        photos={photos}
+        status={status}
+        hasMissingDraft={status === 'error' && !draft}
+        body={isEditing || isSaved ? body : visibleBody}
+        isEditing={isEditing}
+        isSaved={isSaved}
+        hasTriedLeave={hasTriedLeave}
+        dialog={dialog}
+        onBack={handleBack}
+        onRetry={handleRetry}
+        onEdit={() => setIsEditing(true)}
+        onBodyChange={setBody}
+        onSave={() => openGenerateDialog('save')}
+        onConfirmSave={() => handleConfirmSave()}
+        onKeepWriting={() => setDialog(null)}
+        onLeave={handleLeave}
+      />
+      <ActionLoadingOverlay isPending={isSaving} delayMs={ACTION_SPINNER_DELAY_MS} />
+    </>
   );
 }
 

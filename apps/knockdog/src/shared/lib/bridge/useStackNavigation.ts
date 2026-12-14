@@ -11,6 +11,41 @@ const USER_BACK_CANCEL_REASON = 'Navigation cancelled: User navigated back witho
 
 type Params = Record<string, unknown>;
 
+const NATIVE_PARAMS_PREFIX = 'native_nav_params:';
+const NATIVE_PARAMS_TTL_MS = 5 * 60 * 1000;
+
+interface NativeParamsEntry {
+  expiresAt: number;
+  params: Params;
+}
+
+const storeNativeParams = (txId: string, params: Params) => {
+  try {
+    const now = Date.now();
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(NATIVE_PARAMS_PREFIX)) continue;
+      const entry: NativeParamsEntry | null = JSON.parse(localStorage.getItem(key) ?? 'null');
+      if (!entry || entry.expiresAt <= now) localStorage.removeItem(key);
+    }
+    localStorage.setItem(`${NATIVE_PARAMS_PREFIX}${txId}`, JSON.stringify({ expiresAt: now + NATIVE_PARAMS_TTL_MS, params }));
+  } catch {
+    // The native bridge still injects the params into history.state.
+  }
+};
+
+const takeNativeParams = (txId: string): Params | null => {
+  try {
+    const key = `${NATIVE_PARAMS_PREFIX}${txId}`;
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    localStorage.removeItem(key);
+    const entry: NativeParamsEntry | null = JSON.parse(raw);
+    return entry && entry.expiresAt > Date.now() ? entry.params : null;
+  } catch {
+    return null;
+  }
+};
+
 type PushOptions = {
   pathname: string; // 예: '/detail'
   query?: Query; // URL에 남겨도 되는 값
@@ -46,6 +81,8 @@ function useStackNavigation() {
       if (isNative) {
         // 네이티브: _txId를 URL 쿼리에도 넣어 Next가 history.state를 덮어도 getCurrentTxId가 동작
         if (txId) {
+          // Android WebView can inject history.state after the first page render.
+          if (params && new URL(fullPath, window.location.href).origin === window.location.origin) storeNativeParams(txId, params);
           await bridge.request(method, {
             name: fullPath,
             params: {
@@ -126,6 +163,7 @@ function useStackNavigation() {
 
       if (isNative) {
         if (txId) {
+          if (params && new URL(fullPath, window.location.href).origin === window.location.origin) storeNativeParams(txId, params);
           await bridge.request(METHODS.navReset, {
             name: fullPath,
             params: {
@@ -176,6 +214,9 @@ function useStackNavigation() {
 
     // 네이티브 환경 — history.state에 _params 또는 query에서 읽기
     if (isNative) {
+      const txId = new URLSearchParams(window.location.search).get('_txId') ?? state?._txId;
+      const pending = txId ? takeNativeParams(txId) : null;
+      if (pending) return pending as T;
       if (state?._params) {
         return state._params as T;
       }

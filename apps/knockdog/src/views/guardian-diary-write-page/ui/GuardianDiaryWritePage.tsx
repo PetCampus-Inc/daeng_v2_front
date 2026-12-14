@@ -13,6 +13,7 @@ import { formatDateKey, startOfDay } from '@shared/lib/calendar-date';
 import { buildDiaryGenerateTarget } from '@shared/lib/diary-write/buildDiaryWriteTarget';
 import { DIARY_WALK_MISSION_SCHEMA } from '@shared/lib/diary-write/diaryGenerateDraft';
 import { openUnsavedExitDialog } from '@shared/lib/openUnsavedExitDialog';
+import { ACTION_SPINNER_DELAY_MS, ActionLoadingOverlay } from '@shared/ui/loading-spinner';
 import { toast } from '@shared/ui/toast';
 
 import {
@@ -203,7 +204,7 @@ function GuardianDiaryWritePage() {
         importedMission={importedMission}
         onRemoveMission={() => setIsMissionExcluded(true)}
         isSubmitDisabled={isCreating || (isFromWalkMission && !missionDraft)}
-        isImportVisible={isDiaryImportVisible({
+        isImportVisible={!isFromWalkMission && isDiaryImportVisible({
           hasNotice,
           isImported,
           isImportDismissed,
@@ -227,6 +228,7 @@ function GuardianDiaryWritePage() {
         onAddToDiary={handleApplyImport}
         onCreateDiary={() => handleCreateDiary(true)}
       />
+      <ActionLoadingOverlay isPending={isCreating} delayMs={ACTION_SPINNER_DELAY_MS} />
     </>
   );
 }
