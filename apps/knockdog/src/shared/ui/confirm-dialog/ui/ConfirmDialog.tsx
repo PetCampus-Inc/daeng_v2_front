@@ -32,6 +32,7 @@ interface ConfirmDialogBaseProps {
   closeOnOutside?: boolean;
   overlayClassName?: string;
   onClose: () => void;
+  onCancel?: () => void;
   /** 확인을 누르면 불린다. 모달은 저절로 닫히지 않으므로 부른 쪽이 닫고 할 일을 시작한다 */
   onConfirm: () => void;
 }
@@ -58,6 +59,7 @@ const ConfirmDialog = ({
   closeOnOutside = false,
   overlayClassName,
   onClose,
+  onCancel,
   onConfirm,
 }: ConfirmDialogProps) => {
   const contentRef = useRef<HTMLDivElement>(null);
@@ -118,7 +120,10 @@ const ConfirmDialog = ({
           )}
         >
           {cancelLabel ? (
-            <AlertDialogCancel className={BUTTON_CLASS_NAME}>
+            <AlertDialogCancel
+              className={BUTTON_CLASS_NAME}
+              onClick={onCancel ? (event) => { event.preventDefault(); onCancel(); } : undefined}
+            >
               {cancelLabel}
             </AlertDialogCancel>
           ) : null}

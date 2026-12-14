@@ -15,11 +15,13 @@ import {
   type DiaryDateStatus,
   type DiaryMonthDay,
 } from '@entities/guardian-diary';
+import { walkMissionKeys } from '@entities/walk-mission';
 import { formatDateKey } from '@shared/lib/calendar-date';
 import { openConfirmDialog, useNativeBackHandler, useStackNavigation, useTabNavigation } from '@shared/lib/bridge';
 import { isNativeWebView } from '@shared/lib/device';
 import { markDiaryRemoved, readDiaryRecord, removeDiaryRecord, saveDiaryRecord } from '@shared/lib/diary-write/diaryRecord';
 import { syncWebViewQuery } from '@shared/lib/sync-webview-query';
+import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 import { toast } from '@shared/ui/toast';
 
 import {
@@ -51,9 +53,9 @@ function GuardianDiaryDetailPage() {
   const petId = searchParams.get('petId');
   const diaryIdFromQuery = searchParams.get('diaryId');
   const isFromDiaryTab = searchParams.get('fromDiaryTab') === 'true';
-  const { data: dateStatus } = useGuardianDiaryDateQuery({ petId, date: dateKey, enabled: !diaryIdFromQuery });
+  const { data: dateStatus, isFetching: isDateFetching } = useGuardianDiaryDateQuery({ petId, date: dateKey, enabled: !diaryIdFromQuery });
   const diaryId = diaryIdFromQuery || dateStatus?.diary?.id || null;
-  const { data: detail } = useGuardianDiaryDetailQuery({ diaryId });
+  const { data: detail, isFetching: isDetailFetching } = useGuardianDiaryDetailQuery({ diaryId });
   const record = useMemo(() => readDiaryRecord(dateKey, petId), [dateKey, petId]);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -104,6 +106,8 @@ function GuardianDiaryDetailPage() {
     isMutatingRef.current = true;
     try {
       await deleteGuardianDiary(diaryId);
+      void queryClient.invalidateQueries({ queryKey: walkMissionKeys.all });
+      syncWebViewQuery.invalidate(walkMissionKeys.all);
       try {
         removeDiaryRecord(dateKey, detail?.petId ?? record?.petId ?? petId);
       } catch {
@@ -185,7 +189,10 @@ function GuardianDiaryDetailPage() {
       } catch {
         // 서버 수정은 끝났고, 이 화면의 임시 기록만 실패한 경우다.
       }
-      queryClient.setQueryData(guardianDiaryDetailQueryKey(diaryId), updated);
+      queryClient.setQueryData<typeof updated>(guardianDiaryDetailQueryKey(diaryId), (previous) => ({
+        ...updated,
+        walkMission: updated.walkMission === undefined ? previous?.walkMission : updated.walkMission,
+      }));
       refreshDiaryQueries(updated.petId, diaryId);
       if (updated.petId) syncWebViewQuery.invalidate(['guardianDiaryDate', updated.petId, dateKey]);
       if (bodyRef.current === nextBody) {
@@ -200,11 +207,16 @@ function GuardianDiaryDetailPage() {
     }
   }
 
+  if (!detail && !record && (isDateFetching || isDetailFetching)) {
+    return <DelayedLoadingSpinner isLoading layout='content' />;
+  }
+
   return (
     <GuardianDiaryDetailForm
       dateLabel={formatDiaryDetailDate(date)}
       photos={photos}
       body={shownBody}
+      walkMission={detail?.walkMission ? [detail.walkMission.title, detail.walkMission.description] : undefined}
       isEditing={isEditing}
       isMenuOpen={isMenuOpen}
       isDeleteOpen={isDeleteOpen}

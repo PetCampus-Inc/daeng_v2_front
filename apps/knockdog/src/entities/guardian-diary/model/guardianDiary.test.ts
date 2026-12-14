@@ -85,6 +85,7 @@ describe('보호자 일기 API', () => {
     expect(detail.id).toBe('9');
     expect(detail.petId).toBe('2');
     expect(detail.photos).toEqual(['https://example.com/first.jpg', 'https://example.com/second.jpg']);
+    expect(detail.walkMission).toBeUndefined();
   });
 
   test('저장 시각이 배열이어도 상세로 읽는다', () => {

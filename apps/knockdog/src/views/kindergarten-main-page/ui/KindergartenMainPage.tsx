@@ -37,6 +37,7 @@ import {
 import { getSearchCriteria } from '@features/kindergarten-map/api/searchQueries';
 import { toBoundsSnapshot } from '@features/kindergarten-map/lib/bounds';
 import type { FilterOption, KindergartenListItem } from '@entities/kindergarten';
+import { usePetListQuery } from '@entities/pet';
 import { getLocationPermission, isEqualCoord, requestLocationPermission, useBottomSheetSnapIndex } from '@shared/lib';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { useBasePointType, useWebBottomNavStore } from '@shared/store';
@@ -50,6 +51,8 @@ import {
 } from '@shared/lib/bridge';
 import { isNativeWebView } from '@shared/lib/device';
 import { toast } from '@shared/ui/toast';
+
+import { WalkMissionEntry } from './WalkMissionEntry';
 
 export default function KindergartenMainPage() {
   return (
@@ -81,6 +84,7 @@ function KindergartenMainPageContent() {
   const { isOnlyBookmarked, toggleBookmarked } = useDisplayFilterContext();
   const isSearchResult = !isOnlyBookmarked && (searchParams.get('searchResult') === '1' || !!searchParams.get('query'));
   const isFilterBottomSheetOpen = useWebBottomNavStore((state) => state.isFilterBottomSheetOpen);
+  const { data: petList } = usePetListQuery();
 
   const { searchList, exact, isFilterActive } = useFilteredSearchList();
   const pinGroups = useMemo(() => groupKindergartenPins(searchList, exact), [searchList, exact]);
@@ -177,6 +181,8 @@ function KindergartenMainPageContent() {
     const searchCenter = getMapCenter({ center: committedState.searchCenter ?? searchState.center });
     return !!liveState.center && !isEqualCoord(searchCenter, liveState.center);
   }, [liveState, committedState.searchCenter, searchState.center, searchState.zoom]);
+  const canShowMission =
+    Boolean(petList?.data?.length) && !isOnlyBookmarked && !shouldShowRefresh && !mapSheet;
 
   /**
    * 재검색 핸들러
@@ -295,6 +301,7 @@ function KindergartenMainPageContent() {
                   <div className='text-text-tertiary body1-medium flex-1'>업체 또는 주소를 검색하세요</div>
                 </div>
               </Link>
+              <WalkMissionEntry isVisible={canShowMission} />
             </div>
           </div>
         )

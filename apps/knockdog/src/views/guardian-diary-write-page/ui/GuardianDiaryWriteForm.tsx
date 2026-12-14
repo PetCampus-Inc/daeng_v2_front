@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { ActionButton, DiaryImportBanner, DiaryKindergartenNote, DiaryPhotoAdd, DiaryTopBar } from '@knockdog/ui';
 import { formatDogName } from '@knockdog/ui/lib';
 
+import { DiaryWalkMissionCard } from '@entities/walk-mission';
+
 import {
   DIARY_PHOTO_LIMIT,
   DIARY_PROMPT_INTERVAL_MS,
@@ -22,6 +24,9 @@ interface GuardianDiaryWriteFormProps {
   isTextRequired: boolean;
   isImportVisible: boolean;
   importedNotice?: DiaryWriteNotice | null;
+  importedMission?: readonly [string, string] | null;
+  onRemoveMission?: () => void;
+  isSubmitDisabled?: boolean;
   onAddPhoto: () => void;
   onRemovePhoto: (id: string) => void;
   onTextChange: (value: string) => void;
@@ -123,6 +128,9 @@ function GuardianDiaryWriteForm({
   isTextRequired,
   isImportVisible,
   importedNotice = null,
+  importedMission = null,
+  onRemoveMission,
+  isSubmitDisabled = false,
   onAddPhoto,
   onRemovePhoto,
   onTextChange,
@@ -192,9 +200,10 @@ function GuardianDiaryWriteForm({
             <DiaryKindergartenNote date={importedNotice.date} body={importedNotice.body} onRemove={onRemoveNotice} />
           </section>
         ) : null}
+        {importedMission && <DiaryWalkMissionCard mission={importedMission} onRemove={onRemoveMission} />}
       </div>
       <div className='px-x4 pt-x4 pb-x4'>
-        <ActionButton type='button' variant='primaryFill' size='large' disabled={!canSubmit} onClick={onSubmit}>
+        <ActionButton type='button' variant='primaryFill' size='large' disabled={!canSubmit || isSubmitDisabled} onClick={onSubmit}>
           일기 만들기
         </ActionButton>
       </div>
