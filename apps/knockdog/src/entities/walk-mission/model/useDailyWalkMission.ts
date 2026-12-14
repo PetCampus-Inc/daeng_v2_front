@@ -95,10 +95,8 @@ const useDailyWalkMission = (enabled = true) => {
       clearAttempt();
       await applyState(state);
     } catch (error) {
-      if (error instanceof ApiError && (
-        (error.status >= 400 && error.status < 500 && error.status !== 408)
-        || String(error.code) === 'WALK_MISSION-503-1'
-      )) {
+      const code = error instanceof ApiError ? String(error.code) : null;
+      if (code === 'WALK_MISSION-409-1' || code === 'WALK_MISSION-429-1') {
         clearAttempt();
         void refresh();
       }

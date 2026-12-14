@@ -194,7 +194,7 @@ interface DiaryDetail {
   body: string;
   photos: string[];
   isEdited: boolean;
-  walkMission: { title: string; description: string } | null;
+  walkMission?: { title: string; description: string } | null;
 }
 
 interface DiaryMonthDay {
@@ -214,7 +214,7 @@ function toDiaryDetail(dto: z.infer<typeof diaryDetailSchema>): DiaryDetail {
     body: dto.body,
     photos,
     isEdited: dto.edited,
-    walkMission: dto.walkMission ?? null,
+    walkMission: dto.walkMission,
   };
 }
 

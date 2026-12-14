@@ -8,7 +8,7 @@ import { useUserStore } from '@entities/user';
 import { useGuardianSelectedPet } from '@views/guardian-kindergarten-page/model/useGuardianSelectedPet';
 import { useGuardianSelectedPetStore } from '@views/guardian-kindergarten-page/model/useGuardianSelectedPetStore';
 import { useGuardianCalendarDay } from '@views/guardian-kindergarten-page/model/useGuardianCalendarDay';
-import { useNativeBackHandler, useStackNavigation } from '@shared/lib/bridge';
+import { useNativeBackHandler, useStackNavigation, waitForNavParams } from '@shared/lib/bridge';
 import { formatDateKey, startOfDay } from '@shared/lib/calendar-date';
 import { buildDiaryGenerateTarget } from '@shared/lib/diary-write/buildDiaryWriteTarget';
 import { DIARY_WALK_MISSION_SCHEMA } from '@shared/lib/diary-write/diaryGenerateDraft';
@@ -72,27 +72,33 @@ function GuardianDiaryWritePage() {
 
   useEffect(() => {
     if (!isFromWalkMission || !userId) return;
-    const params = getParams<{ walkMission?: unknown }>();
     const storageKey = transactionId ? `walk-mission-writer:${userId}:${transactionId}` : null;
-    let value = params?.walkMission;
-    try {
-      if (!value && storageKey) value = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null');
-    } catch {
-      // A browser can restrict session storage.
-    }
-    const parsed = DIARY_WALK_MISSION_SCHEMA.safeParse(value);
-    if (!parsed.success || parsed.data.date !== requestedDate) return;
-    const draft = parsed.data;
-    try {
-      if (storageKey) sessionStorage.setItem(storageKey, JSON.stringify(draft));
-    } catch {
-      // The mounted editor retains its snapshot in state.
-    }
-    setMissionDraft(draft);
-    setPhotos((current) => {
-      if (current.some((photo) => photo.id === draft.photoKey)) return current;
-      return [{ id: draft.photoKey, src: draft.photoUrl, tempKey: draft.photoKey }, ...current].slice(0, DIARY_PHOTO_LIMIT);
-    });
+    return waitForNavParams(
+      () => {
+        const value = getParams<{ walkMission?: unknown }>()?.walkMission;
+        if (value != null) return value;
+        try {
+          return storageKey ? JSON.parse(sessionStorage.getItem(storageKey) ?? 'null') : null;
+        } catch {
+          return null;
+        }
+      },
+      (value) => {
+        const parsed = DIARY_WALK_MISSION_SCHEMA.safeParse(value);
+        if (!parsed.success || parsed.data.date !== requestedDate) return;
+        const draft = parsed.data;
+        try {
+          if (storageKey) sessionStorage.setItem(storageKey, JSON.stringify(draft));
+        } catch {
+          // The mounted editor retains its snapshot in state.
+        }
+        setMissionDraft(draft);
+        setPhotos((current) => {
+          if (current.some((photo) => photo.id === draft.photoKey)) return current;
+          return [{ id: draft.photoKey, src: draft.photoUrl, tempKey: draft.photoKey }, ...current].slice(0, DIARY_PHOTO_LIMIT);
+        });
+      }
+    );
   }, [getParams, isFromWalkMission, requestedDate, transactionId, userId]);
 
   useEffect(() => {

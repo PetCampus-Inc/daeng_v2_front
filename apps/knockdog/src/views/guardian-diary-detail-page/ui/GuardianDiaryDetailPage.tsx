@@ -189,7 +189,10 @@ function GuardianDiaryDetailPage() {
       } catch {
         // 서버 수정은 끝났고, 이 화면의 임시 기록만 실패한 경우다.
       }
-      queryClient.setQueryData(guardianDiaryDetailQueryKey(diaryId), updated);
+      queryClient.setQueryData<typeof updated>(guardianDiaryDetailQueryKey(diaryId), (previous) => ({
+        ...updated,
+        walkMission: updated.walkMission === undefined ? previous?.walkMission : updated.walkMission,
+      }));
       refreshDiaryQueries(updated.petId, diaryId);
       if (updated.petId) syncWebViewQuery.invalidate(['guardianDiaryDate', updated.petId, dateKey]);
       if (bodyRef.current === nextBody) {

@@ -47,7 +47,8 @@ const WalkMissionCertificationPage = () => {
     () => {
       if (isPhotoSourceOpen) setIsPhotoSourceOpen(false);
       else if (!isBusy) setIsExitDialogOpen((isOpen) => !isOpen);
-    }
+    },
+    { immediate: true }
   );
 
   const handleBack = () => {

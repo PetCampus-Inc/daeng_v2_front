@@ -1,7 +1,7 @@
 import { METHODS } from '@knockdog/bridge-core';
 
 import { postWalkMissionPhotoUrl } from '@entities/walk-mission';
-import { fetchWithUploadTimeout } from '@shared/api';
+import { API_TIMEOUT_MS, fetchWithUploadTimeout } from '@shared/api';
 import { getBridgeInstance } from '@shared/lib/bridge';
 import type { WebImageAsset } from '@shared/lib/media';
 
@@ -30,7 +30,11 @@ const uploadWalkMissionPhoto = async (asset: WebImageAsset) => {
   } else {
     const bridge = getBridgeInstance();
     if (!bridge || !asset.uri) throw new Error('Missing walk mission photo');
-    await bridge.request(METHODS.putFileToPresignedUrl, { uri: asset.uri, uploadUrl, contentType: params.contentType });
+    await bridge.request(
+      METHODS.putFileToPresignedUrl,
+      { uri: asset.uri, uploadUrl, contentType: params.contentType },
+      { timeoutMs: API_TIMEOUT_MS.upload }
+    );
   }
   return photoKey;
 };
