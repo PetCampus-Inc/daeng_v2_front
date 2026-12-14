@@ -162,6 +162,7 @@ const diaryDetailSchema = z.object({
   edited: z.boolean(),
   savedAt: z.unknown().optional(),
   modifiedAt: z.unknown().optional(),
+  walkMission: z.object({ title: z.string(), description: z.string() }).nullish(),
 });
 
 const diaryDetailResponseSchema = z.object({
@@ -193,6 +194,7 @@ interface DiaryDetail {
   body: string;
   photos: string[];
   isEdited: boolean;
+  walkMission: { title: string; description: string } | null;
 }
 
 interface DiaryMonthDay {
@@ -212,6 +214,7 @@ function toDiaryDetail(dto: z.infer<typeof diaryDetailSchema>): DiaryDetail {
     body: dto.body,
     photos,
     isEdited: dto.edited,
+    walkMission: dto.walkMission ?? null,
   };
 }
 

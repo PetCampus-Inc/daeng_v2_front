@@ -4,14 +4,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 
 import { useGuardianDiaryDateQuery } from '@entities/guardian-diary';
-import { useDailyWalkMission } from '@entities/walk-mission';
+import { useUserStore } from '@entities/user';
 import { useGuardianSelectedPet } from '@views/guardian-kindergarten-page/model/useGuardianSelectedPet';
 import { useGuardianSelectedPetStore } from '@views/guardian-kindergarten-page/model/useGuardianSelectedPetStore';
 import { useGuardianCalendarDay } from '@views/guardian-kindergarten-page/model/useGuardianCalendarDay';
 import { useNativeBackHandler, useStackNavigation } from '@shared/lib/bridge';
 import { formatDateKey, startOfDay } from '@shared/lib/calendar-date';
 import { buildDiaryGenerateTarget } from '@shared/lib/diary-write/buildDiaryWriteTarget';
-import { getPreviewImage } from '@shared/lib/media';
+import { DIARY_WALK_MISSION_SCHEMA } from '@shared/lib/diary-write/diaryGenerateDraft';
 import { openUnsavedExitDialog } from '@shared/lib/openUnsavedExitDialog';
 import { toast } from '@shared/ui/toast';
 
@@ -25,28 +25,30 @@ import {
   type DiaryWritePhoto,
 } from '../lib/diaryWriteForm';
 import { useDiaryPhotoPick } from '../model/useDiaryPhotoPick';
-import { uploadDiaryPhotoFiles } from '../lib/uploadDiaryPhotoFile';
 import { DiaryNoticeImportSheet } from './DiaryNoticeImportSheet';
 import { GuardianDiaryWriteForm } from './GuardianDiaryWriteForm';
 
 function GuardianDiaryWritePage() {
   const searchParams = useSearchParams();
-  const { back, push } = useStackNavigation();
+  const { back, push, getParams } = useStackNavigation();
+  const userId = useUserStore((state) => state.user?.userId);
   const { selectedPet, pets } = useGuardianSelectedPet();
-  const mission = useDailyWalkMission();
   const isFromWalkMission = searchParams.get('from') === 'walk-mission';
+  const transactionId = searchParams.get('_txId');
+  const requestedDate = searchParams.get('date');
+  const [missionDraft, setMissionDraft] = useState<ReturnType<typeof DIARY_WALK_MISSION_SCHEMA.parse>>();
   const requestedPetId = searchParams.get('petId');
   const diaryPet = isFromWalkMission
     ? pets.find((pet) => String(pet.id) === requestedPetId)
     : selectedPet;
   const [isMissionExcluded, setIsMissionExcluded] = useState(false);
-  const missionPhotoKey = isFromWalkMission ? mission.photoKey : null;
-  const importedMission = missionPhotoKey && !isMissionExcluded ? mission.confirmed : null;
-  const hasLoadedMissionPhoto = useRef(false);
+  const importedMission = missionDraft && !isMissionExcluded
+    ? [missionDraft.title, missionDraft.description] as const
+    : null;
   const isCreatingRef = useRef(false);
   const [isCreating, setIsCreating] = useState(false);
   const storePetId = useGuardianSelectedPetStore((state) => state.selectedPetId);
-  const date = useMemo(() => parseDiaryDate(searchParams.get('date')) ?? startOfDay(new Date()), [searchParams]);
+  const date = useMemo(() => parseDiaryDate(missionDraft?.date ?? searchParams.get('date')) ?? startOfDay(new Date()), [missionDraft?.date, searchParams]);
   const dateKey = formatDateKey(date);
   const schoolId = searchParams.get('schoolId');
   const petId = diaryPet?.id ?? requestedPetId;
@@ -54,7 +56,7 @@ function GuardianDiaryWritePage() {
   const { dailyNotice } = useGuardianCalendarDay({
     selectedDate: date,
     schoolId,
-    petId: storePetId,
+    petId: isFromWalkMission ? petId : storePetId,
   });
   const opensWithNotice = isDiaryOpenedFromNotice(searchParams.get('from'));
   const hasClearedNoticeRef = useRef(false);
@@ -68,21 +70,29 @@ function GuardianDiaryWritePage() {
   const hasNotice = dateStatus ? Boolean(dateStatus.attendance) : hasMockArrivedNotice(date) || Boolean(dailyNotice);
 
   useEffect(() => {
-    if (!missionPhotoKey || hasLoadedMissionPhoto.current) return;
-    let isCurrent = true;
-    void getPreviewImage(missionPhotoKey).then(({ data }) => {
-      if (!isCurrent) return;
-      if (!data?.preSignedUrl) throw new Error('Missing mission photo');
-      const src = data.preSignedUrl;
-      hasLoadedMissionPhoto.current = true;
-      setPhotos((current) => [{ id: missionPhotoKey, src }, ...current].slice(0, DIARY_PHOTO_LIMIT));
-    }).catch(() => {
-      if (isCurrent) toast({ title: '미션 인증 사진을 불러오지 못했어요.' });
+    if (!isFromWalkMission || !userId) return;
+    const params = getParams<{ walkMission?: unknown }>();
+    const storageKey = transactionId ? `walk-mission-writer:${userId}:${transactionId}` : null;
+    let value = params?.walkMission;
+    try {
+      if (!value && storageKey) value = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null');
+    } catch {
+      // A browser can restrict session storage.
+    }
+    const parsed = DIARY_WALK_MISSION_SCHEMA.safeParse(value);
+    if (!parsed.success || parsed.data.date !== requestedDate) return;
+    const draft = parsed.data;
+    try {
+      if (storageKey) sessionStorage.setItem(storageKey, JSON.stringify(draft));
+    } catch {
+      // The mounted editor retains its snapshot in state.
+    }
+    setMissionDraft(draft);
+    setPhotos((current) => {
+      if (current.some((photo) => photo.id === draft.photoKey)) return current;
+      return [{ id: draft.photoKey, src: draft.photoUrl, tempKey: draft.photoKey }, ...current].slice(0, DIARY_PHOTO_LIMIT);
     });
-    return () => {
-      isCurrent = false;
-    };
-  }, [missionPhotoKey]);
+  }, [getParams, isFromWalkMission, requestedDate, transactionId, userId]);
 
   useEffect(() => {
     if (!opensWithNotice || hasClearedNoticeRef.current) return;
@@ -147,35 +157,21 @@ function GuardianDiaryWritePage() {
   async function handleCreateDiary(includeNotice?: boolean) {
     if (isCreatingRef.current) return;
     const withNotice = includeNotice === true || isImported;
-    if (isFromWalkMission && (!photos.length || (!text.trim() && !(withNotice && noticeBody)))) return;
+    const attendanceRecordId = withNotice ? (dateStatus?.attendance?.id ?? null) : null;
+    if (isFromWalkMission && (!missionDraft || !photos.length || (!text.trim() && !attendanceRecordId))) return;
     setIsImportSheetOpen(false);
     isCreatingRef.current = true;
+    setIsCreating(true);
     try {
-      const missionPhoto = photos.find((photo) => photo.id === missionPhotoKey);
-      let draftPhotos = photos;
-      if (missionPhoto) {
-        setIsCreating(true);
-        const response = await fetch(missionPhoto.src);
-        if (!response.ok) throw new Error('Unable to load mission photo');
-        const blob = await response.blob();
-        const file = new File([blob], blob.type === 'image/png' ? 'walk-mission.png' : 'walk-mission.jpg', { type: blob.type });
-        const { photos: uploaded } = await uploadDiaryPhotoFiles([
-          { file, uri: missionPhoto.src, preSignedUrl: missionPhoto.src, key: missionPhoto.id },
-        ]);
-        if (!uploaded[0]) throw new Error('Unable to attach mission photo');
-        const tempKey = uploaded[0].tempKey;
-        draftPhotos = photos.map((photo) => photo === missionPhoto ? { ...photo, tempKey } : photo);
-      }
-      const missionText = importedMission ? `오늘의 산책 미션: ${importedMission[0]}\n${importedMission[1]}` : '';
       const draft = {
         date: dateKey,
         dogName: diaryPet?.name || '강아지',
         petId,
-        photos: draftPhotos.map((photo) => photo.src),
-        photoKeys: draftPhotos.flatMap((photo) => (photo.tempKey ? [photo.tempKey] : [])),
-        text: [text.trim(), missionText].filter(Boolean).join('\n\n'),
-        ...(importedMission ? { walkMission: importedMission } : {}),
-        attendanceRecordId: withNotice ? (dateStatus?.attendance?.id ?? null) : null,
+        photos: photos.map((photo) => photo.src),
+        photoKeys: photos.flatMap((photo) => (photo.tempKey ? [photo.tempKey] : [])),
+        text: text.trim(),
+        ...(importedMission ? { walkMissionId: missionDraft?.walkMissionId } : {}),
+        attendanceRecordId,
       };
       await push({
         ...buildDiaryGenerateTarget({ date, schoolId, petId }),
@@ -203,10 +199,10 @@ function GuardianDiaryWritePage() {
         dogName={diaryPet?.name || '강아지'}
         photos={photos}
         text={text}
-        isTextRequired={!importedNotice}
+        isTextRequired={isFromWalkMission ? !(importedNotice && dateStatus?.attendance?.id) : !importedNotice}
         importedMission={importedMission}
         onRemoveMission={() => setIsMissionExcluded(true)}
-        isSubmitDisabled={isCreating}
+        isSubmitDisabled={isCreating || (isFromWalkMission && !missionDraft)}
         isImportVisible={isDiaryImportVisible({
           hasNotice,
           isImported,

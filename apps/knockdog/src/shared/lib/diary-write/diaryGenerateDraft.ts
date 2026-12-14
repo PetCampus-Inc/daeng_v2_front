@@ -1,8 +1,15 @@
 import { z } from 'zod';
 
 const DIARY_GENERATE_DRAFT_KEY = 'diary-generate-draft';
-const DIARY_WALK_MISSION_SCHEMA = z.tuple([z.string().min(1), z.string()]);
-type DiaryWalkMission = z.infer<typeof DIARY_WALK_MISSION_SCHEMA>;
+const WALK_MISSION_ID_SCHEMA = z.number().int().positive();
+const DIARY_WALK_MISSION_SCHEMA = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  walkMissionId: WALK_MISSION_ID_SCHEMA,
+  title: z.string().min(1),
+  description: z.string(),
+  photoKey: z.string().min(1),
+  photoUrl: z.string().url(),
+});
 
 const DIARY_DRAFT_SCHEMA = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -11,7 +18,7 @@ const DIARY_DRAFT_SCHEMA = z.object({
   photos: z.array(z.string()),
   photoKeys: z.array(z.string()).default([]),
   text: z.string().default(''),
-  walkMission: DIARY_WALK_MISSION_SCHEMA.optional(),
+  walkMissionId: WALK_MISSION_ID_SCHEMA.optional(),
   attendanceRecordId: z
     .union([z.string(), z.number()])
     .nullable()
@@ -31,7 +38,7 @@ interface DiaryGenerateDraft {
   photos: string[];
   photoKeys?: string[];
   text?: string;
-  walkMission?: DiaryWalkMission;
+  walkMissionId?: number;
   attendanceRecordId?: string | null;
 }
 
@@ -55,7 +62,7 @@ function readDiaryGenerateDraft(): DiaryGenerateDraft | null {
       photos: draft.photos.filter((photo) => typeof photo === 'string'),
       photoKeys: Array.isArray(draft.photoKeys) ? draft.photoKeys.filter((key) => typeof key === 'string') : [],
       text: typeof draft.text === 'string' ? draft.text : '',
-      walkMission: DIARY_WALK_MISSION_SCHEMA.safeParse(draft.walkMission).data,
+      walkMissionId: WALK_MISSION_ID_SCHEMA.safeParse(draft.walkMissionId).data,
       attendanceRecordId: draft.attendanceRecordId ? String(draft.attendanceRecordId) : null,
     };
   } catch {
@@ -64,4 +71,4 @@ function readDiaryGenerateDraft(): DiaryGenerateDraft | null {
 }
 
 export { DIARY_WALK_MISSION_SCHEMA, readDiaryGenerateDraft, saveDiaryGenerateDraft, parseDiaryGenerateDraft };
-export type { DiaryGenerateDraft, DiaryWalkMission };
+export type { DiaryGenerateDraft };

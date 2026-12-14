@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -15,8 +15,7 @@ import {
   type DiaryDateStatus,
   type DiaryMonthDay,
 } from '@entities/guardian-diary';
-import { useUserStore } from '@entities/user';
-import { readDiaryWalkMission, removeDiaryWalkMission } from '@entities/walk-mission';
+import { walkMissionKeys } from '@entities/walk-mission';
 import { formatDateKey } from '@shared/lib/calendar-date';
 import { openConfirmDialog, useNativeBackHandler, useStackNavigation, useTabNavigation } from '@shared/lib/bridge';
 import { isNativeWebView } from '@shared/lib/device';
@@ -45,7 +44,6 @@ const DIARY_DELETE_FAIL = '일기를 삭제하지 못했어요. 잠시 후 다�
 function GuardianDiaryDetailPage() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const userId = useUserStore((state) => state.user?.userId);
   const isMutatingRef = useRef(false);
   const { back } = useStackNavigation();
   const { navigateToTab } = useTabNavigation();
@@ -57,10 +55,6 @@ function GuardianDiaryDetailPage() {
   const { data: dateStatus } = useGuardianDiaryDateQuery({ petId, date: dateKey, enabled: !diaryIdFromQuery });
   const diaryId = diaryIdFromQuery || dateStatus?.diary?.id || null;
   const { data: detail } = useGuardianDiaryDetailQuery({ diaryId });
-  const [walkMission, setWalkMission] = useState<ReturnType<typeof readDiaryWalkMission>>();
-  useEffect(() => {
-    setWalkMission(userId && diaryId ? readDiaryWalkMission(userId, diaryId) : undefined);
-  }, [userId, diaryId]);
   const record = useMemo(() => readDiaryRecord(dateKey, petId), [dateKey, petId]);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -111,8 +105,9 @@ function GuardianDiaryDetailPage() {
     isMutatingRef.current = true;
     try {
       await deleteGuardianDiary(diaryId);
+      void queryClient.invalidateQueries({ queryKey: walkMissionKeys.all });
+      syncWebViewQuery.invalidate(walkMissionKeys.all);
       try {
-        if (userId) removeDiaryWalkMission(userId, diaryId);
         removeDiaryRecord(dateKey, detail?.petId ?? record?.petId ?? petId);
       } catch {
         // 서버 삭제는 끝났고, 이 화면의 임시 기록만 실패한 경우다.
@@ -213,7 +208,7 @@ function GuardianDiaryDetailPage() {
       dateLabel={formatDiaryDetailDate(date)}
       photos={photos}
       body={shownBody}
-      walkMission={walkMission}
+      walkMission={detail?.walkMission ? [detail.walkMission.title, detail.walkMission.description] : undefined}
       isEditing={isEditing}
       isMenuOpen={isMenuOpen}
       isDeleteOpen={isDeleteOpen}

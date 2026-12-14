@@ -10,13 +10,14 @@ import {
   postDiaryGeneration,
   postDiarySave,
 } from '@entities/guardian-diary';
-import { useUserStore } from '@entities/user';
-import { saveDiaryWalkMission } from '@entities/walk-mission';
+import { walkMissionKeys } from '@entities/walk-mission';
+import { ApiError } from '@shared/api';
 import { openConfirmDialog, useStackNavigation, useTabNavigation } from '@shared/lib/bridge';
 import { formatDateKey } from '@shared/lib/calendar-date';
 import { buildDiaryDetailTarget } from '@shared/lib/diary-write/buildDiaryWriteTarget';
 import { parseDiaryGenerateDraft, type DiaryGenerateDraft } from '@shared/lib/diary-write/diaryGenerateDraft';
 import { clearDiaryRemoved, saveDiaryHomeReturn, saveDiaryRecord } from '@shared/lib/diary-write/diaryRecord';
+import { syncWebViewQuery } from '@shared/lib/sync-webview-query';
 import { toast } from '@shared/ui/toast';
 
 import {
@@ -40,7 +41,6 @@ function parseGenerateDate(value: string | null) {
 function GuardianDiaryGeneratePage() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const userId = useUserStore((state) => state.user?.userId);
   const { back, push, getParams } = useStackNavigation();
   const { navigateToTab } = useTabNavigation();
   const [draft, setDraft] = useState<DiaryGenerateDraft | null>(null);
@@ -89,6 +89,7 @@ function GuardianDiaryGeneratePage() {
           photoKeys: draft?.photoKeys ?? [],
           text: draft?.text,
           attendanceRecordId: draft?.attendanceRecordId,
+          walkMissionId: draft?.walkMissionId,
         }),
       };
       generationRef.current = current;
@@ -102,9 +103,16 @@ function GuardianDiaryGeneratePage() {
         setBody(generation.body);
         setStatus('done');
         void queryClient.invalidateQueries({ queryKey: guardianDiaryDateQueryKey(petId, dateKey) });
+        void queryClient.invalidateQueries({ queryKey: walkMissionKeys.all });
+        syncWebViewQuery.invalidate(walkMissionKeys.all);
       })
-      .catch(() => {
-        if (!ignore) setStatus('error');
+      .catch((error: unknown) => {
+        if (ignore) return;
+        setStatus('error');
+        if (!(error instanceof ApiError)) return;
+        const code = String(error.code);
+        if (code === 'DIARY-400-4') toast({ title: '알림장을 추가하거나 오늘 하루를 입력해 주세요.' });
+        if (code === 'DIARY-400-5') toast({ title: '이 날짜에는 산책 미션을 일기 재료로 사용할 수 없어요.' });
       });
 
     return () => {
@@ -191,13 +199,8 @@ function GuardianDiaryGeneratePage() {
     isSavingRef.current = true;
     try {
       const detail = await postDiarySave({ generationId, body: savedBody });
-      if (draft?.walkMission && userId) {
-        try {
-          saveDiaryWalkMission(userId, detail.id, draft.walkMission);
-        } catch {
-          toast({ title: '일기는 저장했지만 이 기기에 미션 정보를 남기지 못했어요.' });
-        }
-      }
+      void queryClient.invalidateQueries({ queryKey: walkMissionKeys.all });
+      syncWebViewQuery.invalidate(walkMissionKeys.all);
       try {
         clearDiaryRemoved(detail.petId, detail.date);
       } catch {

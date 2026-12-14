@@ -3,43 +3,43 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActionButton } from '@knockdog/ui';
 
-import { useGuardianDiaryDateQuery } from '@entities/guardian-diary';
-import { usePetListQuery } from '@entities/pet';
-import { useDailyWalkMission } from '@entities/walk-mission';
+import { getKstDate, postWalkMissionCompletion, useDailyWalkMission } from '@entities/walk-mission';
+import { ApiError } from '@shared/api';
 import { useNativeBackToClose, useStackNavigation } from '@shared/lib/bridge';
-import { getPreviewImage, uploadPickedAssets, useImagePicker, type WebImageAsset } from '@shared/lib/media';
+import { useImagePicker, type WebImageAsset } from '@shared/lib/media';
 import { useUnsavedBrowserBackGuard } from '@shared/lib/useUnsavedBrowserBackGuard';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { openPhotoPermissionDialog } from '@shared/ui/photo-uploader';
 import { toast } from '@shared/ui/toast';
 
+import { getPhotoUploadParams, uploadWalkMissionPhoto, WALK_MISSION_PHOTO_MAX_BYTES } from '../lib/uploadWalkMissionPhoto';
+
 const CERTIFICATION_PROGRESS_MS = 2000;
-const CERTIFICATION_PHOTO_RESIZE_BYTES = 3 * 1024 * 1024;
 
 const WalkMissionCertificationPage = () => {
   const mission = useDailyWalkMission();
   const { back, push } = useStackNavigation();
   const { pickImage } = useImagePicker();
-  const [photo, setPhoto] = useState<WebImageAsset>();
-  const [previewUrl, setPreviewUrl] = useState<string>();
+  const [selection, setSelection] = useState<{ walkMissionId: number; asset: WebImageAsset }>();
   const [isPicking, setIsPicking] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isExitDialogOpen, setIsExitDialogOpen] = useState(false);
   const [isPhotoSourceOpen, setIsPhotoSourceOpen] = useState(false);
   const isCertifyingRef = useRef(false);
+  const uploadedPhotoRef = useRef<{ walkMissionId: number; photoKey: string } | null>(null);
   const isBusy = isPicking || isUploading;
-  const isComplete = Boolean(mission.photoKey);
-  const date = new Date(mission.day * 86_400_000).toISOString().slice(0, 10);
-  const { data: pets } = usePetListQuery({ enabled: isComplete });
-  const petId = pets?.data?.[0]?.id;
-  const { data: diaryStatus } = useGuardianDiaryDateQuery({ date, petId, enabled: isComplete });
-  const diaryCaption = diaryStatus?.diary
+  const today = mission.data;
+  const photo = selection?.walkMissionId === today?.walkMissionId ? selection?.asset : undefined;
+  const isComplete = today?.status === 'COMPLETED';
+  const confirmedMission = today?.status !== 'NOT_SELECTED' ? today?.mission : null;
+  const petId = today?.pets.find((pet) => !pet.hasDiaryToday)?.petId;
+  const diaryCaption = today?.diaryBlockedReason === 'ALREADY_WRITTEN'
     ? '오늘 작성된 일기가 이미 있어요.'
-    : diaryStatus && diaryStatus.remainingGenerations <= 0
+    : today?.diaryBlockedReason === 'LIMIT_REACHED'
       ? '오늘 일기를 3번 만들어서 오늘은 더 만들지 못해요.'
       : null;
-  const canWriteDiary = Boolean(diaryStatus?.canWrite && !diaryCaption && petId && previewUrl);
+  const canWriteDiary = Boolean(isComplete && !diaryCaption && petId && today?.walkMissionId && today.photoKey && today.photoUrl);
 
   const { releaseAndLeave } = useUnsavedBrowserBackGuard(
     (Boolean(photo) || isUploading) && !isComplete,
@@ -48,19 +48,6 @@ const WalkMissionCertificationPage = () => {
       else if (!isBusy) setIsExitDialogOpen((isOpen) => !isOpen);
     }
   );
-
-  useEffect(() => {
-    if (!mission.photoKey) return;
-    let isCurrent = true;
-    void getPreviewImage(mission.photoKey).then((response) => {
-      if (isCurrent) setPreviewUrl(response.data?.preSignedUrl);
-    }).catch(() => {
-      if (isCurrent) toast({ title: '인증 사진을 불러오지 못했어요.' });
-    });
-    return () => {
-      isCurrent = false;
-    };
-  }, [mission.photoKey]);
 
   const handleBack = () => {
     if (isBusy) return;
@@ -78,15 +65,26 @@ const WalkMissionCertificationPage = () => {
   };
 
   const handleDiaryClick = () => {
-    if (!canWriteDiary) return;
+    if (!canWriteDiary || !today || !confirmedMission) return;
     void push({
       pathname: '/kindergarten/diary/write',
-      query: { date, petId, from: 'walk-mission' },
+      query: { date: today.date, petId, from: 'walk-mission' },
+      params: {
+        walkMission: {
+          date: today.date,
+          walkMissionId: today.walkMissionId,
+          title: confirmedMission.title,
+          description: confirmedMission.description,
+          photoKey: today.photoKey,
+          photoUrl: today.photoUrl,
+        },
+      },
     }).catch(() => toast({ title: '일기 쓰기 화면을 열지 못했어요.' }));
   };
 
   const handlePick = async (source: 'camera' | 'library') => {
-    if (isBusy) return;
+    if (isBusy || !today?.walkMissionId || today.status !== 'IN_PROGRESS') return;
+    const { walkMissionId } = today;
     setIsPhotoSourceOpen(false);
     setIsPicking(true);
     try {
@@ -95,12 +93,18 @@ const WalkMissionCertificationPage = () => {
         skipUpload: true,
         includePreview: true,
         selectionLimit: 1,
-        resizeThresholdBytes: CERTIFICATION_PHOTO_RESIZE_BYTES,
+        resizeThresholdBytes: WALK_MISSION_PHOTO_MAX_BYTES,
+        normalizeToJpeg: true,
       });
       if (selected.cancelled) return;
       const asset = selected.assets?.[0] as WebImageAsset | undefined;
-      if (asset?.uri || asset?.file) setPhoto(asset);
-      else toast({ title: '선택한 사진을 불러오지 못했어요.' });
+      if (asset && (asset.uri || asset.file) && getPhotoUploadParams(asset)) {
+        uploadedPhotoRef.current = null;
+        setSelection({ walkMissionId, asset });
+      } else {
+        if (asset?.uri?.startsWith('blob:')) URL.revokeObjectURL(asset.uri);
+        toast({ title: '3MB 이하 JPG 또는 PNG 사진을 선택해 주세요.' });
+      }
     } catch (error) {
       if (error === 'NO_PERMISSION_LIBRARY' || error === 'NO_PERMISSION_CAMERA') {
         void openPhotoPermissionDialog().catch(() => undefined);
@@ -113,23 +117,27 @@ const WalkMissionCertificationPage = () => {
   };
 
   useEffect(() => () => {
-    if (photo?.uri.startsWith('blob:')) URL.revokeObjectURL(photo.uri);
-  }, [photo]);
+    if (selection?.asset.uri.startsWith('blob:')) URL.revokeObjectURL(selection.asset.uri);
+  }, [selection]);
 
   const handleCertify = async () => {
-    if (!photo || isBusy || isComplete || isCertifyingRef.current) return;
+    if (!photo || isBusy || isComplete || isCertifyingRef.current || !today?.walkMissionId || today.date !== getKstDate()) return;
     isCertifyingRef.current = true;
     setIsExitDialogOpen(false);
     setIsUploading(true);
     try {
-      const [{ uploaded }] = await Promise.all([
-        uploadPickedAssets([photo]),
-        new Promise<void>((resolve) => window.setTimeout(resolve, CERTIFICATION_PROGRESS_MS)),
-      ]);
-      const asset = uploaded[0];
-      if (!asset?.key || !mission.certify(asset.key)) throw new Error('Unable to save mission photo');
-      setPreviewUrl(asset.preSignedUrl);
-    } catch {
+      const progress = new Promise<void>((resolve) => window.setTimeout(resolve, CERTIFICATION_PROGRESS_MS));
+      const existing = uploadedPhotoRef.current;
+      const photoKey = existing?.walkMissionId === today.walkMissionId ? existing.photoKey : await uploadWalkMissionPhoto(photo);
+      uploadedPhotoRef.current = { walkMissionId: today.walkMissionId, photoKey };
+      if (today.date !== getKstDate()) throw new Error('Walk mission date changed');
+      const [completed] = await Promise.all([postWalkMissionCompletion(photoKey), progress]);
+      await mission.applyState(completed);
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 400 || error.status === 409)) {
+        uploadedPhotoRef.current = null;
+        void mission.refresh();
+      }
       toast({ title: '미션을 인증하지 못했어요. 잠시 후 다시 시도해 주세요.' });
     } finally {
       isCertifyingRef.current = false;
@@ -170,7 +178,7 @@ const WalkMissionCertificationPage = () => {
         </button>
         <h1 className='h2-extrabold'>산책 미션 인증</h1>
       </header>
-      {mission.confirmed ? (
+      {confirmedMission ? (
         <>
           <div className='min-h-0 flex-1 overflow-y-auto'>
             {isComplete ? (
@@ -184,11 +192,11 @@ const WalkMissionCertificationPage = () => {
                 </div>
                 <div className='border-line-200 bg-bg-0 flex flex-col items-center gap-4 rounded-3xl border p-5 shadow-sm'>
                   <div className='flex flex-col gap-1'>
-                    <p className='h2-extrabold'>{mission.confirmed[0]}</p>
-                    <p className='body2-regular text-text-secondary'>{mission.confirmed[1]}</p>
+                    <p className='h2-extrabold'>{confirmedMission.title}</p>
+                    <p className='body2-regular text-text-secondary'>{confirmedMission.description}</p>
                   </div>
                   <div className='bg-bg-50 h-[220px] w-full overflow-hidden rounded-2xl'>
-                    {previewUrl && <img className='size-full object-cover' src={previewUrl} alt='미션 인증 사진' />}
+                    {today?.photoUrl && <img className='size-full object-cover' src={today.photoUrl} alt='미션 인증 사진' />}
                   </div>
                 </div>
               </section>
@@ -201,8 +209,8 @@ const WalkMissionCertificationPage = () => {
                   </span>
                 </div>
                 <div className='border-line-200 flex flex-col items-center gap-1 rounded-2xl border p-5 text-center'>
-                  <p className='h2-extrabold'>{mission.confirmed[0]}</p>
-                  <p className='body2-regular text-text-secondary'>{mission.confirmed[1]}</p>
+                  <p className='h2-extrabold'>{confirmedMission.title}</p>
+                  <p className='body2-regular text-text-secondary'>{confirmedMission.description}</p>
                 </div>
               </section>
             )}
@@ -254,7 +262,9 @@ const WalkMissionCertificationPage = () => {
           )}
         </>
       ) : (
-        <p className='body2-regular text-text-secondary p-4'>오늘 확정한 산책 미션이 없어요.</p>
+        <p className='body2-regular text-text-secondary p-4' role='status'>
+          {mission.isPending ? '오늘의 미션을 불러오는 중이에요.' : mission.isError ? '오늘의 미션을 불러오지 못했어요.' : '오늘 확정한 산책 미션이 없어요.'}
+        </p>
       )}
       <BottomSheet.Root open={isPhotoSourceOpen && !isComplete} onOpenChange={setIsPhotoSourceOpen}>
         <BottomSheet.Portal>

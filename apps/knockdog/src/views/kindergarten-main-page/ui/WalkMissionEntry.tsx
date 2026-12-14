@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActionButton } from '@knockdog/ui';
 
 import { useDailyWalkMission } from '@entities/walk-mission';
+import { ApiError } from '@shared/api';
 import { useHideNativeTabBar, useNativeBackHandler, useStackNavigation } from '@shared/lib/bridge';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { toast } from '@shared/ui/toast';
@@ -23,54 +24,62 @@ interface WalkMissionEntryProps {
 }
 
 const WalkMissionEntry = ({ isVisible }: WalkMissionEntryProps) => {
-  const mission = useDailyWalkMission();
+  const mission = useDailyWalkMission(isVisible);
   const { push } = useStackNavigation();
-  const [openDay, setOpenDay] = useState<number | null>(null);
-  const [spinDay, setSpinDay] = useState<number | null>(null);
-  const [rotation, setRotation] = useState(0);
-  const timerRef = useRef<number | undefined>(undefined);
+  const [openDay, setOpenDay] = useState<string | null>(null);
+  const [spinDay, setSpinDay] = useState<string | null>(null);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const operationRef = useRef(false);
   const wheelRef = useRef<HTMLDivElement>(null);
-  const isOpen = openDay === mission.day && !mission.confirmed;
-  const isSpinning = spinDay === mission.day;
-  const result = isSpinning ? null : mission.result;
+  const today = mission.data;
+  const isOpen = openDay === mission.date && today?.status !== 'COMPLETED' && today?.status !== 'IN_PROGRESS';
+  const isSpinning = spinDay === mission.date;
+  const result = isSpinning ? null : today?.mission;
+  const redrawsLeft = today?.remainingRedraws ?? 0;
 
   useHideNativeTabBar(isOpen, { rehideOnTabFocus: true });
-  useNativeBackHandler(() => {}, isOpen && isSpinning);
-  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+  useNativeBackHandler(() => {}, isOpen && (isSpinning || isConfirming));
   useEffect(() => {
     if (!isSpinning || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const animation = wheelRef.current?.animate(
-      [{ transform: 'rotate(0deg)' }, { transform: `rotate(${rotation}deg)` }],
+      [{ transform: 'rotate(0deg)' }, { transform: 'rotate(1110deg)' }],
       { duration: SPIN_DURATION_MS, easing: 'cubic-bezier(0.15, 0.65, 0.2, 1)', fill: 'forwards' }
     );
     return () => animation?.cancel();
-  }, [isSpinning, rotation]);
+  }, [isSpinning]);
 
-  const handleSpin = () => {
-    if (isSpinning) return;
-    const index = mission.draw();
-    if (index === null) {
-      toast({ title: '미션을 뽑지 못했어요. 잠시 후 다시 시도해 주세요.' });
-      return;
-    }
-
-    const target = (360 - (index * 60 + 30)) % 360;
+  const handleSpin = async () => {
+    if (operationRef.current || !today || (result && redrawsLeft === 0 && !mission.hasPendingDraw)) return;
+    operationRef.current = true;
     const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : SPIN_DURATION_MS;
-
-    window.clearTimeout(timerRef.current);
-    setSpinDay(mission.day);
-    setRotation(1080 + target);
-    timerRef.current = window.setTimeout(() => {
+    setSpinDay(mission.date);
+    try {
+      await Promise.all([mission.draw(), new Promise<void>((resolve) => window.setTimeout(resolve, duration))]);
+    } catch (error) {
+      toast({
+        title: error instanceof ApiError && String(error.code) === 'WALK_MISSION-429-1'
+          ? '오늘은 더 이상 다시 뽑을 수 없어요'
+          : '미션을 뽑지 못했어요. 잠시 후 다시 시도해 주세요.',
+      });
+    } finally {
+      operationRef.current = false;
       setSpinDay(null);
-    }, duration);
+    }
   };
 
-  const handleConfirm = () => {
-    if (!mission.confirm()) {
+  const handleConfirm = async () => {
+    if (operationRef.current || mission.hasPendingDraw) return;
+    operationRef.current = true;
+    setIsConfirming(true);
+    try {
+      await mission.confirm();
+      setOpenDay(null);
+    } catch {
       toast({ title: '미션을 확정하지 못했어요. 잠시 후 다시 시도해 주세요.' });
-      return;
+    } finally {
+      operationRef.current = false;
+      setIsConfirming(false);
     }
-    setOpenDay(null);
   };
 
   const handleOpenCertification = () => {
@@ -79,7 +88,7 @@ const WalkMissionEntry = ({ isVisible }: WalkMissionEntryProps) => {
     });
   };
 
-  if (mission.confirmed && !mission.photoKey) {
+  if (today?.status === 'IN_PROGRESS' && today.mission) {
     return (
       <button
         type='button'
@@ -90,7 +99,7 @@ const WalkMissionEntry = ({ isVisible }: WalkMissionEntryProps) => {
         <span className='bg-primitive-orange-50 grid size-[26px] shrink-0 place-items-center rounded-full'>
           <img src={`${IMAGE_PATH}-dice.svg`} alt='' width={16} height={16} className='rotate-11' />
         </span>
-        <span className='label-semibold min-w-0 flex-1 truncate'>{mission.confirmed[0]}</span>
+        <span className='label-semibold min-w-0 flex-1 truncate'>{today.mission.title}</span>
         <span className='bg-fill-primary-500 text-text-primary-inverse caption2-semibold shrink-0 rounded-lg px-3 py-2'>
           인증하기
         </span>
@@ -99,19 +108,25 @@ const WalkMissionEntry = ({ isVisible }: WalkMissionEntryProps) => {
   }
 
   const handleOpenChange = (open: boolean) => {
-    if (open && mission.photoKey) {
+    if (open && today?.status === 'COMPLETED') {
       handleOpenCertification();
       return;
     }
-    if (open || !isSpinning) setOpenDay(open ? mission.day : null);
+    if (!open && !operationRef.current) setOpenDay(null);
+    else if (open && today) setOpenDay(mission.date);
+    else if (open && mission.isError) {
+      void mission.refresh();
+      toast({ title: '오늘의 미션을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.' });
+    }
   };
 
   return (
-    <BottomSheet.Root open={isOpen} onOpenChange={handleOpenChange} dismissible={!isSpinning}>
+    <BottomSheet.Root open={isOpen} onOpenChange={handleOpenChange} dismissible={!isSpinning && !isConfirming}>
       <BottomSheet.Trigger asChild>
         <button
           type='button'
           hidden={!isVisible}
+          disabled={mission.isPending && !mission.isError}
           className='bg-bg-0 text-text-primary body2-semibold mt-[10px] flex cursor-pointer items-center gap-1.5 rounded-full py-1.5 pr-3.5 pl-2 shadow-[0_2px_10px_#0000001f] hidden:hidden'
         >
           <span className='bg-primitive-orange-50 grid size-[26px] shrink-0 place-items-center rounded-full'>
@@ -141,8 +156,8 @@ const WalkMissionEntry = ({ isVisible }: WalkMissionEntryProps) => {
                 <img src={`${IMAGE_PATH}-hub-dice.svg`} alt='' width={16} height={16} className='scale-[2.052]' />
               </span>
               <div className='flex flex-col gap-1'>
-                <p className='h2-extrabold'>{result[0]}</p>
-                <p className='body2-regular text-text-secondary'>{result[1]}</p>
+                <p className='h2-extrabold'>{result.title}</p>
+                <p className='body2-regular text-text-secondary'>{result.description}</p>
               </div>
             </div>
           ) : (
@@ -168,10 +183,10 @@ const WalkMissionEntry = ({ isVisible }: WalkMissionEntryProps) => {
           <div className='flex flex-col gap-1 px-4 pt-2'>
             {result ? (
               <div className='grid grid-cols-2 gap-[9px] pt-1 pb-1.5'>
-                <ActionButton variant='tertiaryFill' size='medium' className='body2-bold' onClick={handleSpin} disabled={mission.redrawsLeft === 0}>
+                <ActionButton variant='tertiaryFill' size='medium' className='body2-bold' onClick={handleSpin} disabled={isConfirming || (redrawsLeft === 0 && !mission.hasPendingDraw)}>
                   다시 뽑기
                 </ActionButton>
-                <ActionButton variant='primaryFill' size='medium' className='body2-bold' onClick={handleConfirm}>
+                <ActionButton variant='primaryFill' size='medium' className='body2-bold' onClick={handleConfirm} disabled={isConfirming || mission.hasPendingDraw}>
                   이 미션으로 할게요
                 </ActionButton>
               </div>
@@ -181,7 +196,7 @@ const WalkMissionEntry = ({ isVisible }: WalkMissionEntryProps) => {
               </ActionButton>
             )}
             <p className='body2-semibold text-text-tertiary py-3.5 text-center [@media(max-height:500px)]:py-1.5' role='status'>
-              {mission.redrawsLeft > 0 ? `${mission.redrawsLeft}번 다시 뽑을 수 있어요` : '오늘은 더 이상 다시 뽑을 수 없어요'}
+              {redrawsLeft > 0 ? `${redrawsLeft}번 다시 뽑을 수 있어요` : '오늘은 더 이상 다시 뽑을 수 없어요'}
             </p>
           </div>
         </BottomSheet.Body>

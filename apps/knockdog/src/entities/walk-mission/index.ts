@@ -1,3 +1,3 @@
-export { useDailyWalkMission } from './model/useDailyWalkMission';
-export { readDiaryWalkMission, removeDiaryWalkMission, saveDiaryWalkMission } from './model/diaryWalkMission';
+export { getKstDate, useDailyWalkMission, walkMissionKeys } from './model/useDailyWalkMission';
+export { postWalkMissionPhotoUrl, postWalkMissionCompletion } from './api/walkMission';
 export { DiaryWalkMissionCard } from './ui/DiaryWalkMissionCard';
