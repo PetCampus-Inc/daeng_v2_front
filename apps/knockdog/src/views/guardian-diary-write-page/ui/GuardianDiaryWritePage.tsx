@@ -4,12 +4,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 
 import { useGuardianDiaryDateQuery } from '@entities/guardian-diary';
+import { useDailyWalkMission } from '@entities/walk-mission';
 import { useGuardianSelectedPet } from '@views/guardian-kindergarten-page/model/useGuardianSelectedPet';
 import { useGuardianSelectedPetStore } from '@views/guardian-kindergarten-page/model/useGuardianSelectedPetStore';
 import { useGuardianCalendarDay } from '@views/guardian-kindergarten-page/model/useGuardianCalendarDay';
 import { useStackNavigation } from '@shared/lib/bridge';
 import { formatDateKey, startOfDay } from '@shared/lib/calendar-date';
 import { buildDiaryGenerateTarget } from '@shared/lib/diary-write/buildDiaryWriteTarget';
+import { getPreviewImage } from '@shared/lib/media';
 import { toast } from '@shared/ui/toast';
 
 import {
@@ -22,18 +24,30 @@ import {
   type DiaryWritePhoto,
 } from '../lib/diaryWriteForm';
 import { useDiaryPhotoPick } from '../model/useDiaryPhotoPick';
+import { uploadDiaryPhotoFiles } from '../lib/uploadDiaryPhotoFile';
 import { DiaryNoticeImportSheet } from './DiaryNoticeImportSheet';
 import { GuardianDiaryWriteForm } from './GuardianDiaryWriteForm';
 
 function GuardianDiaryWritePage() {
   const searchParams = useSearchParams();
   const { back, push } = useStackNavigation();
-  const { selectedPet } = useGuardianSelectedPet();
+  const { selectedPet, pets } = useGuardianSelectedPet();
+  const mission = useDailyWalkMission();
+  const isFromWalkMission = searchParams.get('from') === 'walk-mission';
+  const requestedPetId = searchParams.get('petId');
+  const diaryPet = isFromWalkMission
+    ? pets.find((pet) => String(pet.id) === requestedPetId)
+    : selectedPet;
+  const importedMission = isFromWalkMission && mission.photoKey ? mission.confirmed : null;
+  const missionPhotoKey = importedMission ? mission.photoKey : null;
+  const hasLoadedMissionPhoto = useRef(false);
+  const isCreatingRef = useRef(false);
+  const [isCreating, setIsCreating] = useState(false);
   const storePetId = useGuardianSelectedPetStore((state) => state.selectedPetId);
   const date = useMemo(() => parseDiaryDate(searchParams.get('date')) ?? startOfDay(new Date()), [searchParams]);
   const dateKey = formatDateKey(date);
   const schoolId = searchParams.get('schoolId');
-  const petId = selectedPet?.id ?? searchParams.get('petId');
+  const petId = diaryPet?.id ?? requestedPetId;
   const { data: dateStatus } = useGuardianDiaryDateQuery({ petId, date: dateKey });
   const { dailyNotice } = useGuardianCalendarDay({
     selectedDate: date,
@@ -50,6 +64,23 @@ function GuardianDiaryWritePage() {
   const { pickPhotos } = useDiaryPhotoPick(photos, setPhotos);
   const noticeBody = dateStatus?.attendance?.note || dailyNotice?.body;
   const hasNotice = dateStatus ? Boolean(dateStatus.attendance) : hasMockArrivedNotice(date) || Boolean(dailyNotice);
+
+  useEffect(() => {
+    if (!missionPhotoKey || hasLoadedMissionPhoto.current) return;
+    let isCurrent = true;
+    void getPreviewImage(missionPhotoKey).then(({ data }) => {
+      if (!isCurrent) return;
+      if (!data?.preSignedUrl) throw new Error('Missing mission photo');
+      const src = data.preSignedUrl;
+      hasLoadedMissionPhoto.current = true;
+      setPhotos((current) => [{ id: missionPhotoKey, src }, ...current].slice(0, DIARY_PHOTO_LIMIT));
+    }).catch(() => {
+      if (isCurrent) toast({ title: '미션 인증 사진을 불러오지 못했어요.' });
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [missionPhotoKey]);
 
   useEffect(() => {
     if (!opensWithNotice || hasClearedNoticeRef.current) return;
@@ -73,31 +104,49 @@ function GuardianDiaryWritePage() {
     handleDismissImport();
   }
 
-  function handleCreateDiary(includeNotice?: boolean) {
+  async function handleCreateDiary(includeNotice?: boolean) {
+    if (isCreatingRef.current) return;
     const withNotice = includeNotice === true || isImported;
     setIsImportSheetOpen(false);
+    isCreatingRef.current = true;
     try {
+      const missionPhoto = photos.find((photo) => photo.id === missionPhotoKey);
+      let draftPhotos = photos;
+      if (missionPhoto) {
+        setIsCreating(true);
+        const response = await fetch(missionPhoto.src);
+        if (!response.ok) throw new Error('Unable to load mission photo');
+        const blob = await response.blob();
+        const file = new File([blob], blob.type === 'image/png' ? 'walk-mission.png' : 'walk-mission.jpg', { type: blob.type });
+        const { photos: uploaded } = await uploadDiaryPhotoFiles([
+          { file, uri: missionPhoto.src, preSignedUrl: missionPhoto.src, key: missionPhoto.id },
+        ]);
+        if (!uploaded[0]) throw new Error('Unable to attach mission photo');
+        const tempKey = uploaded[0].tempKey;
+        draftPhotos = photos.map((photo) => photo === missionPhoto ? { ...photo, tempKey } : photo);
+      }
+      const missionText = importedMission ? `오늘의 산책 미션: ${importedMission[0]}\n${importedMission[1]}` : '';
       const draft = {
         date: dateKey,
-        dogName: selectedPet?.name || '강아지',
+        dogName: diaryPet?.name || '강아지',
         petId,
-        photos: photos.map((photo) => photo.src),
-        photoKeys: photos.flatMap((photo) => (photo.tempKey ? [photo.tempKey] : [])),
-        text: text.trim(),
+        photos: draftPhotos.map((photo) => photo.src),
+        photoKeys: draftPhotos.flatMap((photo) => (photo.tempKey ? [photo.tempKey] : [])),
+        text: [text.trim(), missionText].filter(Boolean).join('\n\n'),
         attendanceRecordId: withNotice ? (dateStatus?.attendance?.id ?? null) : null,
       };
-      void push({
+      await push({
         ...buildDiaryGenerateTarget({ date, schoolId, petId }),
         params: { draft },
-      }).catch(() => {
-        toast({ title: '일기를 만들지 못했어요. 잠시 후 다시 시도해주세요', position: 'bottom-above-nav' });
       });
     } catch {
       toast({
         title: '일기를 만들지 못했어요. 잠시 후 다시 시도해주세요',
         position: 'bottom-above-nav',
       });
-      return;
+    } finally {
+      isCreatingRef.current = false;
+      setIsCreating(false);
     }
   }
 
@@ -109,10 +158,12 @@ function GuardianDiaryWritePage() {
   return (
     <>
       <GuardianDiaryWriteForm
-        dogName={selectedPet?.name || '강아지'}
+        dogName={diaryPet?.name || '강아지'}
         photos={photos}
         text={text}
-        isTextRequired={!importedNotice}
+        isTextRequired={!importedNotice && !importedMission}
+        importedMission={importedMission}
+        isSubmitDisabled={isCreating}
         isImportVisible={isDiaryImportVisible({
           hasNotice,
           isImported,

@@ -22,6 +22,8 @@ interface GuardianDiaryWriteFormProps {
   isTextRequired: boolean;
   isImportVisible: boolean;
   importedNotice?: DiaryWriteNotice | null;
+  importedMission?: readonly [string, string] | null;
+  isSubmitDisabled?: boolean;
   onAddPhoto: () => void;
   onRemovePhoto: (id: string) => void;
   onTextChange: (value: string) => void;
@@ -123,6 +125,8 @@ function GuardianDiaryWriteForm({
   isTextRequired,
   isImportVisible,
   importedNotice = null,
+  importedMission = null,
+  isSubmitDisabled = false,
   onAddPhoto,
   onRemovePhoto,
   onTextChange,
@@ -192,9 +196,18 @@ function GuardianDiaryWriteForm({
             <DiaryKindergartenNote date={importedNotice.date} body={importedNotice.body} onRemove={onRemoveNotice} />
           </section>
         ) : null}
+        {importedMission && (
+          <section className='flex flex-col gap-2'>
+            <h2 className='body1-bold'>오늘의 산책 미션</h2>
+            <div className='border-line-200 flex flex-col items-center gap-1 rounded-2xl border p-5 text-center'>
+              <p className='h3-extrabold'>{importedMission[0]}</p>
+              <p className='body2-regular text-text-secondary'>{importedMission[1]}</p>
+            </div>
+          </section>
+        )}
       </div>
       <div className='px-x4 pt-x4 pb-x4'>
-        <ActionButton type='button' variant='primaryFill' size='large' disabled={!canSubmit} onClick={onSubmit}>
+        <ActionButton type='button' variant='primaryFill' size='large' disabled={!canSubmit || isSubmitDisabled} onClick={onSubmit}>
           일기 만들기
         </ActionButton>
       </div>
