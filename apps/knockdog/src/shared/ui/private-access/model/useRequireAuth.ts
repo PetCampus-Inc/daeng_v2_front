@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 import { usePathname } from 'next/navigation';
 
 import { useUserStore } from '@entities/user';
@@ -12,8 +12,44 @@ async function rehydrateUserStore() {
   await useUserStore.persist?.rehydrate?.();
 }
 
+/**
+ * access 토큰이 없을 때 refresh 쿠키로 세션을 복구하는 bootstrap(KD3-886).
+ * WebView 스토리지 정리 등으로 localStorage만 비어도 refresh 쿠키(30일)가
+ * 살아 있으면 로그인 화면으로 보내지 않고 세션을 이어간다.
+ * 여러 컴포넌트가 동시에 마운트돼도 재발급 요청은 한 번만 보낸다.
+ */
+let bootstrapPromise: Promise<boolean> | null = null;
+let bootstrapAttempted = false;
+
+async function bootstrapSessionFromRefreshCookie(): Promise<boolean> {
+  if (tokenUtils.hasAccessToken()) return true;
+  if (bootstrapPromise) return bootstrapPromise;
+  if (bootstrapAttempted) return false;
+
+  bootstrapAttempted = true;
+  bootstrapPromise = (async () => {
+    try {
+      // 순환 참조를 피하려고 필요한 시점에 동적으로 불러온다.
+      const { postTokenReissue } = await import('@shared/api/endpoint/auth');
+      const response = await postTokenReissue();
+      const authorization = response.headers.get('authorization');
+      if (!authorization) return false;
+
+      tokenUtils.setAccessToken(tokenUtils.removeBearerPrefix(authorization));
+      return true;
+    } catch {
+      return false;
+    } finally {
+      bootstrapPromise = null;
+    }
+  })();
+
+  return bootstrapPromise;
+}
+
 export function useRequireAuth(onAuthError?: (error: Error) => void): boolean {
   const user = useUserStore((state) => state.user);
+  const [isBootstrapped, setIsBootstrapped] = useState(false);
   const isNavigatingRef = useRef(false);
   const isRehydratingRef = useRef(false);
   const pathname = usePathname();
@@ -22,7 +58,19 @@ export function useRequireAuth(onAuthError?: (error: Error) => void): boolean {
     return !!useUserStore.getState().user || tokenUtils.hasAccessToken();
   }, []);
 
-  const hasAuth = !!user || tokenUtils.hasAccessToken();
+  const hasAuth = !!user || tokenUtils.hasAccessToken() || isBootstrapped;
+
+  // 인증이 확인되면 다음 세션 소실 때 다시 bootstrap을 시도할 수 있게 초기화한다.
+  useEffect(() => {
+    if (hasAuth) bootstrapAttempted = false;
+  }, [hasAuth]);
+
+  const ensureAuth = useCallback(async () => {
+    if (checkAuth()) return true;
+    const restored = await bootstrapSessionFromRefreshCookie();
+    if (restored) setIsBootstrapped(true);
+    return restored || checkAuth();
+  }, [checkAuth]);
 
   const handleLogin = useCallback(async () => {
     if (isNavigatingRef.current) return;
@@ -46,8 +94,15 @@ export function useRequireAuth(onAuthError?: (error: Error) => void): boolean {
 
   useEffect(() => {
     if (hasAuth) return;
-    handleLogin().catch(() => undefined);
-  }, [hasAuth, handleLogin]);
+    if (isPublicUnauthenticatedPath(pathname)) return;
+    // access가 없어도 refresh 쿠키가 살아 있으면 복구 후에만 로그인으로 보낸다.
+    ensureAuth()
+      .then((restored) => {
+        if (!restored) return handleLogin();
+        return undefined;
+      })
+      .catch(() => undefined);
+  }, [hasAuth, handleLogin, ensureAuth, pathname]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -61,8 +116,8 @@ export function useRequireAuth(onAuthError?: (error: Error) => void): boolean {
       isRehydratingRef.current = true;
 
       rehydrateUserStore()
-        .then(() => {
-          const currentAuth = checkAuth();
+        .then(() => ensureAuth())
+        .then((currentAuth) => {
           if (!currentAuth && !isNavigatingRef.current) {
             return handleLogin();
           }
@@ -79,7 +134,7 @@ export function useRequireAuth(onAuthError?: (error: Error) => void): boolean {
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [checkAuth, handleLogin]);
+  }, [ensureAuth, handleLogin]);
 
   return hasAuth;
 }
