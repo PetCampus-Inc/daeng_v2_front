@@ -4,6 +4,8 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { DIARY_SEGMENT, type DiarySegment } from '@knockdog/ui';
+
 import { saveDiaryHomeReturn, takeDiaryHomeDate } from '@shared/lib/diary-write/diaryRecord';
 
 import { GuardianDiarySegmentProvider, useGuardianDiarySegment } from './guardianDiarySegment';
@@ -68,5 +70,28 @@ describe('returning to the diary tab', () => {
     act(() => nextView.result.current.selectSegment('kindergarten'));
     nextView.unmount();
     expect(renderHook(useGuardianDiarySegment, { wrapper }).result.current.segment).toBe('kindergarten');
+  });
+
+  it('저장 키나 기본 세그먼트가 바뀌면 해당 저장값을 다시 읽는다', () => {
+    window.sessionStorage.setItem('guardian-diary-segment:pet-a', DIARY_SEGMENT.diary);
+    window.sessionStorage.setItem('guardian-diary-segment:pet-b', 'invalid');
+    let petId = 'pet-a';
+    let defaultSegment: DiarySegment = DIARY_SEGMENT.kindergarten;
+    const keyed = ({ children }: { children: ReactNode }) => (
+      <GuardianDiarySegmentProvider petId={petId} defaultSegment={defaultSegment}>
+        {children}
+      </GuardianDiarySegmentProvider>
+    );
+    const view = renderHook(useGuardianDiarySegment, { wrapper: keyed });
+    expect(view.result.current.segment).toBe(DIARY_SEGMENT.diary);
+
+    petId = 'pet-b';
+    defaultSegment = DIARY_SEGMENT.diary;
+    view.rerender();
+    expect(view.result.current.segment).toBe(DIARY_SEGMENT.diary);
+
+    defaultSegment = DIARY_SEGMENT.kindergarten;
+    view.rerender();
+    expect(view.result.current.segment).toBe(DIARY_SEGMENT.kindergarten);
   });
 });

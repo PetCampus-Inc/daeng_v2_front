@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { DogProfileAvatar } from '@shared/ui/dog-profile-avatar';
 import { GuardianNoticeComments } from './GuardianNoticeComments';
@@ -167,25 +167,41 @@ function GuardianDailyNoticeDetailPage() {
     (Boolean(serverDiaryId) && !isDiaryRemoved(selectedPetId, serverDiaryId));
   const showDiaryNoteBanner = !isDiaryDateLoading && shouldShowDiaryNoteBanner(Boolean(dailyNotice), hasWrittenDiary);
   const hasMismatchedRecord =
-    recordIdFromQuery != null && !isPending && dailyNotice?.recordId !== recordIdFromQuery;
+    recordIdFromQuery != null &&
+    !isPending &&
+    !calendarError &&
+    dailyNotice?.recordId !== recordIdFromQuery;
   const isTargetUnavailable =
     isQueryPetMissing || hasMismatchedRecord || isUnavailableResourceError(calendarError);
 
   const { mutate: readNotice } = useReadGuardianNotice();
-  const lastRecord = useRef<string | null>(null);
+  const readRequest = useRef<{ recordId: string; phase: 'pending' | 'success' } | null>(null);
+  const [readRetry, setReadRetry] = useState(0);
   useEffect(() => {
-    if (
-      hasMismatchedRecord ||
-      !dailyNotice?.recordId ||
-      !userId ||
-      !selectedPetId ||
-      lastRecord.current === dailyNotice.recordId
-    ) {
-      return;
-    }
-    lastRecord.current = dailyNotice.recordId;
-    readNotice({ recordId: dailyNotice.recordId, userId, petId: selectedPetId });
-  }, [dailyNotice?.recordId, hasMismatchedRecord, userId, selectedPetId, readNotice]);
+    const retryRead = () => setReadRetry((current) => current + 1);
+    window.addEventListener('online', retryRead);
+    return () => window.removeEventListener('online', retryRead);
+  }, []);
+  useEffect(() => {
+    if (hasMismatchedRecord || !dailyNotice?.recordId || !userId || !selectedPetId) return;
+    const recordId = dailyNotice.recordId;
+    const request = readRequest.current;
+    if (request?.recordId === recordId && (request.phase === 'pending' || request.phase === 'success')) return;
+    readRequest.current = { recordId, phase: 'pending' };
+    readNotice(
+      { recordId, userId, petId: selectedPetId },
+      {
+        onSuccess: () => {
+          if (readRequest.current?.recordId === recordId) readRequest.current = { recordId, phase: 'success' };
+        },
+        onError: () => {
+          if (readRequest.current?.recordId === recordId && readRequest.current.phase === 'pending') {
+            readRequest.current = null;
+          }
+        },
+      }
+    );
+  }, [dailyNotice?.recordId, hasMismatchedRecord, userId, selectedPetId, readNotice, readRetry]);
   useEffect(() => {
     if (!dailyNotice || isPending) return;
 

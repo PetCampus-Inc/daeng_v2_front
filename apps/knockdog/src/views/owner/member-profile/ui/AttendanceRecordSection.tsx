@@ -90,6 +90,9 @@ function AttendanceDayCard({ date, record }: AttendanceDayCardProps) {
           ) : (
             <p className='body1-medium text-text-primary'>{EMPTY_VALUE}</p>
           )}
+          {record.poopMemo.trim() ? (
+            <p className='body1-medium text-text-primary whitespace-pre-wrap'>{record.poopMemo.trim()}</p>
+          ) : null}
         </div>
 
         {record.note && (

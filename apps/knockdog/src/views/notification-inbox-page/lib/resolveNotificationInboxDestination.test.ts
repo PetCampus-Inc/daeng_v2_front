@@ -195,4 +195,21 @@ describe('알림장 댓글 수신 대상', () => {
     });
   });
   it('수신자가 없으면 임의로 역할을 선택하지 않는다', () => expect(resolve()).toEqual({ kind: 'unavailable' }));
+
+  it('댓글 식별자가 있어도 payload가 접근 불가면 상세로 이동하지 않는다', () => {
+    expect(
+      resolveNotificationInboxDestination(
+        'ATTENDANCE_COMMENT_CREATED',
+        { ...payload, disconnected: true },
+        { audience: 'GUARDIAN' }
+      )
+    ).toEqual({ kind: 'unavailable' });
+    expect(
+      resolveNotificationInboxDestination(
+        'ATTENDANCE_COMMENT_CREATED',
+        { ...payload, isTargetUnavailable: true },
+        { audience: 'OWNER' }
+      )
+    ).toEqual({ kind: 'unavailable' });
+  });
 });

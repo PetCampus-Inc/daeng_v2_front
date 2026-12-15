@@ -10,7 +10,7 @@ import {
 } from '@views/guardian-daily-notice-list-page/model/useGuardianDailyNoticeMonthList';
 import type { GuardianLinkedKindergarten } from '../model/guardianKindergartenConnection';
 import { formatNoticeClockTime } from '@views/guardian-daily-notice-page/lib/formatGuardianDailyNotice';
-import { formatDateKey, isSameDay, startOfDay } from '@shared/lib/calendar-date';
+import { formatDateKey, getKstDateParts, isSameDay, startOfDay } from '@shared/lib/calendar-date';
 import { AlbumImage } from '@shared/ui/album-image';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 import { formatDiaryWeekday } from '../lib/resolveGuardianDiaryDay';
@@ -22,6 +22,15 @@ interface NoticeCardProps {
   day: GuardianDailyNoticeMonthItem;
   photoCount?: number;
   onOpen?: (date: Date) => void;
+}
+
+function startOfKstDay(date = new Date()) {
+  const { year, month, day } = getKstDateParts(date);
+  return startOfDay(new Date(year, month - 1, day));
+}
+
+function hasAttendanceRecord(record?: GuardianDailyNoticeMonthItem): record is GuardianDailyNoticeMonthItem {
+  return Boolean(record?.checkInAt || record?.checkOutAt);
 }
 
 const NoticeCard = ({ day, photoCount, onOpen }: NoticeCardProps) => {
@@ -102,7 +111,7 @@ export const GuardianNoticeMonth = ({
   const isList = historyView?.isList ?? home.isList;
   const setIsList = historyView?.onListChange ?? home.setIsList;
   const setLogMonth = historyView?.onMonthChange ?? home.setLogMonth;
-  const today = startOfDay(new Date());
+  const today = startOfKstDay();
   const month = historyView?.month ?? home.logMonth ?? today;
   const [selectedDate, setSelectedDate] = useState(today);
   const membershipPeriods = connections?.flatMap((connection) =>
@@ -169,7 +178,7 @@ export const GuardianNoticeMonth = ({
               type='button'
               aria-label={date.getMonth() + 1 + '월 ' + date.getDate() + '일'}
               aria-pressed={isSelected}
-              disabled={isDisconnected || date > today || !record?.dailyNotice}
+              disabled={isDisconnected || date > today || !hasAttendanceRecord(record)}
               onClick={select}
               className={cn(
                 'body2-semibold relative flex h-11 w-8 flex-col items-center justify-center rounded-lg',
@@ -234,7 +243,7 @@ export const GuardianNoticeMonth = ({
         </div>
       ) : isList && historyView ? (
         historyView.emptyList
-      ) : !isList && selected?.dailyNotice ? (
+      ) : !isList && hasAttendanceRecord(selected) ? (
         <NoticeCard day={selected} photoCount={selected.albumPhotoCount} onOpen={onOpen} />
       ) : (
         <p className='bg-bg-50 radius-r5 body2-regular text-text-secondary py-6 text-center'>

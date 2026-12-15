@@ -139,7 +139,7 @@ const resolveNotificationInboxDestination = (
       commentId = toPositiveId(payload.commentId);
     const audience = options.audience ?? payload.audience;
     if (
-      options.isTargetUnavailable ||
+      isTargetUnavailable ||
       !petId ||
       !date ||
       !schoolId ||

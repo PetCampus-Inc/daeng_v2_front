@@ -1,5 +1,5 @@
 import type { GuardianSchoolConnection } from '@entities/guardian-home';
-import { formatDateKey } from '@shared/lib/calendar-date';
+import { formatDateKey, getKstDateKey } from '@shared/lib/calendar-date';
 import type { KindergartenSelectOption } from '@shared/ui/kindergarten-select-sheet';
 
 import type { GuardianLinkedKindergarten } from './guardianKindergartenConnection';
@@ -43,12 +43,12 @@ function toKindergartenSelectOptionsFromConnections(
     name: connection.name,
     imageUrl: connection.imageUrl,
     attendedFrom: connection.firstConnectedAt
-      ? formatDateKey(connection.firstConnectedAt)
+      ? getKstDateKey(connection.firstConnectedAt)
       : connection.connectedAt
-        ? formatDateKey(connection.connectedAt)
+        ? getKstDateKey(connection.connectedAt)
         : null,
     attendedUntil: connection.disconnectedAt
-      ? formatDateKey(connection.lastAttendedDate ?? connection.disconnectedAt)
+      ? getKstDateKey(connection.lastAttendedDate ?? connection.disconnectedAt)
       : null,
   }));
 }

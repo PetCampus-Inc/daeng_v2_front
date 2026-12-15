@@ -78,7 +78,10 @@ export const GuardianNoticeComments = ({
     );
   };
   const handleDeleteConfirm = () => {
-    if (deleteId === null || !comments.some((item) => item.id === deleteId && item.canDelete) || remove.isPending) {
+    if (deleteId === null || remove.isPending) return;
+    if (!comments.some((item) => item.id === deleteId && item.canDelete)) {
+      setDeleteId(null);
+      toast({ title: '이미 삭제되었거나 삭제할 수 없는 댓글이에요.' });
       return;
     }
     remove.mutate(deleteId, {

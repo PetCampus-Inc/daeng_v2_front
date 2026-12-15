@@ -44,7 +44,11 @@ function GuardianKindergartenAttendingState({
   const lastViewedAt = useLiveAlbumLastViewedAt();
   const { petId } = useGuardianDiarySegment();
   const userId = useUserStore((state) => state.user?.userId);
-  const { data: connections } = useGuardianSchoolConnectionsQuery({ userId, petId, enabled: Boolean(userId && petId) });
+  const {
+    data: connections,
+    isError: isConnectionsError,
+    refetch: refetchConnections,
+  } = useGuardianSchoolConnectionsQuery({ userId, petId, enabled: Boolean(userId && petId) });
   const hasHistory = connections?.some((item) => item.disconnectedAt);
   const today = new Date();
   const isDismissed = Boolean(checkOutAt);
@@ -139,7 +143,17 @@ function GuardianKindergartenAttendingState({
 
         <section className='flex flex-col gap-3 px-4 pt-5 pb-24'>
           <GuardianLinkedKindergartenCard kindergarten={kindergarten} />
-          {hasHistory && <GuardianNoticeHistoryButton />}
+          {isConnectionsError ? (
+            <button
+              type='button'
+              className='bg-bg-100 radius-r5 body2-bold text-text-secondary flex min-h-16 w-full items-center justify-center px-4 text-center'
+              onClick={() => void refetchConnections()}
+            >
+              연결 이력을 다시 불러오기
+            </button>
+          ) : (
+            hasHistory && <GuardianNoticeHistoryButton />
+          )}
         </section>
       </div>
     </GuardianDiarySegmentFrame>

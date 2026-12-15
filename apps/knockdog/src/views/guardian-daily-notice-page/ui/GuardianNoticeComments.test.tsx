@@ -81,6 +81,23 @@ it('연결 해제 후 원 댓글이 없더라도 삭제 가능한 답글은 남�
   expect(remove).toHaveBeenCalledWith(13, expect.any(Object));
 });
 
+it('삭제 확인 시 대상 댓글이 없거나 권한이 없으면 닫고 안내한다', () => {
+  let comments = [comment];
+  query.mockImplementation(() => ({ comments, canWrite: true }));
+  const view = renderComments();
+  fireEvent.click(screen.getByRole('button', { name: '삭제' }));
+  comments = [{ ...comment, canDelete: false }];
+  view.rerender(
+    <GuardianNoticeComments recordId='1' userId='2'>
+      <div>알림장</div>
+    </GuardianNoticeComments>
+  );
+  fireEvent.click(screen.getByRole('button', { name: '삭제하기' }));
+  expect(remove).not.toHaveBeenCalled();
+  expect(showToast).toHaveBeenCalledWith({ title: '이미 삭제되었거나 삭제할 수 없는 댓글이에요.' });
+  expect(screen.queryByRole('button', { name: '삭제하기' })).toBeNull();
+});
+
 it('댓글 삭제 권한 오류는 작성 오류와 구분해 안내한다', () => {
   query.mockReturnValue({ comments: [comment], canWrite: true });
   renderComments();
