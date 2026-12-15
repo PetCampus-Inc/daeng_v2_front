@@ -152,7 +152,7 @@ describe('GuardianKindergartenAttendingState', () => {
     expect(screen.queryByRole('article')).toBeNull();
     expect(screen.queryByText('유치원 카드')).toBeNull();
     await user.click(screen.getByRole('button', { name: /지난 알림장 찾아보기/ }));
-    expect(push).toHaveBeenCalledWith({ pathname: '/kindergarten/connection-history' });
+    expect(push).toHaveBeenCalledWith({ pathname: '/kindergarten/notice/list', query: {} });
   });
 
   test('등원 경과 배지를 그리지 않는다', () => {

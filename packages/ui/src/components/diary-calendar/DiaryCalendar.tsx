@@ -15,6 +15,8 @@ interface DiaryCalendarProps extends Omit<ComponentProps<'div'>, 'defaultValue'>
   defaultValue?: Date;
   onValueChange?: (value: Date) => void;
   month?: Date;
+  minMonth?: Date;
+  maxMonth?: Date;
   defaultMonth?: Date;
   onMonthChange?: (month: Date) => void;
   today?: Date;
@@ -71,6 +73,8 @@ function DiaryCalendar({
   defaultValue,
   onValueChange,
   month,
+  minMonth,
+  maxMonth,
   defaultMonth,
   onMonthChange,
   today = new Date(),
@@ -87,7 +91,8 @@ function DiaryCalendar({
   const selected = value ?? innerValue;
   const visibleMonth = month ? startOfMonth(month) : innerMonth;
   const weeks = buildWeeks(visibleMonth);
-  const canGoNextMonth = startOfMonth(visibleMonth).getTime() < startOfMonth(today).getTime();
+  const canGoPrevMonth = !minMonth || visibleMonth > startOfMonth(minMonth);
+  const canGoNextMonth = visibleMonth < startOfMonth(today) && (!maxMonth || visibleMonth < startOfMonth(maxMonth));
 
   function changeMonth(nextMonth: Date) {
     const normalized = startOfMonth(nextMonth);
@@ -111,8 +116,9 @@ function DiaryCalendar({
           <button
             type='button'
             aria-label='이전 달'
+            disabled={!canGoPrevMonth}
             onClick={() => changeMonth(new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() - 1, 1))}
-            className='inline-flex'
+            className='inline-flex disabled:opacity-30'
           >
             <ChevronLeft className='text-text-primary' />
           </button>

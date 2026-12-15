@@ -73,8 +73,20 @@ const NoticeCard = ({ day, photoCount, onOpen }: NoticeCardProps) => {
   );
 };
 
+interface NoticeHistoryView {
+  petId: string;
+  month: Date;
+  minMonth: Date;
+  maxMonth: Date;
+  isList: boolean;
+  onMonthChange: (month: Date) => void;
+  onListChange: (isList: boolean) => void;
+  emptyList: React.ReactNode;
+}
+
 interface GuardianNoticeMonthProps {
-  kindergarten: GuardianLinkedKindergarten;
+  historyView?: NoticeHistoryView;
+  kindergarten: Pick<GuardianLinkedKindergarten, 'id' | 'name'>;
   connections?: GuardianSchoolConnection[];
   isDisconnected?: boolean;
   onOpen?: (date: Date) => void;
@@ -82,15 +94,20 @@ interface GuardianNoticeMonthProps {
 
 export const GuardianNoticeMonth = ({
   kindergarten,
+  historyView,
   connections,
   isDisconnected = false,
   onOpen,
 }: GuardianNoticeMonthProps) => {
   const schoolId = kindergarten.id;
-  const { petId, logMonth, setLogMonth, isList, setIsList } = useGuardianDiarySegment();
+  const home = useGuardianDiarySegment();
+  const petId = historyView?.petId ?? home.petId;
+  const isList = historyView?.isList ?? home.isList;
+  const setIsList = historyView?.onListChange ?? home.setIsList;
+  const setLogMonth = historyView?.onMonthChange ?? home.setLogMonth;
   const userId = useUserStore((state) => state.user?.userId);
   const today = startOfDay(new Date());
-  const month = logMonth ?? today;
+  const month = historyView?.month ?? home.logMonth ?? today;
   const [selectedDate, setSelectedDate] = useState(today);
   const membershipPeriods = connections?.flatMap((connection) =>
     connection.schoolId === schoolId && connection.connectedAt
@@ -142,10 +159,18 @@ export const GuardianNoticeMonth = ({
     </div>
   );
   return (
-    <section className={cn('flex shrink-0 flex-col gap-6 px-4 pb-7', isDisconnected ? 'pt-2.5' : 'pt-6')}>
+    <section
+      className={cn(
+        'flex shrink-0 flex-col gap-6 px-4 pb-7',
+        isDisconnected ? 'pt-2.5' : 'pt-6',
+        historyView && 'flex-1'
+      )}
+    >
       <DiaryCalendar
         className='gap-4'
         month={month}
+        minMonth={historyView?.minMonth}
+        maxMonth={historyView?.maxMonth}
         today={today}
         onMonthChange={setLogMonth}
         value={selectedDate}
@@ -224,6 +249,8 @@ export const GuardianNoticeMonth = ({
             )
           )}
         </div>
+      ) : isList && historyView ? (
+        historyView.emptyList
       ) : !isList && selected?.dailyNotice ? (
         <NoticeCard day={selected} photoCount={photoCount} onOpen={onOpen} />
       ) : (

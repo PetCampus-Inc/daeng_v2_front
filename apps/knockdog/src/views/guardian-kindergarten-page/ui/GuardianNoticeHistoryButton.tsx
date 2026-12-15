@@ -1,12 +1,12 @@
 'use client';
 
 import { Icon } from '@knockdog/ui';
-import { route } from '@shared/constants/route';
+import { pushGuardianDailyNoticeList } from '../lib/pushGuardianDailyNoticeList';
 import { useStackNavigation } from '@shared/lib/bridge';
 
 export const GuardianNoticeHistoryButton = () => {
   const { push } = useStackNavigation();
-  const handleHistoryClick = () => push({ pathname: route.kindergarten.connectionHistory.root });
+  const handleHistoryClick = () => pushGuardianDailyNoticeList(push);
   return (
     <button
       type='button'
