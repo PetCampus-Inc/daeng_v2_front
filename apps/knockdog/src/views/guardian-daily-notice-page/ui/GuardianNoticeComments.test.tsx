@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { GuardianNoticeComments } from './GuardianNoticeComments';
+import { GuardianNoticeComments } from '@views/guardian-daily-notice-page/ui/GuardianNoticeComments';
 
-const { submit, remove, query } = vi.hoisted(() => ({ submit: vi.fn(), remove: vi.fn(), query: vi.fn() }));
+const { submit, remove, query, showToast } = vi.hoisted(() => ({
+  submit: vi.fn(),
+  remove: vi.fn(),
+  query: vi.fn(),
+  showToast: vi.fn(),
+}));
 vi.mock('@entities/guardian-home', () => ({
   useGuardianNoticeComments: () => ({
     query: { data: query() },
@@ -11,7 +16,7 @@ vi.mock('@entities/guardian-home', () => ({
     remove: { mutate: remove },
   }),
 }));
-vi.mock('@shared/ui/toast', () => ({ toast: vi.fn() }));
+vi.mock('@shared/ui/toast', () => ({ toast: showToast }));
 vi.mock('next/image', () => ({ default: () => null }));
 
 const comment = { id: 12, authorName: '김민지', isOwner: false, canDelete: true, content: '감사합니다' };
@@ -74,4 +79,14 @@ it('연결 해제 후 원 댓글이 없더라도 삭제 가능한 답글은 남�
   fireEvent.click(screen.getByRole('button', { name: '삭제' }));
   fireEvent.click(screen.getByRole('button', { name: '삭제하기' }));
   expect(remove).toHaveBeenCalledWith(13, expect.any(Object));
+});
+
+it('댓글 삭제 권한 오류는 작성 오류와 구분해 안내한다', () => {
+  query.mockReturnValue({ comments: [comment], canWrite: true });
+  renderComments();
+  fireEvent.click(screen.getByRole('button', { name: '삭제' }));
+  fireEvent.click(screen.getByRole('button', { name: '삭제하기' }));
+  const options = remove.mock.calls[0]?.[1] as { onError: (error: unknown) => void };
+  options.onError({ code: 'ATTENDANCE_COMMENT-403-1' });
+  expect(showToast).toHaveBeenCalledWith({ title: '이 댓글을 삭제할 수 없어요.' });
 });

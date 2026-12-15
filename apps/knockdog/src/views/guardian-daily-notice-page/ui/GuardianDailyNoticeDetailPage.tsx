@@ -55,6 +55,10 @@ function parseSchoolIdQuery(value: string | null) {
   return value?.trim() ? value : null;
 }
 
+function parseRecordIdQuery(value: string | null) {
+  return value && /^\d+$/.test(value) ? value : null;
+}
+
 /** notice 일자가 membership 기간(connectedAt~disconnectedAt) 안인지 */
 function isNoticeDateInMembership(connection: GuardianSchoolConnection, noticeDate: Date) {
   if (!connection.connectedAt) return false;
@@ -97,6 +101,7 @@ function GuardianDailyNoticeDetailPage() {
   const { leaveUnavailableStackPage } = useUnavailableNotificationAction();
   const petIdFromQuery = parsePetIdQuery(searchParams.get('petId'));
   const schoolIdFromQuery = parseSchoolIdQuery(searchParams.get('schoolId'));
+  const recordIdFromQuery = parseRecordIdQuery(searchParams.get('attendanceRecordId'));
   const entrySource = parseNotificationEntrySource(searchParams.get('source'));
   const setSelectedPetId = useGuardianSelectedPetStore((state) => state.setSelectedPetId);
   const userId = useUserStore((state) => state.user?.userId);
@@ -161,20 +166,31 @@ function GuardianDailyNoticeDetailPage() {
     hasSavedDiaryRecord(diaryRecords, selectedDateKey, selectedPetId) ||
     (Boolean(serverDiaryId) && !isDiaryRemoved(selectedPetId, serverDiaryId));
   const showDiaryNoteBanner = !isDiaryDateLoading && shouldShowDiaryNoteBanner(Boolean(dailyNotice), hasWrittenDiary);
+  const hasMismatchedRecord =
+    recordIdFromQuery != null && !isPending && dailyNotice?.recordId !== recordIdFromQuery;
+  const isTargetUnavailable =
+    isQueryPetMissing || hasMismatchedRecord || isUnavailableResourceError(calendarError);
 
   const { mutate: readNotice } = useReadGuardianNotice();
   const lastRecord = useRef<string | null>(null);
   useEffect(() => {
-    if (!dailyNotice?.recordId || !userId || !selectedPetId || lastRecord.current === dailyNotice.recordId) return;
+    if (
+      hasMismatchedRecord ||
+      !dailyNotice?.recordId ||
+      !userId ||
+      !selectedPetId ||
+      lastRecord.current === dailyNotice.recordId
+    ) {
+      return;
+    }
     lastRecord.current = dailyNotice.recordId;
     readNotice({ recordId: dailyNotice.recordId, userId, petId: selectedPetId });
-  }, [dailyNotice?.recordId, userId, selectedPetId, readNotice]);
+  }, [dailyNotice?.recordId, hasMismatchedRecord, userId, selectedPetId, readNotice]);
   useEffect(() => {
     if (!dailyNotice || isPending) return;
 
     trackNotebookView({ entry_point: 'calendar', connection_context: 'current' });
   }, [dailyNotice, isPending, selectedDateKey, selectedPetId, userId, schoolId]);
-  const isTargetUnavailable = isQueryPetMissing || isUnavailableResourceError(calendarError);
 
   useEffect(() => {
     if (!isTargetUnavailable) return;

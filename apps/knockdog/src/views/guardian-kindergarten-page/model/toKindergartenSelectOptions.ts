@@ -42,8 +42,14 @@ function toKindergartenSelectOptionsFromConnections(
     membershipId: connection.id,
     name: connection.name,
     imageUrl: connection.imageUrl,
-    attendedFrom: connection.connectedAt ? formatDateKey(connection.connectedAt) : null,
-    attendedUntil: connection.disconnectedAt ? formatDateKey(connection.disconnectedAt) : null,
+    attendedFrom: connection.firstConnectedAt
+      ? formatDateKey(connection.firstConnectedAt)
+      : connection.connectedAt
+        ? formatDateKey(connection.connectedAt)
+        : null,
+    attendedUntil: connection.disconnectedAt
+      ? formatDateKey(connection.lastAttendedDate ?? connection.disconnectedAt)
+      : null,
   }));
 }
 

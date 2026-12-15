@@ -8,10 +8,14 @@ import { formatKoreanAmPmTime } from '@views/guardian-kindergarten-page/lib/form
 import { ReservationAlertDialog } from '@views/guardian-reservation-page/ui/ReservationAlertDialog';
 import { toast } from '@shared/ui/toast';
 
-function commentErrorMessage(error: unknown, fallback: string) {
+type CommentAction = 'load' | 'create' | 'delete';
+
+function commentErrorMessage(error: unknown, action: CommentAction, fallback: string) {
   const code = error && typeof error === 'object' && 'code' in error ? error.code : null;
   switch (code) {
     case 'ATTENDANCE_COMMENT-403-1':
+      if (action === 'delete') return '이 댓글을 삭제할 수 없어요.';
+      if (action === 'load') return '댓글을 불러올 수 없어요.';
       return '유치원 연결이 해제되어 댓글을 작성할 수 없어요.';
     case 'ATTENDANCE_COMMENT-404-1':
       return '이미 삭제되었거나 접근할 수 없는 댓글이에요.';
@@ -41,15 +45,15 @@ export const GuardianNoticeComments = ({
   const [replyId, setReplyId] = useState<number | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const targetRef = useRef<HTMLElement>(null);
-  const loaded = query.data != null;
-  useEffect(() => {
-    if (loaded && commentId) targetRef.current?.scrollIntoView?.({ block: 'center' });
-  }, [loaded, commentId]);
   const [draft, setDraft] = useState('');
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const canWrite = !query.isError && query.data?.canWrite;
   const comments = query.data?.comments ?? [];
+  const targetCommentId = commentId && comments.some((comment) => String(comment.id) === commentId) ? commentId : null;
+  useEffect(() => {
+    if (targetCommentId) targetRef.current?.scrollIntoView?.({ block: 'center' });
+  }, [targetCommentId]);
   const reply = comments.find((item) => item.id === replyId && item.parentId == null);
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -69,15 +73,17 @@ export const GuardianNoticeComments = ({
           requestAnimationFrame(() => endRef.current?.scrollIntoView({ block: 'end' }));
         },
         onError: (error) =>
-          toast({ title: commentErrorMessage(error, '댓글을 등록하지 못했어요. 다시 시도해 주세요.') }),
+          toast({ title: commentErrorMessage(error, 'create', '댓글을 등록하지 못했어요. 다시 시도해 주세요.') }),
       }
     );
   };
   const handleDeleteConfirm = () => {
-    if (deleteId === null || !comments.some((item) => item.id === deleteId && item.canDelete) || remove.isPending)
+    if (deleteId === null || !comments.some((item) => item.id === deleteId && item.canDelete) || remove.isPending) {
       return;
+    }
     remove.mutate(deleteId, {
-      onError: (error) => toast({ title: commentErrorMessage(error, '댓글을 삭제하지 못했어요. 다시 시도해 주세요.') }),
+      onError: (error) =>
+        toast({ title: commentErrorMessage(error, 'delete', '댓글을 삭제하지 못했어요. 다시 시도해 주세요.') }),
     });
     setDeleteId(null);
   };
@@ -88,9 +94,14 @@ export const GuardianNoticeComments = ({
         <section aria-label='댓글' className='border-line-100 flex flex-col gap-[18px] border-t-8 px-4 pt-5'>
           <h2 className='body2-bold text-text-primary'>댓글 {query.data && comments.length}</h2>
           {query.isError ? (
-            <button type='button' onClick={() => void query.refetch()}>
-              댓글 다시 불러오기
-            </button>
+            <>
+              <p className='body2-regular text-text-secondary text-center'>
+                {commentErrorMessage(query.error, 'load', '댓글을 불러오지 못했어요.')}
+              </p>
+              <button type='button' onClick={() => void query.refetch()}>
+                댓글 다시 불러오기
+              </button>
+            </>
           ) : query.isPending ? (
             <p role='status'>댓글을 불러오는 중이에요.</p>
           ) : !comments.length ? (
