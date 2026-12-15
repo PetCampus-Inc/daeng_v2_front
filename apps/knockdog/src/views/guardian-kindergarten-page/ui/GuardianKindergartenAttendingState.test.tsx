@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { GuardianDiarySegmentProvider } from '@views/guardian-kindergarten-page/model/guardianDiarySegment';
 import { formatDateKey, startOfDay } from '@shared/lib/calendar-date';
 
+import { getNoticeReadKey, markNoticeRead } from '../lib/guardianNoticeRead';
 import { GuardianKindergartenAttendingState } from './GuardianKindergartenAttendingState';
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
@@ -20,33 +21,30 @@ vi.mock('@views/guardian-album-page/model/useGuardianAlbumLastViewed', () => ({
   useLiveAlbumLastViewedAt: () => 0,
 }));
 
-vi.mock('@views/guardian-kindergarten-news-page/model/useGuardianKindergartenNews', () => ({
-  useGuardianNewsPreview: () => ({ items: [], isPending: false }),
+vi.mock('@views/guardian-daily-notice-page/model/useGuardianDailyNoticeDayAlbum', () => ({
+  useGuardianDailyNoticeDayAlbum: () => ({ photoCount: 0 }),
 }));
-
-vi.mock('@views/guardian-kindergarten-page/model/useGuardianCalendarDay', () => ({
-  useGuardianCalendarDay: () => ({
-    checkInAt: null,
-    checkOutAt: null,
-    dailyNotice: null,
-    isPending: false,
-  }),
+vi.mock('@entities/guardian-home', () => ({
+  useGuardianSchoolConnectionsQuery: () => ({ data: [] }),
+  useGuardianSchoolRecordsQuery: ({ yearMonth }: { yearMonth: string }) => {
+    const date = startOfDay(new Date());
+    return {
+      data: {
+        days: formatDateKey(date).startsWith(yearMonth)
+          ? [{ date, dateKey: formatDateKey(date), checkInAt: date, dailyNotice: { body: '산책했어요' } }]
+          : [],
+      },
+    };
+  },
 }));
-
-vi.mock('./GuardianKindergartenDateCalendar', () => ({
-  GuardianKindergartenDateCalendar: () => <div>캘린더</div>,
+vi.mock('@entities/guardian-diary', () => ({
+  useGuardianDiaryDateQuery: () => ({}),
+  useGuardianDiaryMonthQuery: () => ({}),
 }));
-
-vi.mock('./GuardianKindergartenDayTimeline', () => ({
-  GuardianKindergartenDayTimeline: () => <div>타임라인</div>,
-}));
+vi.mock('@entities/user', () => ({ useUserStore: () => 'user-1' }));
 
 vi.mock('./GuardianAlbumPhotoStack', () => ({
   GuardianAlbumPhotoStack: () => <div>앨범</div>,
-}));
-
-vi.mock('@views/guardian-kindergarten-news-page', () => ({
-  GuardianKindergartenNewsSection: () => <div>새소식</div>,
 }));
 
 vi.mock('./GuardianLinkedKindergartenCard', () => ({
@@ -76,6 +74,8 @@ function renderAttendingState() {
 describe('GuardianKindergartenAttendingState', () => {
   afterEach(() => {
     cleanup();
+    window.sessionStorage.clear();
+    window.localStorage.clear();
     push.mockReset();
   });
 
@@ -104,6 +104,22 @@ describe('GuardianKindergartenAttendingState', () => {
         schoolId: 'school-1',
       },
     });
+  });
+
+  test('달력과 목록은 선택한 달을 공유하며 오늘 알림장을 열면 배너가 사라진다', async () => {
+    const user = userEvent.setup();
+    renderAttendingState();
+    expect(screen.getByRole('button', { name: '다음 달' }).hasAttribute('disabled')).toBe(true);
+    await user.click(screen.getByRole('button', { name: '이전 달' }));
+    await user.click(screen.getByRole('button', { name: '목록' }));
+    expect(screen.queryByText('산책했어요')).toBeNull();
+    await user.click(screen.getByRole('button', { name: '다음 달' }));
+    await user.click(screen.getByRole('button', { name: '알림장 전체 보기' }));
+    expect(push).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { date: formatDateKey(new Date()), schoolId: 'school-1' } })
+    );
+    act(() => markNoticeRead(getNoticeReadKey('user-1', null, 'school-1'), formatDateKey(new Date())));
+    expect(screen.queryByRole('button', { name: '보러 가기' })).toBeNull();
   });
 
   test('등원 경과 배지를 그리지 않는다', () => {

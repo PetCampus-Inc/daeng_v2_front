@@ -18,7 +18,11 @@ function GuardianKindergartenHomeSegment({ opensOnboarding = true }: GuardianKin
     selectSegment(next);
   }
 
-  return <DiarySegmentedControl value={segment} onValueChange={handleValueChange} />;
+  return (
+    <div className='webview:bottom-[calc(20px+var(--floating-banner-offset,0px))] fixed bottom-[calc(var(--bottom-bar-height,0px)+20px+var(--floating-banner-offset,0px))] left-1/2 z-30 w-[232px] -translate-x-1/2'>
+      <DiarySegmentedControl className='shadow-lg' value={segment} onValueChange={handleValueChange} />
+    </div>
+  );
 }
 
 export { GuardianKindergartenHomeSegment };

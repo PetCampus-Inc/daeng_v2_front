@@ -38,6 +38,7 @@ import { route } from '@shared/constants/route';
 import { buildDiaryWriteTarget } from '@shared/lib/diary-write/buildDiaryWriteTarget';
 import { isDiaryRemoved } from '@shared/lib/diary-write/diaryRecord';
 import { useDiaryRecords } from '@shared/lib/diary-write/useDiaryRecords';
+import { getNoticeReadKey, markNoticeRead } from '@views/guardian-kindergarten-page/lib/guardianNoticeRead';
 import { trackNotebookView } from '@shared/lib/analytics';
 import { useStackNavigation } from '@shared/lib/bridge';
 import {
@@ -303,8 +304,11 @@ function GuardianDailyNoticeDetailPage() {
 
   useEffect(() => {
     if (!dailyNotice || isPending) return;
+    if (userId && selectedPetId && schoolId) {
+      markNoticeRead(getNoticeReadKey(userId, selectedPetId, schoolId), selectedDateKey);
+    }
     trackNotebookView({ entry_point: 'calendar', connection_context: 'current' });
-  }, [dailyNotice, isPending, selectedDateKey, selectedPetId]);
+  }, [dailyNotice, isPending, selectedDateKey, selectedPetId, userId, schoolId]);
   const isTargetUnavailable = isQueryPetMissing || isUnavailableResourceError(calendarError);
 
   useEffect(() => {

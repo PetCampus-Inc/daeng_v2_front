@@ -14,7 +14,7 @@ function GuardianDailyNoticeArrivedBanner({ onViewClick }: GuardianDailyNoticeAr
   const content = guardianKindergartenAttendingContent;
 
   return (
-    <div className='bg-fill-primary-50 radius-r3 flex w-full items-center justify-between gap-3 overflow-hidden p-4'>
+    <div className='bg-fill-primary-50 flex w-full items-center justify-between gap-3 overflow-hidden rounded-[20px] px-3 py-5 shadow-sm'>
       <div className='gap-x2 flex min-w-0 items-center'>
         <Image
           src={content.noticeArrivedIconSrc}
@@ -23,7 +23,7 @@ function GuardianDailyNoticeArrivedBanner({ onViewClick }: GuardianDailyNoticeAr
           height={32}
           className='size-8 shrink-0 object-contain'
         />
-        <p className='body2-bold text-text-primary'>{content.noticeArrivedMessage}</p>
+        <p className='body1-bold text-text-primary'>오늘의 알림장이 도착했어요!</p>
       </div>
       <button
         type='button'
@@ -61,6 +61,31 @@ function resolveNoticeTimelinePreview(notice: GuardianCalendarDailyNotice): stri
   return null;
 }
 
+const NoticeBadges = ({ notice }: { notice: GuardianCalendarDailyNotice }) => {
+  const content = guardianKindergartenAttendingContent;
+  return (
+    <>
+      {' '}
+      {notice.conditionLabel || notice.stoolLabel ? (
+        <div className='gap-x2 flex flex-wrap items-center'>
+          {notice.conditionLabel ? (
+            <span className='border-line-200 gap-x1 bg-bg-0 caption1-semibold flex items-center rounded-full border px-2 py-1.5'>
+              <span className='text-text-secondary'>{content.noticeConditionLabel}</span>
+              <span className='caption1-extrabold text-text-accent'>{notice.conditionLabel}</span>
+            </span>
+          ) : null}
+          {notice.stoolLabel ? (
+            <span className='border-line-200 gap-x1 bg-bg-0 caption1-semibold flex items-center rounded-full border px-2 py-1.5'>
+              <span className='text-text-secondary'>{content.noticeStoolLabel}</span>
+              <span className='caption1-extrabold text-text-accent'>{notice.stoolLabel}</span>
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+};
+export { NoticeBadges, resolveNoticeTimelinePreview };
 function GuardianDailyNoticeTimelineCard({
   notice,
   timeLabel,
@@ -78,22 +103,7 @@ function GuardianDailyNoticeTimelineCard({
       </div>
       <div className='bg-bg-50 radius-r2 flex min-w-0 flex-1 flex-col items-end gap-4 p-4'>
         <div className='gap-x2 flex w-full flex-col items-start gap-2'>
-          {notice.conditionLabel || notice.stoolLabel ? (
-            <div className='gap-x2 flex flex-wrap items-center'>
-              {notice.conditionLabel ? (
-                <span className='border-line-200 gap-x1 bg-bg-0 caption1-semibold flex items-center rounded-full border px-2 py-1.5'>
-                  <span className='text-text-secondary'>{content.noticeConditionLabel}</span>
-                  <span className='caption1-extrabold text-text-accent'>{notice.conditionLabel}</span>
-                </span>
-              ) : null}
-              {notice.stoolLabel ? (
-                <span className='border-line-200 gap-x1 bg-bg-0 caption1-semibold flex items-center rounded-full border px-2 py-1.5'>
-                  <span className='text-text-secondary'>{content.noticeStoolLabel}</span>
-                  <span className='caption1-extrabold text-text-accent'>{notice.stoolLabel}</span>
-                </span>
-              ) : null}
-            </div>
-          ) : null}
+          <NoticeBadges notice={notice} />
           {previewText ? (
             <p className='body2-regular text-text-primary line-clamp-2 w-full whitespace-pre-wrap'>{previewText}</p>
           ) : null}

@@ -13,6 +13,10 @@ interface GuardianDiarySegmentContextValue {
   dogName?: string;
   petId?: string | null;
   schoolId?: string | null;
+  logMonth?: Date;
+  setLogMonth?: (date: Date) => void;
+  isList?: boolean;
+  setIsList?: (value: boolean) => void;
   selectSegment: (segment: DiarySegment) => void;
 }
 
@@ -42,21 +46,21 @@ function GuardianDiarySegmentProvider({
   diaryReturnDate,
   children,
 }: GuardianDiarySegmentProviderProps) {
-  const [segment, setSegment] = useState<DiarySegment>(defaultSegment);
-  const storageKey = `${DIARY_SEGMENT_KEY}:${petId ?? ''}`;
-  const selectSegment = useCallback((next: DiarySegment) => {
-    setSegment(next);
-    window.sessionStorage.setItem(storageKey, next);
-  }, [storageKey]);
+  const [logMonth, setLogMonth] = useState(() => new Date());
+  const [isList, setIsList] = useState(false);
 
-  useEffect(() => {
-    const savedSegment = window.sessionStorage.getItem(storageKey);
-    setSegment(
-      savedSegment === DIARY_SEGMENT.diary || savedSegment === DIARY_SEGMENT.kindergarten
-        ? savedSegment
-        : defaultSegment
-    );
-  }, [defaultSegment, storageKey]);
+  const storageKey = `${DIARY_SEGMENT_KEY}:${petId ?? ''}`;
+  const [segment, setSegment] = useState<DiarySegment>(() => {
+    const saved = typeof window !== 'undefined' ? window.sessionStorage.getItem(storageKey) : null;
+    return saved === DIARY_SEGMENT.diary || saved === DIARY_SEGMENT.kindergarten ? saved : defaultSegment;
+  });
+  const selectSegment = useCallback(
+    (next: DiarySegment) => {
+      setSegment(next);
+      window.sessionStorage.setItem(storageKey, next);
+    },
+    [storageKey]
+  );
 
   useEffect(() => {
     const applyReturnDate = () => {
@@ -101,7 +105,9 @@ function GuardianDiarySegmentProvider({
   }, [selectSegment]);
 
   return (
-    <GuardianDiarySegmentContext.Provider value={{ segment, dogName, petId, schoolId, selectSegment }}>
+    <GuardianDiarySegmentContext.Provider
+      value={{ logMonth, setLogMonth, isList, setIsList, segment, dogName, petId, schoolId, selectSegment }}
+    >
       {children}
     </GuardianDiarySegmentContext.Provider>
   );

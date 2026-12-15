@@ -18,6 +18,9 @@ interface DiaryCalendarProps extends Omit<ComponentProps<'div'>, 'defaultValue'>
   defaultMonth?: Date;
   onMonthChange?: (month: Date) => void;
   today?: Date;
+  headerAction?: ReactNode;
+  headerOnly?: boolean;
+  renderDay?: (date: Date, select: () => void) => ReactNode;
   getImage?: (date: Date) => ReactNode;
   onYearMonthClick?: () => void;
 }
@@ -71,6 +74,9 @@ function DiaryCalendar({
   defaultMonth,
   onMonthChange,
   today = new Date(),
+  headerAction,
+  headerOnly,
+  renderDay,
   getImage,
   onYearMonthClick,
   className,
@@ -96,8 +102,11 @@ function DiaryCalendar({
   }
 
   return (
-    <div className={cn('bg-bg-0 gap-x3 px-x4 py-x6 flex w-full flex-col items-center', className)} {...props}>
-      <div className='px-x4 flex w-full items-center justify-center'>
+    <div
+      className={cn('bg-bg-0 flex w-full flex-col items-center', !headerAction && 'gap-x3 px-x4 py-x6', className)}
+      {...props}
+    >
+      <div className={cn('flex w-full items-center', headerAction ? 'justify-between' : 'px-x4 justify-center')}>
         <div className='gap-x2 py-x1 flex items-center'>
           <button
             type='button'
@@ -107,7 +116,12 @@ function DiaryCalendar({
           >
             <ChevronLeft className='text-text-primary' />
           </button>
-          <button type='button' onClick={onYearMonthClick} className='h3-extrabold text-text-primary'>
+          <button
+            type='button'
+            disabled={!onYearMonthClick}
+            onClick={onYearMonthClick}
+            className='h3-extrabold text-text-primary'
+          >
             {visibleMonth.getFullYear()}년 {visibleMonth.getMonth() + 1}월
           </button>
           <button
@@ -120,47 +134,59 @@ function DiaryCalendar({
             <ChevronRight className='text-text-primary' />
           </button>
         </div>
+        {headerAction}
       </div>
-      <div className='flex w-full items-center justify-between'>
-        {WEEKDAYS.map((weekday, index) => (
-          <span
-            key={weekday}
-            className={cn(
-              'caption1-semibold flex h-[30px] flex-1 items-center justify-center',
-              index === 0 ? 'text-[#dd5435]' : 'text-fill-secondary-500'
-            )}
-          >
-            {weekday}
-          </span>
-        ))}
-      </div>
-      <div className='gap-x2 flex w-full flex-col'>
-        {weeks.map((week, weekIndex) => (
-          <div key={weekIndex} className='flex items-center justify-between'>
-            {week.map((date, dayIndex) => {
-              if (!date) return <DiaryCalendarDay key={`${weekIndex}-${dayIndex}`} state='empty' className='flex-1' />;
-
-              const image = getImage?.(date);
-              const state = resolveDayState(date, selected, today, image);
-              const isFuture = startOfDay(date).getTime() > startOfDay(today).getTime();
-
-              return (
-                <DiaryCalendarDay
-                  key={date.toISOString()}
-                  state={state}
-                  image={image}
-                  className='flex-1'
-                  aria-label={`${date.getMonth() + 1}월 ${date.getDate()}일`}
-                  disabled={isFuture}
-                  onClick={() => selectDate(date)}
-                >
-                  {date.getDate()}
-                </DiaryCalendarDay>
-              );
-            })}
+      {!headerOnly && (
+        <>
+          <div className='flex w-full items-center justify-between'>
+            {WEEKDAYS.map((weekday, index) => (
+              <span
+                key={weekday}
+                className={cn(
+                  'caption1-semibold flex h-[30px] flex-1 items-center justify-center',
+                  index === 0 ? 'text-[#dd5435]' : 'text-fill-secondary-500'
+                )}
+              >
+                {weekday}
+              </span>
+            ))}
           </div>
-        ))}
-      </div>
+          <div className='gap-x2 flex w-full flex-col'>
+            {weeks.map((week, weekIndex) => (
+              <div key={weekIndex} className='flex items-center justify-between'>
+                {week.map((date, dayIndex) => {
+                  if (!date)
+                    return <DiaryCalendarDay key={`${weekIndex}-${dayIndex}`} state='empty' className='flex-1' />;
+
+                  if (renderDay)
+                    return (
+                      <div key={date.toISOString()} className='flex flex-1 justify-center'>
+                        {renderDay(date, () => selectDate(date))}
+                      </div>
+                    );
+                  const image = getImage?.(date);
+                  const state = resolveDayState(date, selected, today, image);
+                  const isFuture = startOfDay(date).getTime() > startOfDay(today).getTime();
+
+                  return (
+                    <DiaryCalendarDay
+                      key={date.toISOString()}
+                      state={state}
+                      image={image}
+                      className='flex-1'
+                      aria-label={`${date.getMonth() + 1}월 ${date.getDate()}일`}
+                      disabled={isFuture}
+                      onClick={() => selectDate(date)}
+                    >
+                      {date.getDate()}
+                    </DiaryCalendarDay>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

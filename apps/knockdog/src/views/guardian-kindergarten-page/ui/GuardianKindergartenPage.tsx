@@ -26,7 +26,6 @@ import { PageError } from '@shared/ui/page-error';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 import { useRequireAuth } from '@shared/ui/private-access/model/useRequireAuth';
 
-import { GuardianKindergartenApprovedState } from './GuardianKindergartenApprovedState';
 import { GuardianKindergartenAttendingState } from './GuardianKindergartenAttendingState';
 import { GuardianKindergartenDisconnectedState } from './GuardianKindergartenDisconnectedState';
 import { GuardianKindergartenEmptyState } from './GuardianKindergartenEmptyState';
@@ -138,9 +137,6 @@ export function GuardianKindergartenPage() {
     refetchHome,
     status,
     linkedKindergarten,
-    isAttending,
-    isDismissed,
-    checkInAt,
     checkOutAt,
     firstAttendedAt,
     hasUnreadAlarm,
@@ -174,15 +170,14 @@ export function GuardianKindergartenPage() {
     void refetchHome();
   }, [isPetsError, refetchHome, refetchPets]);
 
-  const pageGradientStyle = {
-    background:
-      'linear-gradient(180deg, var(--color-primitive-orange-400) 0%, var(--color-primitive-orange-500) 42.54%)',
-  } as const;
-
-  if (!isMounted || !isLoggedIn || !isPetsReady) {
+  const [hasLoadedHome, setHasLoadedHome] = useState(false);
+  useEffect(() => {
+    if (isHomeReady && isPetsReady) setHasLoadedHome(true);
+  }, [isHomeReady, isPetsReady]);
+  if ((!hasLoadedHome && !isHomeReady && !isPetsError) || !isMounted || !isLoggedIn || !isPetsReady) {
     return (
-      <div className='flex h-dvh flex-col' style={pageGradientStyle}>
-        <div className='bg-bg-0 relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[24px]'>
+      <div className='flex h-dvh flex-col'>
+        <div className='bg-bg-0 relative flex min-h-0 flex-1 flex-col overflow-hidden'>
           <DelayedLoadingSpinner isLoading layout='content' />
         </div>
       </div>
@@ -191,48 +186,18 @@ export function GuardianKindergartenPage() {
 
   if (isPetsError || (!hasNoPet && isHomeError)) {
     return (
-      <PageError
-        layout='overlay'
-        isRetrying={isPetsError ? isPetsFetching : isHomeFetching}
-        onRetry={handleRetry}
-      />
+      <PageError layout='overlay' isRetrying={isPetsError ? isPetsFetching : isHomeFetching} onRetry={handleRetry} />
     );
   }
 
-  if (!hasNoPet && !isHomeReady) {
-    return (
-      <div className='flex h-dvh flex-col' style={pageGradientStyle}>
-        <GuardianKindergartenHeader
-          status={status}
-          isAttending={false}
-          isDismissed={false}
-          checkInAt={null}
-          checkOutAt={null}
-          hasUnreadAlarm={hasUnreadAlarm}
-          hasNoPet={hasNoPet}
-        />
-        <div className='bg-bg-0 relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[24px]'>
-          <DelayedLoadingSpinner isLoading layout='content' />
-        </div>
-      </div>
-    );
-  }
-
-  const showDayState =
-    !hasNoPet &&
-    status === 'approved' &&
-    linkedKindergarten &&
-    checkInAt &&
-    (isAttending || isDismissed);
+  const showDayState = !hasNoPet && status === 'approved' && linkedKindergarten;
   const showDisconnected = !hasNoPet && status === 'disconnected' && linkedKindergarten;
-  const showApproved = !hasNoPet && !showDayState && status === 'approved' && linkedKindergarten;
   const showPending = !hasNoPet && status === 'pending' && linkedKindergarten;
-  const showEmpty = !hasNoPet && !showDayState && !showDisconnected && !showApproved && !showPending;
+  const showEmpty = !hasNoPet && !showDayState && !showDisconnected && !showPending;
   // 강아지 미등록 또는 연결된 유치원이 아예 없는 경우에만 노출한다.
   const shouldShowOwnerVerification =
-    isLoggedIn && isOwnerRoleResolved && !isOwnerVerified && (hasNoPet || showEmpty);
+    isHomeReady && isLoggedIn && isOwnerRoleResolved && !isOwnerVerified && (hasNoPet || showEmpty);
   const homePageStyle = {
-    ...pageGradientStyle,
     '--floating-banner-offset': shouldShowOwnerVerification ? '112px' : '0px',
   } as CSSProperties;
 
@@ -242,22 +207,16 @@ export function GuardianKindergartenPage() {
         dogName={selectedPet?.name}
         petId={selectedPet?.id ?? null}
         schoolId={diarySchoolId}
-        defaultSegment={resolveDefaultDiarySegment(showEmpty)}
+        defaultSegment={resolveDefaultDiarySegment(!showDayState && !hasNoPet)}
         diaryReturnDate={searchParams.get('diaryReturnDate')}
       >
         <div className='flex h-dvh flex-col' style={homePageStyle}>
-          <GuardianKindergartenHeader
-            status={status}
-            isAttending={Boolean(showDayState && isAttending)}
-            isDismissed={Boolean(showDayState && isDismissed)}
-            checkInAt={checkInAt}
-            checkOutAt={checkOutAt}
-            hasUnreadAlarm={hasUnreadAlarm}
-            hasNoPet={hasNoPet}
-          />
+          <GuardianKindergartenHeader hasUnreadAlarm={hasUnreadAlarm} />
 
-          <div className='bg-bg-0 relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[24px]'>
-            {hasNoPet ? (
+          <div className='bg-bg-0 relative flex min-h-0 flex-1 flex-col overflow-hidden'>
+            {!hasNoPet && !isHomeReady ? (
+              <DelayedLoadingSpinner isLoading layout='content' />
+            ) : hasNoPet ? (
               <GuardianKindergartenNoPetState />
             ) : showDayState ? (
               <GuardianKindergartenAttendingState
@@ -266,17 +225,11 @@ export function GuardianKindergartenPage() {
                 hasDailyNotice={hasDailyNotice}
                 albumPhotos={albumPhotos}
                 albumLatestCreatedAt={albumLatestCreatedAt}
-                firstAttendedAt={firstAttendedAt}
               />
             ) : showDisconnected ? (
               <GuardianKindergartenDisconnectedState
                 kindergarten={linkedKindergarten}
                 albumPhotos={albumPhotos}
-                firstAttendedAt={firstAttendedAt}
-              />
-            ) : showApproved ? (
-              <GuardianKindergartenApprovedState
-                kindergarten={linkedKindergarten}
                 firstAttendedAt={firstAttendedAt}
               />
             ) : showPending ? (
