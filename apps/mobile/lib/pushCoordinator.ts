@@ -139,7 +139,9 @@ class PushCoordinator {
       const { audience, petId, date, schoolId, attendanceRecordId, commentId } = destination;
       const path = audience === 'OWNER' ? '/owner/daily/notice/' + petId : '/kindergarten/notice';
       const params = new URLSearchParams({ petId, date, schoolId, attendanceRecordId, commentId, source: 'push' });
-      this.applyGuardianViewForDestination(audience === 'OWNER' ? 'OwnerDaily' : 'Kindergarten', path);
+      const tabName = audience === 'OWNER' ? 'OwnerDaily' : 'Kindergarten';
+      navigationRef.navigate('Tabs', { screen: tabName });
+      this.applyGuardianViewForDestination(tabName, path);
       navigationRef.dispatch(StackActions.push('Stack', { path: toStackWebUrl(path + '?' + params) }));
       return;
     }
