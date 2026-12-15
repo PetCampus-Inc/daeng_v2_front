@@ -45,7 +45,7 @@ function GuardianAlbumPhotoStack({ photos }: GuardianAlbumPhotoStackProps) {
   ] as const;
 
   return (
-    <div className='relative h-[220px] w-[280px] shrink-0'>
+    <div className='relative isolate h-[220px] w-[280px] shrink-0'>
       {FRAME_SLOTS.map((frame, index) => {
         const photoUrl = slots[index];
         const isLcpCandidate = index === 0 && Boolean(photoUrl);
