@@ -136,6 +136,7 @@ function useGuardianKindergartenHome(options?: { petId?: string | null; enabled?
     hasUnreadAlarm,
     /** 홈 API는 알림장 본문을 주지 않음 — 배너만 todayNoteArrived로 노출 */
     hasDailyNotice,
+    isNoticeRead: home?.todayNoteRead,
     albumPhotos,
     albumLatestCreatedAt,
   };

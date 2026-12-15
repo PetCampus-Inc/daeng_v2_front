@@ -157,6 +157,7 @@ export function GuardianKindergartenPage() {
     checkOutAt,
     hasUnreadAlarm,
     hasDailyNotice,
+    isNoticeRead,
     albumPhotos,
     albumLatestCreatedAt,
   } = useGuardianKindergartenHome();
@@ -231,6 +232,7 @@ export function GuardianKindergartenPage() {
                 kindergarten={linkedKindergarten}
                 checkOutAt={checkOutAt}
                 hasDailyNotice={hasDailyNotice}
+                isNoticeRead={isNoticeRead}
                 albumPhotos={albumPhotos}
                 albumLatestCreatedAt={albumLatestCreatedAt}
               />

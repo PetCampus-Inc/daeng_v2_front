@@ -36,6 +36,7 @@ interface GuardianHomeDto {
   school?: GuardianHomeSchoolDto | null;
   checkInAt?: GuardianHomeDateTime | null;
   checkOutAt?: GuardianHomeDateTime | null;
+  todayNote?: { read?: boolean } | null;
   todayNoteArrived?: boolean | null;
   todayAlbumPreview?: GuardianHomeAlbumPreviewDto[] | null;
   /** 해당 유치원 첫 등원일 — 캘린더 주황점 기준 */
@@ -68,6 +69,7 @@ interface GuardianHome {
   checkOutAt: Date | null;
   /** 해당 유치원 첫 등원일 (없으면 null) */
   firstAttendedAt: Date | null;
+  todayNoteRead?: boolean;
   todayNoteArrived: boolean;
   todayAlbumPreview: GuardianHomeAlbumPreview[];
 }
@@ -240,6 +242,7 @@ function toGuardianHome(dto: GuardianHomeDto | null | undefined): GuardianHome {
     checkInAt,
     checkOutAt: parseApiDateTime(dto?.checkOutAt),
     firstAttendedAt: parseFirstAttendedAt(dto),
+    todayNoteRead: dto?.todayNote?.read,
     todayNoteArrived: Boolean(dto?.todayNoteArrived),
     todayAlbumPreview: canShowTodayAlbumPreview ? rawTodayAlbumPreview : [],
   };

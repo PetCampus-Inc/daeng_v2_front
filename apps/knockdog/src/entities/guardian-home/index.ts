@@ -81,3 +81,5 @@ export type {
   GuardianSchoolRecordsDto,
   GuardianSchoolRecordsMonthDto,
 } from './model/guardianSchoolRecords';
+
+export { useGuardianNoticeComments, useReadGuardianNotice } from './api/useGuardianNoticeComments';

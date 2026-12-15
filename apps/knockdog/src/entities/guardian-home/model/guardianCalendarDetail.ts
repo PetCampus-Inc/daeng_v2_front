@@ -43,6 +43,7 @@ interface GuardianCalendarDetailDto {
 }
 
 interface GuardianCalendarDailyNotice {
+  recordId?: string;
   writtenAt: string;
   updatedAt: string | null;
   conditionLabel: string;
@@ -65,6 +66,7 @@ const CONDITION_LABELS: Record<string, string> = {
   ENERGETIC: '활력 넘치게 지냈어요',
   USUAL: '평소와 비슷했어요',
   RESTED: '차분히 휴식했어요',
+  LOW_ENERGY: '기운이 없었어요',
   WATCH_AFTER_RETURN: '귀가 후 확인이 필요해요',
 };
 
@@ -95,6 +97,7 @@ function toDailyNotice(
   const stoolLabel = POOP_LABELS[poopKey] ?? '';
 
   return {
+    recordId: dto.id == null ? undefined : String(dto.id),
     writtenAt: writtenAtDate.toISOString(),
     updatedAt: updatedAtDate ? updatedAtDate.toISOString() : null,
     // 미선택 컨디션/배변은 라벨을 비워 보호자 UI에서 숨김
@@ -114,8 +117,8 @@ function toGuardianCalendarDetail(
 
   return {
     date: dto?.date ?? null,
-    checkInAt: parseApiDateTime(checkInOut?.checkInAt),
-    checkOutAt: parseApiDateTime(checkInOut?.checkOutAt),
+    checkInAt: parseApiDateTime(checkInOut?.checkInAt ?? dto?.note?.checkInAt),
+    checkOutAt: parseApiDateTime(checkInOut?.checkOutAt ?? dto?.note?.checkOutAt),
     checkinoutStatus: checkInOut?.checkinoutStatus ?? null,
     dailyNotice: toDailyNotice(dto?.note),
   };

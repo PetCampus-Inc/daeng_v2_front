@@ -1,6 +1,6 @@
 'use client';
 
-import { getNoticeReadKey, isNoticeRead } from '../lib/guardianNoticeRead';
+import { getNoticeReadKey, isNoticeRead as isLocallyRead } from '../lib/guardianNoticeRead';
 import { useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import { ActionButton, Icon } from '@knockdog/ui';
@@ -34,6 +34,7 @@ interface GuardianKindergartenAttendingStateProps {
   kindergarten: GuardianLinkedKindergarten;
   checkOutAt?: Date | null;
   hasDailyNotice: boolean;
+  isNoticeRead?: boolean;
   albumPhotos: string[];
   /** 오늘 앨범 프리뷰 중 가장 최근 업로드. 없으면 null */
   albumLatestCreatedAt?: number | null;
@@ -43,6 +44,7 @@ function GuardianKindergartenAttendingState({
   kindergarten,
   checkOutAt = null,
   hasDailyNotice,
+  isNoticeRead,
   albumPhotos,
   albumLatestCreatedAt = null,
 }: GuardianKindergartenAttendingStateProps) {
@@ -58,7 +60,7 @@ function GuardianKindergartenAttendingState({
   const todayKey = formatDateKey(today);
   const isRead = useSyncExternalStore(
     subscribeToRead,
-    () => isNoticeRead(readKey, todayKey),
+    () => isLocallyRead(readKey, todayKey),
     () => false
   );
   const isDismissed = Boolean(checkOutAt);
@@ -82,7 +84,7 @@ function GuardianKindergartenAttendingState({
     <GuardianDiarySegmentFrame>
       <div className='web:pb-[calc(var(--bottom-bar-height)+var(--floating-banner-offset,0px))] min-h-0 w-full flex-1 overflow-y-auto pb-(--bottom-bar-height)'>
         <GuardianKindergartenHomeSegment />
-        {hasDailyNotice && !isRead && (
+        {hasDailyNotice && !isNoticeRead && !isRead && (
           <div className='px-4 pt-4'>
             <GuardianDailyNoticeArrivedBanner onViewClick={() => handleNoticeOpen(today)} />
           </div>
