@@ -24,7 +24,9 @@ function RequireAuthGate({ children }: RequireAuthGateProps) {
   const [isHydrated, setIsHydrated] = useState(false);
   const [isBootstrapped, setIsBootstrapped] = useState(false);
   const isPublicPath = isPublicUnauthenticatedPath(pathname);
-  const hasAuth = hasAuthSession() || isBootstrapped;
+  // isBootstrapped는 재렌더 트리거일 뿐 인증 증거가 아니다(로그아웃 후 sticky 방지).
+  const hasAuth = hasAuthSession();
+  void isBootstrapped;
 
   useEffect(() => {
     if (useUserStore.persist?.hasHydrated?.()) {
@@ -47,7 +49,7 @@ function RequireAuthGate({ children }: RequireAuthGateProps) {
   useEffect(() => {
     if (!isHydrated) return;
     if (isPublicPath) return;
-    if (hasAuthSession() || isBootstrapped) return;
+    if (hasAuthSession()) return;
 
     // localStorage가 비어도 refresh 쿠키가 살아 있으면 복구를 먼저 기다리고,
     // 복구에 실패했을 때만 로그인으로 보낸다(KD3-886).

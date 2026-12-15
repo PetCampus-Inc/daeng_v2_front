@@ -36,6 +36,16 @@ export async function bootstrapSessionFromRefreshCookie(): Promise<boolean> {
       if (!authorization) return false;
 
       tokenUtils.setAccessToken(tokenUtils.removeBearerPrefix(authorization));
+
+      // access만 복구하고 user가 비어 있으면 useUserInfoQuery가 userId 없이
+      // 비활성화되고 원장 역할 판정이 끝나지 않는다. 현재 유저를 조회해
+      // 스토어까지 채운 뒤에야 복구 성공으로 본다(KD3-886).
+      if (!useUserStore.getState().user) {
+        const { getUserInfo, toUser } = await import('@entities/user');
+        const userInfo = await getUserInfo();
+        if (!userInfo?.data) return false;
+        useUserStore.getState().setUser(toUser(userInfo.data));
+      }
       return true;
     } catch {
       return false;
@@ -63,7 +73,10 @@ export function useRequireAuth(onAuthError?: (error: Error) => void): boolean {
     return !!useUserStore.getState().user || tokenUtils.hasAccessToken();
   }, []);
 
-  const hasAuth = !!user || tokenUtils.hasAccessToken() || isBootstrapped;
+  // isBootstrapped는 재렌더 트리거일 뿐 인증 증거가 아니다. 로그아웃 후에도
+  // true로 남아 게이트를 통과시키지 않도록 실제 세션으로만 판정한다.
+  const hasAuth = !!user || tokenUtils.hasAccessToken();
+  void isBootstrapped;
 
   // 인증이 확인되면 다음 세션 소실 때 다시 bootstrap을 시도할 수 있게 초기화한다.
   useEffect(() => {
