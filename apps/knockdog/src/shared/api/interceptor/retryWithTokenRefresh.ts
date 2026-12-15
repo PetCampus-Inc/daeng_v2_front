@@ -10,6 +10,42 @@ const getApi = () => import('../client/kyClient').then((mod) => mod.default);
 
 let isTokenRefreshing = false;
 
+/**
+ * 토큰 복구(refresh) 후 재전송된 요청인지 표시한다(KD3-886).
+ * refresh는 성공했는데 보호 API가 계속 401 INVALID_TOKEN을 반환하면,
+ * 재전송 요청이 인터셉터에서 또 복구를 시작해 무한 반복될 수 있어
+ * 재전송 요청은 두 번째 복구를 시작하지 못하게 막는다.
+ * ky가 요청 객체를 복제할 수 있어 WeakSet과 함께 method+url+토큰 키로도
+ * 짧은 시간 동안 기억하고, 확인 시 소비한다.
+ */
+const recoveryReplayRequests = new WeakSet<Request>();
+const recoveryReplayKeys = new Map<string, number>();
+const RECOVERY_REPLAY_TTL_MS = 30_000;
+
+const recoveryReplayKey = (method: string, url: string, accessToken: string) =>
+  `${method} ${url} ${accessToken}`;
+
+const markRecoveryReplay = (request: Request, accessToken: string) => {
+  recoveryReplayRequests.add(request);
+  recoveryReplayKeys.set(recoveryReplayKey(request.method, request.url, accessToken), Date.now());
+};
+
+const isTokenRecoveryReplay = (request: Request): boolean => {
+  if (recoveryReplayRequests.has(request)) return true;
+
+  const authorization = request.headers.get('authorization');
+  if (!authorization) return false;
+
+  const accessToken = tokenUtils.removeBearerPrefix(authorization);
+  const key = recoveryReplayKey(request.method, request.url, accessToken);
+  const markedAt = recoveryReplayKeys.get(key);
+  if (markedAt === undefined) return false;
+
+  recoveryReplayKeys.delete(key);
+  return Date.now() - markedAt <= RECOVERY_REPLAY_TTL_MS;
+};
+
+
 /** 요청 대기열 (액세스 토큰 갱신 완료 시 호출될 콜백 함수 목록. 갱신이 실패하면 토큰 없이 실패 원인을 받는다) */
 let subscribers: ((token?: string, error?: unknown) => void)[] = [];
 
@@ -106,7 +142,7 @@ const createAuthRequest = async (request: Request, accessToken: string) => {
   headers.delete('Authorization');
   headers.set('Authorization', `Bearer ${accessToken}`);
 
-  return new Request(request.url, {
+  const replayRequest = new Request(request.url, {
     method: request.method,
     headers,
     body,
@@ -117,6 +153,9 @@ const createAuthRequest = async (request: Request, accessToken: string) => {
     referrer: request.referrer,
     integrity: request.integrity,
   });
+
+  markRecoveryReplay(replayRequest, accessToken);
+  return replayRequest;
 };
 
-export { retryWithTokenRefresh };
+export { retryWithTokenRefresh, isTokenRecoveryReplay };

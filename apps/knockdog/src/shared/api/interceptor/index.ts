@@ -1,6 +1,6 @@
 import { HTTPError, TimeoutError, type NormalizedOptions } from 'ky';
 
-import { retryWithTokenRefresh } from './retryWithTokenRefresh';
+import { isTokenRecoveryReplay, retryWithTokenRefresh } from './retryWithTokenRefresh';
 
 import { ApiError } from '../model/error';
 import { REQUEST_FAILED_MESSAGE } from '../config/messages';
@@ -145,6 +145,22 @@ const tokenRefreshInterceptor = async (
   // 로그아웃 후 남아 있던 탭 WebView의 요청, 또는 새 로그인 전의 요청은
   // 현재 세션과 토큰이 다르다. 이 응답으로 새 세션을 정리하면 안 된다.
   if (isStaleOrUnauthenticatedRequest(request)) return response;
+
+  // 이미 토큰 복구 후 재전송된 요청이면 두 번째 복구를 시작하지 않는다.
+  // refresh가 성공했는데도 INVALID_TOKEN이 계속되면 세션이 실제로 무효한
+  // 것으로 보고 로그아웃하고, 그 외 코드는 응답을 그대로 반환한다(KD3-886).
+  if (isTokenRecoveryReplay(request)) {
+    let replayCode: string | undefined;
+    try {
+      ({ code: replayCode } = (await response.clone().json()) as ApiError);
+    } catch {
+      return response;
+    }
+    if (replayCode && INVALID_SESSION_CODES.has(replayCode)) {
+      await logoutInvalidSession();
+    }
+    return response;
+  }
 
   let code: string;
   try {

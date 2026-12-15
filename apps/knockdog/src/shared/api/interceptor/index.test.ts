@@ -7,13 +7,14 @@ import { TOKEN_ERROR_CODE } from '../model/constant/authErrorCode';
 import { tokenRefreshInterceptor, transformErrorInterceptor } from './index';
 import { reportCriticalFailure } from '@shared/lib/sentry/reportUnexpectedApiError';
 
-const { getAccessToken, removeAccessToken, setAccessToken, logout, navigateToLogin, retryWithTokenRefresh } = vi.hoisted(() => ({
+const { getAccessToken, removeAccessToken, setAccessToken, logout, navigateToLogin, retryWithTokenRefresh, isTokenRecoveryReplay } = vi.hoisted(() => ({
   getAccessToken: vi.fn<() => string | null>(),
   removeAccessToken: vi.fn(),
   setAccessToken: vi.fn(),
   logout: vi.fn(),
   navigateToLogin: vi.fn(),
   retryWithTokenRefresh: vi.fn(),
+  isTokenRecoveryReplay: vi.fn<() => boolean>(),
 }));
 
 vi.mock('@shared/utils', () => ({
@@ -27,7 +28,7 @@ vi.mock('@shared/utils', () => ({
 
 vi.mock('@shared/lib/auth', () => ({ logout }));
 vi.mock('@shared/lib/bridge', () => ({ navigateToLogin }));
-vi.mock('./retryWithTokenRefresh', () => ({ retryWithTokenRefresh }));
+vi.mock('./retryWithTokenRefresh', () => ({ retryWithTokenRefresh, isTokenRecoveryReplay }));
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }));
 
 const API_BASE_URL = 'https://api.knockdog.net';
@@ -83,6 +84,7 @@ describe('tokenRefreshInterceptor', () => {
     logout.mockReset().mockResolvedValue(undefined);
     navigateToLogin.mockReset().mockResolvedValue(undefined);
     retryWithTokenRefresh.mockReset();
+    isTokenRecoveryReplay.mockReset().mockReturnValue(false);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   });
 
@@ -164,6 +166,29 @@ describe('tokenRefreshInterceptor', () => {
     expect(retryWithTokenRefresh).toHaveBeenCalledTimes(2);
     expect(logout).toHaveBeenCalledWith({ notifyServer: false });
     expect(navigateToLogin).toHaveBeenCalledOnce();
+  });
+
+  it('복구 후 재전송된 요청이 또 INVALID_TOKEN이면 두 번째 복구를 시작하지 않고 로그아웃한다', async () => {
+    const response = unauthorizedResponse(TOKEN_ERROR_CODE.INVALID_TOKEN);
+    isTokenRecoveryReplay.mockReturnValue(true);
+
+    const result = await tokenRefreshInterceptor(expiredTokenRequest(), {} as never, response);
+
+    expect(result).toBe(response);
+    expect(retryWithTokenRefresh).not.toHaveBeenCalled();
+    expect(logout).toHaveBeenCalledWith({ notifyServer: false });
+    expect(navigateToLogin).toHaveBeenCalledOnce();
+  });
+
+  it('복구 후 재전송된 요청이 EXPIRED_TOKEN이면 복구를 반복하지 않는다', async () => {
+    const response = unauthorizedResponse(TOKEN_ERROR_CODE.EXPIRED_TOKEN);
+    isTokenRecoveryReplay.mockReturnValue(true);
+
+    const result = await tokenRefreshInterceptor(expiredTokenRequest(), {} as never, response);
+
+    expect(result).toBe(response);
+    expect(retryWithTokenRefresh).not.toHaveBeenCalled();
+    expect(logout).not.toHaveBeenCalled();
   });
 
   afterEach(() => {

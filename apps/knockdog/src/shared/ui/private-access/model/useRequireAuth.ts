@@ -21,7 +21,7 @@ async function rehydrateUserStore() {
 let bootstrapPromise: Promise<boolean> | null = null;
 let bootstrapAttempted = false;
 
-async function bootstrapSessionFromRefreshCookie(): Promise<boolean> {
+export async function bootstrapSessionFromRefreshCookie(): Promise<boolean> {
   if (tokenUtils.hasAccessToken()) return true;
   if (bootstrapPromise) return bootstrapPromise;
   if (bootstrapAttempted) return false;
@@ -47,6 +47,11 @@ async function bootstrapSessionFromRefreshCookie(): Promise<boolean> {
   return bootstrapPromise;
 }
 
+/** 인증이 확인되면 다음 세션 소실 때 다시 bootstrap을 시도할 수 있게 초기화한다. */
+export function resetBootstrapAttempt() {
+  bootstrapAttempted = false;
+}
+
 export function useRequireAuth(onAuthError?: (error: Error) => void): boolean {
   const user = useUserStore((state) => state.user);
   const [isBootstrapped, setIsBootstrapped] = useState(false);
@@ -62,7 +67,7 @@ export function useRequireAuth(onAuthError?: (error: Error) => void): boolean {
 
   // 인증이 확인되면 다음 세션 소실 때 다시 bootstrap을 시도할 수 있게 초기화한다.
   useEffect(() => {
-    if (hasAuth) bootstrapAttempted = false;
+    if (hasAuth) resetBootstrapAttempt();
   }, [hasAuth]);
 
   const ensureAuth = useCallback(async () => {
