@@ -406,6 +406,7 @@ function useGuardianDailyNoticeMonthList({
   return {
     items,
     timeline,
+    refetch: schoolRecordsQuery.refetch,
     firstAttendanceDate: timeline.find((row) => row.type === 'connected')?.date ?? null,
     attendedUntilDate: timeline.find((row) => row.type === 'disconnected')?.date ?? null,
     /** 월 네비 하한 — 첫 등원(또는 앨범 첫 이용 월) */

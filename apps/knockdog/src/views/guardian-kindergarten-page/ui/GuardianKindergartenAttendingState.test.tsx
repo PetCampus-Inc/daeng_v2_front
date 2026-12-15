@@ -7,6 +7,7 @@ import { GuardianDiarySegmentProvider } from '@views/guardian-kindergarten-page/
 import { formatDateKey, startOfDay } from '@shared/lib/calendar-date';
 
 import { getNoticeReadKey, markNoticeRead } from '../lib/guardianNoticeRead';
+import { GuardianKindergartenDisconnectedState } from './GuardianKindergartenDisconnectedState';
 import { GuardianKindergartenAttendingState } from './GuardianKindergartenAttendingState';
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
@@ -24,6 +25,7 @@ vi.mock('@views/guardian-album-page/model/useGuardianAlbumLastViewed', () => ({
 vi.mock('@views/guardian-daily-notice-page/model/useGuardianDailyNoticeDayAlbum', () => ({
   useGuardianDailyNoticeDayAlbum: () => ({ photoCount: 0 }),
 }));
+vi.mock('@entities/guardian-album', () => ({ useGuardianAlbumMonthQuery: () => ({}) }));
 vi.mock('@entities/guardian-home', () => ({
   useGuardianSchoolConnectionsQuery: () => ({ data: [] }),
   useGuardianSchoolRecordsQuery: ({ yearMonth }: { yearMonth: string }) => {
@@ -31,7 +33,15 @@ vi.mock('@entities/guardian-home', () => ({
     return {
       data: {
         days: formatDateKey(date).startsWith(yearMonth)
-          ? [{ date, dateKey: formatDateKey(date), checkInAt: date, dailyNotice: { body: '산책했어요' } }]
+          ? [
+              {
+                date,
+                dateKey: formatDateKey(date),
+                checkInAt: date,
+                membershipEvents: ['CONNECTED', 'DISCONNECTED'],
+                dailyNotice: { body: '산책했어요' },
+              },
+            ]
           : [],
       },
     };
@@ -120,6 +130,29 @@ describe('GuardianKindergartenAttendingState', () => {
     );
     act(() => markNoticeRead(getNoticeReadKey('user-1', null, 'school-1'), formatDateKey(new Date())));
     expect(screen.queryByRole('button', { name: '보러 가기' })).toBeNull();
+  });
+
+  test('목록에서 같은 날의 재연결과 연결 해제 이력을 알림장과 함께 보여준다', async () => {
+    const user = userEvent.setup();
+    renderAttendingState();
+    await user.click(screen.getByRole('button', { name: '목록' }));
+    const cards = screen.getAllByRole('article');
+    expect(cards).toHaveLength(3);
+    expect(cards.map((card) => card.textContent?.includes(kindergarten.name))).toEqual([false, true, true]);
+  });
+  test('연결이 해제되면 달력과 목록에서 현재 유치원 대신 지난 알림장으로 이동한다', async () => {
+    const user = userEvent.setup();
+    render(
+      <GuardianDiarySegmentProvider>
+        <GuardianKindergartenDisconnectedState kindergarten={kindergarten} />
+      </GuardianDiarySegmentProvider>
+    );
+    expect(screen.queryByRole('button', { name: '알림장 전체 보기' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: '목록' }));
+    expect(screen.queryByRole('article')).toBeNull();
+    expect(screen.queryByText('유치원 카드')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /지난 알림장 찾아보기/ }));
+    expect(push).toHaveBeenCalledWith({ pathname: '/kindergarten/connection-history' });
   });
 
   test('등원 경과 배지를 그리지 않는다', () => {

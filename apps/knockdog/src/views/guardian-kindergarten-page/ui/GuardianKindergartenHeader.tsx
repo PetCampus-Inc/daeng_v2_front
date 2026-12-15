@@ -5,6 +5,8 @@ import { GuardianHistoryPetSelector } from '@views/guardian-kindergarten-history
 import { useGuardianSelectedPet } from '@views/guardian-kindergarten-page/model/useGuardianSelectedPet';
 import { route } from '@shared/constants/route';
 import { useStackNavigation } from '@shared/lib/bridge';
+import { guardianKindergartenNoPetContent } from '../config/guardianKindergartenNoPetContent';
+import { DogProfileAvatar } from '@shared/ui/dog-profile-avatar';
 import { NotificationBell } from '@shared/ui/notification-bell';
 
 export const GuardianKindergartenHeader = ({ hasUnreadAlarm }: { hasUnreadAlarm: boolean }) => {
@@ -21,7 +23,7 @@ export const GuardianKindergartenHeader = ({ hasUnreadAlarm }: { hasUnreadAlarm:
           className='p-1.5'
         />
       </div>
-      {selectedPet && (
+      {selectedPet ? (
         <GuardianHistoryPetSelector
           showIcon
           pets={pets}
@@ -30,6 +32,15 @@ export const GuardianKindergartenHeader = ({ hasUnreadAlarm }: { hasUnreadAlarm:
           onOpenChange={setIsOpen}
           onSelect={setSelectedPetId}
         />
+      ) : (
+        <div className='flex items-center gap-4 rounded-b-[20px] px-6 py-5 shadow-[0_11px_24px_rgba(235,213,189,0.1)]'>
+          <DogProfileAvatar
+            name={guardianKindergartenNoPetContent.headerTitle}
+            className='size-[52px]'
+            pawClassName='text-fill-secondary-300'
+          />
+          <span className='h3-extrabold text-text-primary'>{guardianKindergartenNoPetContent.headerTitle}</span>
+        </div>
       )}
     </header>
   );

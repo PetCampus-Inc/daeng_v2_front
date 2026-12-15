@@ -13,6 +13,7 @@ import { useGuardianDiarySegment } from '../model/guardianDiarySegment';
 import { useGuardianSchoolConnectionsQuery } from '@entities/guardian-home';
 import { useUserStore } from '@entities/user';
 import { formatDateKey } from '@shared/lib/calendar-date';
+import { GuardianNoticeHistoryButton } from './GuardianNoticeHistoryButton';
 import { GuardianNoticeMonth } from './GuardianNoticeMonth';
 import { route } from '@shared/constants/route';
 import { useStackNavigation } from '@shared/lib/bridge';
@@ -68,9 +69,6 @@ function GuardianKindergartenAttendingState({
   const handleNoticeOpen = (date: Date) => {
     pushGuardianDailyNoticeDetail(push, date, { schoolId: kindergarten.id });
   };
-  const handleHistoryClick = () => {
-    push({ pathname: route.kindergarten.connectionHistory.root });
-  };
 
   const handleAlbumViewAllClick = () => {
     push({ pathname: route.kindergarten.album.root });
@@ -89,7 +87,7 @@ function GuardianKindergartenAttendingState({
             <GuardianDailyNoticeArrivedBanner onViewClick={() => handleNoticeOpen(today)} />
           </div>
         )}
-        <GuardianNoticeMonth schoolId={kindergarten.id} onOpen={handleNoticeOpen} />
+        <GuardianNoticeMonth kindergarten={kindergarten} connections={connections} onOpen={handleNoticeOpen} />
         <div className='border-line-100 border-y-8 px-4 py-6'>
           <section className='flex w-full flex-col items-center gap-5'>
             <div className={`flex w-full items-center ${hasAlbumPhotos ? 'justify-between' : ''}`}>
@@ -155,21 +153,7 @@ function GuardianKindergartenAttendingState({
 
         <section className='flex flex-col gap-3 px-4 pt-5 pb-24'>
           <GuardianLinkedKindergartenCard kindergarten={kindergarten} />
-          {hasHistory && (
-            <button
-              type='button'
-              className='bg-bg-100 radius-r5 flex w-full items-center justify-between px-4 py-5 text-left'
-              onClick={handleHistoryClick}
-            >
-              <span className='flex flex-col gap-1'>
-                <span className='body1-bold text-text-primary'>지난 알림장 찾아보기</span>
-                <span className='caption1-regular text-text-tertiary'>
-                  이전에 다녔던 유치원의 알림장을 찾아볼 수 있어요.
-                </span>
-              </span>
-              <Icon icon='ChevronRight' className='text-fill-secondary-500 size-6' />
-            </button>
-          )}
+          {hasHistory && <GuardianNoticeHistoryButton />}
         </section>
       </div>
     </GuardianDiarySegmentFrame>

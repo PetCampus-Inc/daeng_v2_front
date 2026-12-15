@@ -1,6 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { DIARY_SEGMENT } from '@knockdog/ui';
+import { OwnerVerificationEntry, useOwnerRole } from '@features/role-conversion';
 import { useSearchParams } from 'next/navigation';
 
 import { useGuardianKindergartenHome } from '@views/guardian-kindergarten-page/model/useGuardianKindergartenHome';
@@ -8,9 +10,9 @@ import { useGuardianSelectedPet } from '@views/guardian-kindergarten-page/model/
 import { DiaryOnboardingProvider } from '@features/diary-onboarding';
 import {
   GuardianDiarySegmentProvider,
+  useGuardianDiarySegment,
   resolveDefaultDiarySegment,
 } from '@views/guardian-kindergarten-page/model/guardianDiarySegment';
-import { OwnerVerificationEntry, useOwnerRole } from '@features/role-conversion';
 import { useGuardianApplicationsQuery } from '@entities/guardian-application';
 import { useUserStore } from '@entities/user';
 import { useTrackConnectionResults } from '@shared/lib/analytics';
@@ -32,6 +34,22 @@ import { GuardianKindergartenEmptyState } from './GuardianKindergartenEmptyState
 import { GuardianKindergartenHeader } from './GuardianKindergartenHeader';
 import { GuardianKindergartenNoPetState } from './GuardianKindergartenNoPetState';
 import { GuardianKindergartenPendingState } from './GuardianKindergartenPendingState';
+
+const UnlinkedGuardianHome = () => {
+  const { segment } = useGuardianDiarySegment();
+  const { isOwner, isResolved } = useOwnerRole();
+  const showBanner = segment === DIARY_SEGMENT.diary && !isOwner && isResolved;
+  return (
+    <div className={showBanner ? 'flex min-h-0 flex-1 flex-col [--floating-banner-offset:112px]' : 'contents'}>
+      <GuardianKindergartenEmptyState />
+      {showBanner && (
+        <div className='web:bottom-[calc(var(--bottom-bar-height)+20px)] webview:bottom-5 fixed inset-x-0 z-50 mx-auto w-full max-w-120 px-4'>
+          <OwnerVerificationEntry requiresLogin={false} variant='banner' />
+        </div>
+      )}
+    </div>
+  );
+};
 
 export function GuardianKindergartenPage() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -126,7 +144,6 @@ export function GuardianKindergartenPage() {
 
   const hasAuth = useRequireAuth(handleAuthError);
   const userId = useUserStore((state) => state.user?.userId);
-  const { isOwner: isOwnerVerified, isResolved: isOwnerRoleResolved } = useOwnerRole();
   const {
     hasNoPet,
     isPetsFetching,
@@ -138,7 +155,6 @@ export function GuardianKindergartenPage() {
     status,
     linkedKindergarten,
     checkOutAt,
-    firstAttendedAt,
     hasUnreadAlarm,
     hasDailyNotice,
     albumPhotos,
@@ -193,14 +209,6 @@ export function GuardianKindergartenPage() {
   const showDayState = !hasNoPet && status === 'approved' && linkedKindergarten;
   const showDisconnected = !hasNoPet && status === 'disconnected' && linkedKindergarten;
   const showPending = !hasNoPet && status === 'pending' && linkedKindergarten;
-  const showEmpty = !hasNoPet && !showDayState && !showDisconnected && !showPending;
-  // 강아지 미등록 또는 연결된 유치원이 아예 없는 경우에만 노출한다.
-  const shouldShowOwnerVerification =
-    isHomeReady && isLoggedIn && isOwnerRoleResolved && !isOwnerVerified && (hasNoPet || showEmpty);
-  const homePageStyle = {
-    '--floating-banner-offset': shouldShowOwnerVerification ? '112px' : '0px',
-  } as CSSProperties;
-
   return (
     <DiaryOnboardingProvider dogName={selectedPet?.name} petId={selectedPet?.id ?? null} onStart={openOnboardingDiary}>
       <GuardianDiarySegmentProvider
@@ -210,7 +218,7 @@ export function GuardianKindergartenPage() {
         defaultSegment={resolveDefaultDiarySegment(!showDayState && !hasNoPet)}
         diaryReturnDate={searchParams.get('diaryReturnDate')}
       >
-        <div className='flex h-dvh flex-col' style={homePageStyle}>
+        <div className='flex h-dvh flex-col'>
           <GuardianKindergartenHeader hasUnreadAlarm={hasUnreadAlarm} />
 
           <div className='bg-bg-0 relative flex min-h-0 flex-1 flex-col overflow-hidden'>
@@ -227,23 +235,13 @@ export function GuardianKindergartenPage() {
                 albumLatestCreatedAt={albumLatestCreatedAt}
               />
             ) : showDisconnected ? (
-              <GuardianKindergartenDisconnectedState
-                kindergarten={linkedKindergarten}
-                albumPhotos={albumPhotos}
-                firstAttendedAt={firstAttendedAt}
-              />
+              <GuardianKindergartenDisconnectedState kindergarten={linkedKindergarten} />
             ) : showPending ? (
               <GuardianKindergartenPendingState kindergarten={linkedKindergarten} />
             ) : (
-              <GuardianKindergartenEmptyState />
+              <UnlinkedGuardianHome />
             )}
           </div>
-
-          {shouldShowOwnerVerification && (
-            <div className='web:bottom-[calc(var(--bottom-bar-height)+20px)] webview:bottom-5 fixed inset-x-0 z-50 mx-auto w-full max-w-120 px-4'>
-              <OwnerVerificationEntry requiresLogin={false} variant='banner' />
-            </div>
-          )}
         </div>
       </GuardianDiarySegmentProvider>
     </DiaryOnboardingProvider>
