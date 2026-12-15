@@ -1,5 +1,14 @@
 type NotificationInboxDestination =
   | { kind: 'receivedNeighborKnocks' }
+  | {
+      kind: 'attendanceComment';
+      audience: 'OWNER' | 'GUARDIAN';
+      petId: string;
+      schoolId: string;
+      date: string;
+      attendanceRecordId: string;
+      commentId: string;
+    }
   | { kind: 'attendanceRecord'; petId: string; date: string }
   | { kind: 'guardianKindergarten'; petId: string; date?: string }
   | { kind: 'ownerMemberApprovals' }
@@ -31,10 +40,7 @@ const OWNER_DAILY_LATE_TYPES = new Set(['ATTENDANCE_LATE_OWNER']);
 
 const ATTENDANCE_RECORD_TYPES = new Set(['ATTENDANCE_RECORD_CREATED', 'ATTENDANCE_RECORD_UPDATED']);
 
-const OWNER_MEMBER_APPROVAL_TYPES = new Set([
-  'GUARDIAN_APPLICATION_REQUESTED',
-  'GUARDIAN_APPLICATION_CANCELLED',
-]);
+const OWNER_MEMBER_APPROVAL_TYPES = new Set(['GUARDIAN_APPLICATION_REQUESTED', 'GUARDIAN_APPLICATION_CANCELLED']);
 
 /** 원장 구성원 목록 — 보호자가 연결을 해제한 알림 */
 const OWNER_MEMBERS_TYPES = new Set(['GUARDIAN_MEMBERSHIP_DISCONNECTED', 'GUARDIAN_DISCONNECTED']);
@@ -111,7 +117,7 @@ function toDateKey(value: unknown): string | null {
 const resolveNotificationInboxDestination = (
   type: string,
   payload: Record<string, unknown> = {},
-  options: { isTargetUnavailable?: boolean } = {}
+  options: { isTargetUnavailable?: boolean; audience?: string } = {}
 ): NotificationInboxDestination => {
   const petId = toPositiveId(payload.petId);
   const schoolId = toPositiveId(payload.schoolId);
@@ -128,6 +134,22 @@ const resolveNotificationInboxDestination = (
     return { kind: isTargetUnavailable ? 'unavailable' : 'receivedNeighborKnocks' };
   }
 
+  if (type === 'ATTENDANCE_COMMENT_CREATED') {
+    const attendanceRecordId = toPositiveId(payload.attendanceRecordId),
+      commentId = toPositiveId(payload.commentId);
+    const audience = options.audience ?? payload.audience;
+    if (
+      options.isTargetUnavailable ||
+      !petId ||
+      !date ||
+      !schoolId ||
+      !attendanceRecordId ||
+      !commentId ||
+      (audience !== 'OWNER' && audience !== 'GUARDIAN')
+    )
+      return { kind: 'unavailable' };
+    return { kind: 'attendanceComment', audience, petId, date, schoolId, attendanceRecordId, commentId };
+  }
   if (ATTENDANCE_RECORD_TYPES.has(type)) {
     if (isTargetUnavailable) return { kind: 'unavailable' };
     return petId && date ? { kind: 'attendanceRecord', petId, date } : { kind: 'unavailable' };
@@ -173,9 +195,7 @@ const resolveNotificationInboxDestination = (
   }
 
   if (KINDERGARTEN_NEWS_TYPES.has(type)) {
-    return newsId
-      ? { kind: 'kindergartenNews', newsId, schoolId: schoolId ?? undefined }
-      : { kind: 'unavailable' };
+    return newsId ? { kind: 'kindergartenNews', newsId, schoolId: schoolId ?? undefined } : { kind: 'unavailable' };
   }
 
   if (RESERVATION_DETAIL_TYPES.has(type)) {
@@ -201,7 +221,7 @@ const resolveNotificationInboxDestination = (
   }
 
   return { kind: 'unavailable' };
-}
+};
 
 export { resolveNotificationInboxDestination };
 export type { NotificationInboxDestination };

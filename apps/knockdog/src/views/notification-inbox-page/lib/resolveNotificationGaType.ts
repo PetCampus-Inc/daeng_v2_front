@@ -2,6 +2,7 @@ import type { NotificationType } from '@shared/lib/analytics';
 
 const NOTEBOOK_TYPES = new Set([
   'ATTENDANCE_RECORD_CREATED',
+  'ATTENDANCE_COMMENT_CREATED',
   'ATTENDANCE_RECORD_UPDATED',
   'DAILY_NOTICE_ARRIVED',
 ]);

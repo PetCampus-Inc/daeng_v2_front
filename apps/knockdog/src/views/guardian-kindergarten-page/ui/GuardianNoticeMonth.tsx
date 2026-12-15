@@ -1,17 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { useGuardianDailyNoticeDayAlbum } from '@views/guardian-daily-notice-page/model/useGuardianDailyNoticeDayAlbum';
 import { DiaryCalendar, DiaryPhoto, Icon } from '@knockdog/ui';
 import { cn } from '@knockdog/ui/lib';
 import type { GuardianSchoolConnection } from '@entities/guardian-home';
-import { useGuardianAlbumMonthQuery } from '@entities/guardian-album';
 import {
   useGuardianDailyNoticeMonthList,
   type GuardianDailyNoticeMonthItem,
 } from '@views/guardian-daily-notice-list-page/model/useGuardianDailyNoticeMonthList';
 import type { GuardianLinkedKindergarten } from '../model/guardianKindergartenConnection';
-import { useUserStore } from '@entities/user';
 import { formatNoticeClockTime } from '@views/guardian-daily-notice-page/lib/formatGuardianDailyNotice';
 import { formatDateKey, isSameDay, startOfDay } from '@shared/lib/calendar-date';
 import { AlbumImage } from '@shared/ui/album-image';
@@ -105,7 +102,6 @@ export const GuardianNoticeMonth = ({
   const isList = historyView?.isList ?? home.isList;
   const setIsList = historyView?.onListChange ?? home.setIsList;
   const setLogMonth = historyView?.onMonthChange ?? home.setLogMonth;
-  const userId = useUserStore((state) => state.user?.userId);
   const today = startOfDay(new Date());
   const month = historyView?.month ?? home.logMonth ?? today;
   const [selectedDate, setSelectedDate] = useState(today);
@@ -124,19 +120,6 @@ export const GuardianNoticeMonth = ({
   });
   const records = new Map(items.map((day) => [day.dateKey, day]));
   const selected = records.get(formatDateKey(selectedDate));
-  const { photoCount } = useGuardianDailyNoticeDayAlbum({
-    schoolId,
-    date: formatDateKey(selectedDate),
-    enabled: !isDisconnected && !isList && Boolean(selected?.dailyNotice && selected.thumbnailUrl),
-  });
-  const { data: album } = useGuardianAlbumMonthQuery({
-    userId,
-    petId,
-    schoolId,
-    yearMonth: toMonthQuery(month),
-    enabled: !isDisconnected && Boolean(isList) && items.some((day) => day.dailyNotice && day.thumbnailUrl),
-  });
-  const counts = new Map(album?.days.map((day) => [day.dateKey, day.photoCount]));
   const toggle = (
     <div className='bg-bg-100 flex w-[108px] rounded-[10px] p-[3px]'>
       {['달력', '목록'].map((label, index) => {
@@ -235,7 +218,7 @@ export const GuardianNoticeMonth = ({
         <div className='flex flex-col gap-3'>
           {timeline.map((row) =>
             row.type === 'notice' ? (
-              <NoticeCard key={row.id} day={row.item} photoCount={counts.get(row.dateKey)} onOpen={onOpen} />
+              <NoticeCard key={row.id} day={row.item} photoCount={row.item.albumPhotoCount} onOpen={onOpen} />
             ) : (
               <article key={row.id} className='bg-bg-100 radius-r5 flex flex-col gap-3 px-5 pt-6 pb-4'>
                 <h3 className='body1-bold text-text-primary border-line-200 border-b pb-4'>
@@ -252,7 +235,7 @@ export const GuardianNoticeMonth = ({
       ) : isList && historyView ? (
         historyView.emptyList
       ) : !isList && selected?.dailyNotice ? (
-        <NoticeCard day={selected} photoCount={photoCount} onOpen={onOpen} />
+        <NoticeCard day={selected} photoCount={selected.albumPhotoCount} onOpen={onOpen} />
       ) : (
         <p className='bg-bg-50 radius-r5 body2-regular text-text-secondary py-6 text-center'>
           {!items.some((day) => day.dailyNotice)

@@ -5,11 +5,7 @@
 
 import { parseApiDateTime, type GuardianHomeDateTime } from './guardianHome';
 
-type GuardianCalendarCheckinoutStatus =
-  | 'NOT_CHECKED_IN'
-  | 'CHECKED_IN'
-  | 'CHECKED_OUT'
-  | string;
+type GuardianCalendarCheckinoutStatus = 'NOT_CHECKED_IN' | 'CHECKED_IN' | 'CHECKED_OUT' | string;
 
 type GuardianCalendarNoteStatus = 'DRAFT' | 'SENT' | string;
 
@@ -31,6 +27,7 @@ interface GuardianCalendarNoteDto {
   poopMemo?: string | null;
   note?: string | null;
   sentAt?: GuardianHomeDateTime | null;
+  guardianReadAt?: GuardianHomeDateTime | null;
   updatedAt?: GuardianHomeDateTime | null;
   checkInAt?: GuardianHomeDateTime | null;
   checkOutAt?: GuardianHomeDateTime | null;
@@ -44,6 +41,7 @@ interface GuardianCalendarDetailDto {
 
 interface GuardianCalendarDailyNotice {
   recordId?: string;
+  guardianReadAt?: Date | null;
   writtenAt: string;
   updatedAt: string | null;
   conditionLabel: string;
@@ -78,9 +76,7 @@ const POOP_LABELS: Record<string, string> = {
   NONE: '배변 없음',
 };
 
-function toDailyNotice(
-  dto: GuardianCalendarNoteDto | null | undefined
-): GuardianCalendarDailyNotice | null {
+function toDailyNotice(dto: GuardianCalendarNoteDto | null | undefined): GuardianCalendarDailyNotice | null {
   if (!dto) return null;
 
   const status = typeof dto.status === 'string' ? dto.status.toUpperCase() : '';
@@ -97,6 +93,7 @@ function toDailyNotice(
   const stoolLabel = POOP_LABELS[poopKey] ?? '';
 
   return {
+    guardianReadAt: parseApiDateTime(dto.guardianReadAt),
     recordId: dto.id == null ? undefined : String(dto.id),
     writtenAt: writtenAtDate.toISOString(),
     updatedAt: updatedAtDate ? updatedAtDate.toISOString() : null,
@@ -110,9 +107,7 @@ function toDailyNotice(
   };
 }
 
-function toGuardianCalendarDetail(
-  dto: GuardianCalendarDetailDto | null | undefined
-): GuardianCalendarDetail {
+function toGuardianCalendarDetail(dto: GuardianCalendarDetailDto | null | undefined): GuardianCalendarDetail {
   const checkInOut = dto?.checkInOut;
 
   return {

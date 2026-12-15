@@ -1,7 +1,5 @@
 'use client';
 
-import { getNoticeReadKey, isNoticeRead as isLocallyRead } from '../lib/guardianNoticeRead';
-import { useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import { ActionButton, Icon } from '@knockdog/ui';
 
@@ -12,7 +10,6 @@ import type { GuardianLinkedKindergarten } from '@views/guardian-kindergarten-pa
 import { useGuardianDiarySegment } from '../model/guardianDiarySegment';
 import { useGuardianSchoolConnectionsQuery } from '@entities/guardian-home';
 import { useUserStore } from '@entities/user';
-import { formatDateKey } from '@shared/lib/calendar-date';
 import { GuardianNoticeHistoryButton } from './GuardianNoticeHistoryButton';
 import { GuardianNoticeMonth } from './GuardianNoticeMonth';
 import { route } from '@shared/constants/route';
@@ -23,12 +20,6 @@ import { GuardianDiarySegmentFrame } from './GuardianDiarySegmentFrame';
 import { GuardianKindergartenHomeSegment } from './GuardianKindergartenHomeSegment';
 import { GuardianDailyNoticeArrivedBanner } from './GuardianDailyNoticeCard';
 import { GuardianLinkedKindergartenCard } from './GuardianLinkedKindergartenCard';
-
-const subscribeToRead = (notify: () => void) => {
-  const events = ['storage', 'guardian-notice-read', 'knockdog:native-tab-focus', 'focus'];
-  events.forEach((event) => window.addEventListener(event, notify));
-  return () => events.forEach((event) => window.removeEventListener(event, notify));
-};
 
 interface GuardianKindergartenAttendingStateProps {
   kindergarten: GuardianLinkedKindergarten;
@@ -56,20 +47,13 @@ function GuardianKindergartenAttendingState({
   const { data: connections } = useGuardianSchoolConnectionsQuery({ userId, petId, enabled: Boolean(userId && petId) });
   const hasHistory = connections?.some((item) => item.disconnectedAt);
   const today = new Date();
-  const readKey = getNoticeReadKey(userId, petId, kindergarten.id);
-  const todayKey = formatDateKey(today);
-  const isRead = useSyncExternalStore(
-    subscribeToRead,
-    () => isLocallyRead(readKey, todayKey),
-    () => false
-  );
   const isDismissed = Boolean(checkOutAt);
   const hasAlbumPhotos = albumPhotos.length > 0;
   const hasUnseenAlbumPhotos =
     hasAlbumPhotos && (albumLatestCreatedAt == null ? lastViewedAt === 0 : albumLatestCreatedAt > lastViewedAt);
   const showAlbumArrived = hasUnseenAlbumPhotos && (isDismissed ? hasDailyNotice : true);
   const handleNoticeOpen = (date: Date) => {
-    pushGuardianDailyNoticeDetail(push, date, { schoolId: kindergarten.id });
+    pushGuardianDailyNoticeDetail(push, date, { schoolId: kindergarten.id, petId });
   };
 
   const handleAlbumViewAllClick = () => {
@@ -84,7 +68,7 @@ function GuardianKindergartenAttendingState({
     <GuardianDiarySegmentFrame>
       <div className='web:pb-[calc(var(--bottom-bar-height)+var(--floating-banner-offset,0px))] min-h-0 w-full flex-1 overflow-y-auto pb-(--bottom-bar-height)'>
         <GuardianKindergartenHomeSegment />
-        {hasDailyNotice && !isNoticeRead && !isRead && (
+        {hasDailyNotice && isNoticeRead === false && (
           <div className='px-4 pt-4'>
             <GuardianDailyNoticeArrivedBanner onViewClick={() => handleNoticeOpen(today)} />
           </div>

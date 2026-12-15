@@ -2,13 +2,8 @@
 
 import { useMemo } from 'react';
 
-import {
-  type GuardianAlbumMembershipPeriod,
-} from '@entities/guardian-album';
-import {
-  type GuardianSchoolRecordDay,
-  useGuardianSchoolRecordsQuery,
-} from '@entities/guardian-home';
+import { type GuardianAlbumMembershipPeriod } from '@entities/guardian-album';
+import { type GuardianSchoolRecordDay, useGuardianSchoolRecordsQuery } from '@entities/guardian-home';
 import { useUserStore } from '@entities/user';
 import { buildGuardianDailyNoticeMonthTimeline } from '@views/guardian-daily-notice-list-page/model/buildGuardianDailyNoticeMonthTimeline';
 import type {
@@ -66,6 +61,7 @@ function toNoticeItem(day: GuardianSchoolRecordDay): GuardianDailyNoticeMonthIte
     checkInAt: day.checkInAt ?? null,
     checkOutAt: day.checkOutAt ?? null,
     dailyNotice: day.dailyNotice ?? null,
+    albumPhotoCount: day.albumPhotoCount,
     thumbnailUrl: day.thumbnailUrl ?? null,
   };
 }
@@ -76,10 +72,7 @@ function toNoticeItem(day: GuardianSchoolRecordDay): GuardianDailyNoticeMonthIte
  * - CONNECTED+DISCONNECTED 같은 날 → membership 종료일이면 해제가 최신, 아니면 재연결
  * - attendedUntil만 맞고 records에 이벤트 없음 → false (해제 배너는 이벤트 있는 날에만)
  */
-function isDisconnectNewestForDay(
-  day: GuardianSchoolRecordDay,
-  membershipEndDateKey: string | null
-): boolean {
+function isDisconnectNewestForDay(day: GuardianSchoolRecordDay, membershipEndDateKey: string | null): boolean {
   const hasDisconnected = day.membershipEvents.includes('DISCONNECTED');
   const hasConnected = day.membershipEvents.includes('CONNECTED');
 
@@ -193,11 +186,7 @@ function buildTimelineRows(
       // 해제로 끝난 날: 날짜 블록 끝(notice 다음). 재연결 날: DISCONNECTED 앞
       const insertAt = disconnectIsNewest
         ? rows.findIndex((row) => row.dateKey < dateKey)
-        : rows.findIndex(
-            (row) =>
-              row.dateKey < dateKey ||
-              (row.dateKey === dateKey && row.type === 'disconnected')
-          );
+        : rows.findIndex((row) => row.dateKey < dateKey || (row.dateKey === dateKey && row.type === 'disconnected'));
       const row: GuardianDailyNoticeTimelineRow = {
         type: 'connected',
         id: `connected-fallback-${dateKey}`,
@@ -256,15 +245,10 @@ function useGuardianDailyNoticeMonthList({
 
   const isAuthPending = enabled && !userId;
   const isPetLookupPending = enabled && !isPetsReady;
-  const isDisconnectRangePending =
-    enabled && isDisconnected && !attendedUntil && lastAvailableMonth == null;
+  const isDisconnectRangePending = enabled && isDisconnected && !attendedUntil && lastAvailableMonth == null;
   const isRecordsPending = Boolean(schoolId) && schoolRecordsQuery.isPending;
   const isPending =
-    isAuthPending ||
-    isPetLookupPending ||
-    isDisconnectRangePending ||
-    isMembershipPending ||
-    isRecordsPending;
+    isAuthPending || isPetLookupPending || isDisconnectRangePending || isMembershipPending || isRecordsPending;
   const hasError = Boolean(schoolId) && schoolRecordsQuery.isError;
 
   const items = useMemo(() => {
@@ -296,11 +280,7 @@ function useGuardianDailyNoticeMonthList({
     if (hasConnectedEvent) return null;
 
     if (schoolId) {
-      if (
-        firstAvailableMonth &&
-        isSameYearMonth(firstAvailableMonth, selectedMonth) &&
-        items.length > 0
-      ) {
+      if (firstAvailableMonth && isSameYearMonth(firstAvailableMonth, selectedMonth) && items.length > 0) {
         const oldestAttendedDate = items[items.length - 1]?.date;
         return oldestAttendedDate ? startOfDay(oldestAttendedDate) : null;
       }
@@ -312,18 +292,8 @@ function useGuardianDailyNoticeMonthList({
       return oldestAttendedDate ? addDays(oldestAttendedDate, -1) : null;
     }
 
-    return isSameYearMonth(effectiveFirstAttendedAt, selectedMonth)
-      ? startOfDay(effectiveFirstAttendedAt)
-      : null;
-  }, [
-    attendedFrom,
-    effectiveFirstAttendedAt,
-    firstAvailableMonth,
-    items,
-    records?.days,
-    schoolId,
-    selectedMonth,
-  ]);
+    return isSameYearMonth(effectiveFirstAttendedAt, selectedMonth) ? startOfDay(effectiveFirstAttendedAt) : null;
+  }, [attendedFrom, effectiveFirstAttendedAt, firstAvailableMonth, items, records?.days, schoolId, selectedMonth]);
 
   const fallbackDisconnectedDate = useMemo(() => {
     const days = records?.days ?? [];
@@ -334,9 +304,7 @@ function useGuardianDailyNoticeMonthList({
     const until =
       attendedUntil ??
       (lastAvailableMonth
-        ? startOfDay(
-            new Date(lastAvailableMonth.getFullYear(), lastAvailableMonth.getMonth() + 1, 0)
-          )
+        ? startOfDay(new Date(lastAvailableMonth.getFullYear(), lastAvailableMonth.getMonth() + 1, 0))
         : null);
 
     if (!until) {
@@ -353,16 +321,12 @@ function useGuardianDailyNoticeMonthList({
     const days = records?.days ?? [];
 
     const disconnectOnlyDay = days.find(
-      (day) =>
-        day.membershipEvents.includes('DISCONNECTED') &&
-        !day.membershipEvents.includes('CONNECTED')
+      (day) => day.membershipEvents.includes('DISCONNECTED') && !day.membershipEvents.includes('CONNECTED')
     );
     if (disconnectOnlyDay) return disconnectOnlyDay.dateKey;
 
     const sameDayEndDay = days.find(
-      (day) =>
-        day.membershipEvents.includes('DISCONNECTED') &&
-        day.membershipEvents.includes('CONNECTED')
+      (day) => day.membershipEvents.includes('DISCONNECTED') && day.membershipEvents.includes('CONNECTED')
     );
     if (sameDayEndDay) return sameDayEndDay.dateKey;
 
@@ -374,8 +338,7 @@ function useGuardianDailyNoticeMonthList({
   const isDisconnectedView = useMemo(
     () =>
       isDisconnected ||
-      (membershipPeriods.length > 0 &&
-        membershipPeriods.every((period) => period.disconnectedAt != null)),
+      (membershipPeriods.length > 0 && membershipPeriods.every((period) => period.disconnectedAt != null)),
     [isDisconnected, membershipPeriods]
   );
 
@@ -419,4 +382,7 @@ function useGuardianDailyNoticeMonthList({
 }
 
 export { useGuardianDailyNoticeMonthList };
-export type { GuardianDailyNoticeMonthItem, GuardianDailyNoticeTimelineRow } from '@views/guardian-daily-notice-list-page/model/guardianDailyNoticeTimelineTypes';
+export type {
+  GuardianDailyNoticeMonthItem,
+  GuardianDailyNoticeTimelineRow,
+} from '@views/guardian-daily-notice-list-page/model/guardianDailyNoticeTimelineTypes';

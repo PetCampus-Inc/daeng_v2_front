@@ -10,6 +10,8 @@ interface GuardianSchoolRecordsMonthDto {
 }
 
 interface GuardianSchoolRecordNoteDto {
+  id?: number | string | null;
+  updatedAt?: string | number[] | null;
   condition?: string | null;
   snack?: string | null;
   poop?: string | null;
@@ -23,6 +25,7 @@ interface GuardianSchoolRecordDayDto {
   checkInAt?: string | number[] | null;
   checkOutAt?: string | number[] | null;
   note?: GuardianSchoolRecordNoteDto | null;
+  albumPhotoCount?: number;
   albumFirstPhotoUrl?: string | null;
   /** 재연결 이력이 있으면 같은 날짜에 CONNECTED/DISCONNECTED가 여러 개일 수 있음 */
   membershipEvents?: GuardianSchoolMembershipEvent[] | null;
@@ -43,6 +46,7 @@ interface GuardianSchoolRecordDay {
   checkInAt: Date | null;
   checkOutAt: Date | null;
   dailyNotice: GuardianCalendarDailyNotice | null;
+  albumPhotoCount?: number;
   thumbnailUrl: string | null;
   membershipEvents: GuardianSchoolMembershipEvent[];
 }
@@ -90,9 +94,7 @@ function toMonthDate(dto: GuardianSchoolRecordsMonthDto | number[] | null | unde
   return new Date(year, zeroBasedMonth, 1);
 }
 
-function toDailyNotice(
-  dto: GuardianSchoolRecordNoteDto | null | undefined
-): GuardianCalendarDailyNotice | null {
+function toDailyNotice(dto: GuardianSchoolRecordNoteDto | null | undefined): GuardianCalendarDailyNotice | null {
   if (!dto) return null;
   const writtenAt = parseApiDateTime(dto.sentAt);
   if (!writtenAt) return null;
@@ -104,7 +106,8 @@ function toDailyNotice(
 
   return {
     writtenAt: writtenAt.toISOString(),
-    updatedAt: null,
+    recordId: dto.id == null ? undefined : String(dto.id),
+    updatedAt: parseApiDateTime(dto.updatedAt)?.toISOString() ?? null,
     conditionLabel,
     stoolLabel,
     poop: stoolLabel ? poopKey : null,
@@ -121,9 +124,7 @@ function toDateKey(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
-function toMembershipEvents(
-  dto: GuardianSchoolRecordDayDto | null | undefined
-): GuardianSchoolMembershipEvent[] {
+function toMembershipEvents(dto: GuardianSchoolRecordDayDto | null | undefined): GuardianSchoolMembershipEvent[] {
   if (Array.isArray(dto?.membershipEvents) && dto.membershipEvents.length > 0) {
     return dto.membershipEvents.filter((event): event is GuardianSchoolMembershipEvent => Boolean(event));
   }
@@ -131,9 +132,7 @@ function toMembershipEvents(
   return [];
 }
 
-function toGuardianSchoolRecordDay(
-  dto: GuardianSchoolRecordDayDto | null | undefined
-): GuardianSchoolRecordDay | null {
+function toGuardianSchoolRecordDay(dto: GuardianSchoolRecordDayDto | null | undefined): GuardianSchoolRecordDay | null {
   if (!dto) return null;
   const date = parseApiDateTime(dto.date);
   if (!date) return null;
@@ -144,6 +143,7 @@ function toGuardianSchoolRecordDay(
     checkInAt: parseApiDateTime(dto.checkInAt),
     checkOutAt: parseApiDateTime(dto.checkOutAt),
     dailyNotice: toDailyNotice(dto.note),
+    albumPhotoCount: dto.albumPhotoCount ?? 0,
     thumbnailUrl: dto.albumFirstPhotoUrl?.trim() || null,
     membershipEvents: toMembershipEvents(dto),
   };

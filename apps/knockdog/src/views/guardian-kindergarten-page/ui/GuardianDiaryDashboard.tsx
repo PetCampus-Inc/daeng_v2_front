@@ -1,11 +1,7 @@
 'use client';
 
-import { useGuardianDiaryMonthQuery, type DiaryMonthDay } from '@entities/guardian-diary';
-import { addDays, addMonths, formatDateKey } from '@shared/lib/calendar-date';
-import { isDiaryRemoved } from '@shared/lib/diary-write/diaryRecord';
-import { countDiaryStreak, getDiaryMonthMessage } from '../lib/diaryDashboard';
-import { toMonthQuery } from '../lib/pushGuardianDailyNoticeList';
-
+import { useGuardianDiarySummaryQuery } from '@entities/guardian-diary';
+import { getDiaryMonthMessage } from '../lib/diaryDashboard';
 interface DiaryTileProps {
   label: string;
   value?: string;
@@ -20,64 +16,32 @@ const DiaryTile = ({ label, value, message }: DiaryTileProps) => (
   </div>
 );
 
-const getSavedDates = (days: DiaryMonthDay[] | undefined, petId?: string | null) =>
-  new Set(days?.filter((day) => !isDiaryRemoved(petId, day.id)).map((day) => day.date));
-
-interface EarlierStreakProps {
-  petId?: string | null;
-  end: Date;
-  total: number;
-}
-
-const StreakTile = ({ count }: { count?: number }) => (
-  <DiaryTile
-    label='연속 기록'
-    value={count == null ? undefined : count + '일'}
-    message={
-      count == null ? undefined : count === 0 ? '오늘부터 다시 시작해봐요!' : '내일도 쓰면 ' + (count + 1) + '일 째!'
-    }
-  />
-);
-
-const EarlierStreak = ({ petId, end, total }: EarlierStreakProps) => {
-  const { data } = useGuardianDiaryMonthQuery({ petId, yearMonth: toMonthQuery(end) });
-  if (!data) return <StreakTile />;
-  const { count, previousEnd } = countDiaryStreak(getSavedDates(data, petId), end);
-  return previousEnd ? (
-    <EarlierStreak petId={petId} end={previousEnd} total={total + count} />
-  ) : (
-    <StreakTile count={total + count} />
-  );
-};
-
-interface GuardianDiaryDashboardProps {
-  petId?: string | null;
-  today: Date;
-}
-
-export const GuardianDiaryDashboard = ({ petId, today }: GuardianDiaryDashboardProps) => {
-  const { data: current } = useGuardianDiaryMonthQuery({ petId, yearMonth: toMonthQuery(today) });
-  const { data: previous } = useGuardianDiaryMonthQuery({ petId, yearMonth: toMonthQuery(addMonths(today, -1)) });
-  const dates = getSavedDates(current, petId);
-  const previousDates = getSavedDates(previous, petId);
-  const end = dates.has(formatDateKey(today)) ? today : addDays(today, -1);
-  const start = addMonths(today, previous ? -1 : 0);
-  const { count, previousEnd } = countDiaryStreak(new Set([...dates, ...previousDates]), end, start);
-  const isPending = !current || (!previous && (end < start || previousEnd !== null));
+export const GuardianDiaryDashboard = ({ petId }: { petId?: string | null }) => {
+  const { data } = useGuardianDiarySummaryQuery(petId);
   return (
     <dl className='flex w-full gap-2 p-4'>
       <DiaryTile
         label='이번 달 일기'
-        value={current ? dates.size + '편' : undefined}
-        message={current && previous ? getDiaryMonthMessage(dates.size, previousDates.size) : undefined}
+        value={data && data.thisMonthCount + '편'}
+        message={
+          data &&
+          (data.writtenToday && data.thisMonthCount <= data.lastMonthCount
+            ? '오늘의 일기를 작성했어요!'
+            : getDiaryMonthMessage(data.thisMonthCount, data.lastMonthCount))
+        }
       />
-      {isPending ? (
-        <StreakTile />
-      ) : previousEnd ? (
-        <EarlierStreak petId={petId} end={previousEnd} total={count} />
-      ) : (
-        <StreakTile count={count} />
-      )}
+      <DiaryTile
+        label='연속 기록'
+        value={data && data.streakDays + '일'}
+        message={
+          data &&
+          (data.writtenToday
+            ? '내일도 쓰면 ' + (data.streakDays + 1) + '일째!'
+            : data.streakDays
+              ? '오늘도 기록을 이어가요!'
+              : '오늘부터 다시 시작해봐요!')
+        }
+      />
     </dl>
   );
 };

@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { GuardianDiarySegmentProvider } from '@views/guardian-kindergarten-page/model/guardianDiarySegment';
 import { formatDateKey, startOfDay } from '@shared/lib/calendar-date';
 
-import { getNoticeReadKey, markNoticeRead } from '../lib/guardianNoticeRead';
 import { GuardianKindergartenDisconnectedState } from './GuardianKindergartenDisconnectedState';
 import { GuardianKindergartenAttendingState } from './GuardianKindergartenAttendingState';
 
@@ -49,6 +48,7 @@ vi.mock('@entities/guardian-home', () => ({
 }));
 vi.mock('@entities/guardian-diary', () => ({
   useGuardianDiaryDateQuery: () => ({}),
+  useGuardianDiarySummaryQuery: () => ({}),
   useGuardianDiaryMonthQuery: () => ({}),
 }));
 vi.mock('@entities/user', () => ({ useUserStore: () => 'user-1' }));
@@ -69,12 +69,13 @@ const kindergarten = {
   imageUrl: '',
 };
 
-function renderAttendingState() {
+function renderAttendingState(isNoticeRead = false) {
   return render(
     <GuardianDiarySegmentProvider dogName='가나디' schoolId='school-1'>
       <GuardianKindergartenAttendingState
         kindergarten={kindergarten}
         hasDailyNotice
+        isNoticeRead={isNoticeRead}
         albumPhotos={['https://example.com/dog.jpg']}
       />
     </GuardianDiarySegmentProvider>
@@ -116,7 +117,7 @@ describe('GuardianKindergartenAttendingState', () => {
     });
   });
 
-  test('달력과 목록은 선택한 달을 공유하며 오늘 알림장을 열면 배너가 사라진다', async () => {
+  test('달력과 목록은 선택한 달을 공유하고 오늘 알림장을 연다', async () => {
     const user = userEvent.setup();
     renderAttendingState();
     expect(screen.getByRole('button', { name: '다음 달' }).hasAttribute('disabled')).toBe(true);
@@ -128,7 +129,9 @@ describe('GuardianKindergartenAttendingState', () => {
     expect(push).toHaveBeenCalledWith(
       expect.objectContaining({ query: { date: formatDateKey(new Date()), schoolId: 'school-1' } })
     );
-    act(() => markNoticeRead(getNoticeReadKey('user-1', null, 'school-1'), formatDateKey(new Date())));
+  });
+  test('서버가 읽음으로 응답하면 도착 배너를 숨긴다', () => {
+    renderAttendingState(true);
     expect(screen.queryByRole('button', { name: '보러 가기' })).toBeNull();
   });
 

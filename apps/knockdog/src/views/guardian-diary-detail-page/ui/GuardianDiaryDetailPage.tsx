@@ -19,7 +19,12 @@ import { walkMissionKeys } from '@entities/walk-mission';
 import { formatDateKey } from '@shared/lib/calendar-date';
 import { openConfirmDialog, useNativeBackHandler, useStackNavigation, useTabNavigation } from '@shared/lib/bridge';
 import { isNativeWebView } from '@shared/lib/device';
-import { markDiaryRemoved, readDiaryRecord, removeDiaryRecord, saveDiaryRecord } from '@shared/lib/diary-write/diaryRecord';
+import {
+  markDiaryRemoved,
+  readDiaryRecord,
+  removeDiaryRecord,
+  saveDiaryRecord,
+} from '@shared/lib/diary-write/diaryRecord';
 import { syncWebViewQuery } from '@shared/lib/sync-webview-query';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 import { toast } from '@shared/ui/toast';
@@ -53,7 +58,11 @@ function GuardianDiaryDetailPage() {
   const petId = searchParams.get('petId');
   const diaryIdFromQuery = searchParams.get('diaryId');
   const isFromDiaryTab = searchParams.get('fromDiaryTab') === 'true';
-  const { data: dateStatus, isFetching: isDateFetching } = useGuardianDiaryDateQuery({ petId, date: dateKey, enabled: !diaryIdFromQuery });
+  const { data: dateStatus, isFetching: isDateFetching } = useGuardianDiaryDateQuery({
+    petId,
+    date: dateKey,
+    enabled: !diaryIdFromQuery,
+  });
   const diaryId = diaryIdFromQuery || dateStatus?.diary?.id || null;
   const { data: detail, isFetching: isDetailFetching } = useGuardianDiaryDetailQuery({ diaryId });
   const record = useMemo(() => readDiaryRecord(dateKey, petId), [dateKey, petId]);
@@ -124,10 +133,13 @@ function GuardianDiaryDetailPage() {
         queryClient.setQueriesData<DiaryMonthDay[]>({ queryKey: guardianDiaryMonthQueryKey(removedPetId) }, (days) =>
           days?.filter((day) => day.date !== dateKey)
         );
-        queryClient.setQueriesData<DiaryDateStatus>({ queryKey: guardianDiaryDateQueryKey(removedPetId, dateKey) }, (status) =>
-          status ? { ...status, diary: null } : status
+        queryClient.setQueriesData<DiaryDateStatus>(
+          { queryKey: guardianDiaryDateQueryKey(removedPetId, dateKey) },
+          (status) => (status ? { ...status, diary: null } : status)
         );
         syncWebViewQuery.invalidate(['guardianDiaryMonth', removedPetId]);
+        void queryClient.invalidateQueries({ queryKey: ['guardianDiarySummary', removedPetId] });
+        syncWebViewQuery.invalidate(['guardianDiarySummary', removedPetId]);
         syncWebViewQuery.invalidate(['guardianDiaryDate', removedPetId, dateKey]);
       }
       refreshDiaryQueries(removedPetId, diaryId);
@@ -137,10 +149,7 @@ function GuardianDiaryDetailPage() {
         shape: 'rounded',
         position: 'bottom',
         nativeTitle: deleted.nativeTitle,
-        titleParts: [
-          { text: deleted.label, bold: true },
-          { text: deleted.suffix },
-        ],
+        titleParts: [{ text: deleted.label, bold: true }, { text: deleted.suffix }],
         title: (
           <>
             <span className='body1-bold text-text-primary-inverse'>{deleted.label}</span>

@@ -36,14 +36,14 @@ it('댓글이 없을 때 공백 전송을 막고 500자까지 입력받는다', 
   expect(send.disabled).toBe(true);
   fireEvent.change(input, { target: { value: '  반가워요 ' } });
   fireEvent.click(send);
-  expect(submit).toHaveBeenCalledWith('반가워요', expect.any(Object));
+  expect(submit).toHaveBeenCalledWith({ content: '반가워요' }, expect.any(Object));
 });
 
-it('연결이 해제되면 기존 댓글만 표시하고 입력과 삭제를 숨긴다', () => {
-  query.mockReturnValue({ comments: [comment], canWrite: false });
+it('연결이 해제되면 기존 댓글만 표시하고 입력을 비활성화한다', () => {
+  query.mockReturnValue({ comments: [{ ...comment, canDelete: false }], canWrite: false });
   renderComments();
   expect(screen.getByText(comment.content)).toBeTruthy();
-  expect(screen.queryByRole('textbox')).toBeNull();
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).disabled).toBe(true);
   expect(screen.queryByRole('button', { name: '삭제' })).toBeNull();
 });
 
@@ -57,4 +57,21 @@ it('삭제할 수 있는 보호자 댓글만 확인 후 삭제한다', () => {
   expect(remove).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: '삭제하기' }));
   expect(remove).toHaveBeenCalledWith(comment.id, expect.any(Object));
+});
+
+it('원장은 원 댓글에만 답글을 작성한다', () => {
+  query.mockReturnValue({ comments: [comment, { ...comment, id: 13, parentId: 12, isOwner: true }], canWrite: true });
+  render(<GuardianNoticeComments owner recordId='1' userId='2' />);
+  fireEvent.click(screen.getByRole('button', { name: '답글' }));
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '네!' } });
+  fireEvent.click(screen.getByRole('button', { name: '댓글 보내기' }));
+  expect(submit).toHaveBeenCalledWith({ content: '네!', parentId: 12 }, expect.any(Object));
+});
+it('연결 해제 후 원 댓글이 없더라도 삭제 가능한 답글은 남긴다', () => {
+  query.mockReturnValue({ comments: [{ ...comment, id: 13, parentId: 12, isOwner: true }], canWrite: false });
+  render(<GuardianNoticeComments owner recordId='1' userId='2' />);
+  expect(screen.getByText('삭제된 댓글의 답글')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '삭제' }));
+  fireEvent.click(screen.getByRole('button', { name: '삭제하기' }));
+  expect(remove).toHaveBeenCalledWith(13, expect.any(Object));
 });

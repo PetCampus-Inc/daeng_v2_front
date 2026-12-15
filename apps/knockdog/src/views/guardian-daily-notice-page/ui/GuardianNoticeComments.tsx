@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Image from 'next/image';
 import { cn } from '@knockdog/ui/lib';
 import { useGuardianNoticeComments } from '@entities/guardian-home';
@@ -8,39 +8,82 @@ import { formatKoreanAmPmTime } from '@views/guardian-kindergarten-page/lib/form
 import { ReservationAlertDialog } from '@views/guardian-reservation-page/ui/ReservationAlertDialog';
 import { toast } from '@shared/ui/toast';
 
+function commentErrorMessage(error: unknown, fallback: string) {
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : null;
+  switch (code) {
+    case 'ATTENDANCE_COMMENT-403-1':
+      return '유치원 연결이 해제되어 댓글을 작성할 수 없어요.';
+    case 'ATTENDANCE_COMMENT-404-1':
+      return '이미 삭제되었거나 접근할 수 없는 댓글이에요.';
+    case 'ATTENDANCE_RECORD-404-1':
+      return '알림장을 찾을 수 없어요.';
+    default:
+      return fallback;
+  }
+}
+
 interface GuardianNoticeCommentsProps {
   recordId: string;
   userId: string;
-  children: ReactNode;
+  owner?: boolean;
+  commentId?: string | null;
+  children?: ReactNode;
 }
 
-export const GuardianNoticeComments = ({ recordId, userId, children }: GuardianNoticeCommentsProps) => {
-  const { query, create, remove } = useGuardianNoticeComments({ recordId, userId });
+export const GuardianNoticeComments = ({
+  recordId,
+  userId,
+  children,
+  owner = false,
+  commentId,
+}: GuardianNoticeCommentsProps) => {
+  const { query, create, remove } = useGuardianNoticeComments({ recordId, userId, owner });
+  const [replyId, setReplyId] = useState<number | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const targetRef = useRef<HTMLElement>(null);
+  const loaded = query.data != null;
+  useEffect(() => {
+    if (loaded && commentId) targetRef.current?.scrollIntoView?.({ block: 'center' });
+  }, [loaded, commentId]);
   const [draft, setDraft] = useState('');
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  const canWrite = query.data?.canWrite;
+  const canWrite = !query.isError && query.data?.canWrite;
   const comments = query.data?.comments ?? [];
+  const reply = comments.find((item) => item.id === replyId && item.parentId == null);
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const content = draft.trim();
     if (!canWrite || !content || content.length > 500 || create.isPending) return;
-    create.mutate(content, {
-      onSuccess: () => {
-        setDraft('');
-        requestAnimationFrame(() => endRef.current?.scrollIntoView({ block: 'end' }));
-      },
-      onError: () => toast({ title: '댓글을 등록하지 못했어요. 다시 시도해 주세요.' }),
-    });
+    if (replyId !== null && !reply) {
+      setReplyId(null);
+      toast({ title: '원 댓글이 삭제되었어요.' });
+      return;
+    }
+    create.mutate(
+      { content, ...(owner && reply ? { parentId: reply.id } : {}) },
+      {
+        onSuccess: () => {
+          setDraft('');
+          setReplyId(null);
+          requestAnimationFrame(() => endRef.current?.scrollIntoView({ block: 'end' }));
+        },
+        onError: (error) =>
+          toast({ title: commentErrorMessage(error, '댓글을 등록하지 못했어요. 다시 시도해 주세요.') }),
+      }
+    );
   };
   const handleDeleteConfirm = () => {
-    if (deleteId === null || !canWrite || remove.isPending) return;
-    remove.mutate(deleteId, { onError: () => toast({ title: '댓글을 삭제하지 못했어요. 다시 시도해 주세요.' }) });
+    if (deleteId === null || !comments.some((item) => item.id === deleteId && item.canDelete) || remove.isPending)
+      return;
+    remove.mutate(deleteId, {
+      onError: (error) => toast({ title: commentErrorMessage(error, '댓글을 삭제하지 못했어요. 다시 시도해 주세요.') }),
+    });
     setDeleteId(null);
   };
   return (
     <>
-      <div className='min-h-0 flex-1 overflow-y-auto'>
+      <div className={owner ? '' : 'min-h-0 flex-1 overflow-y-auto'}>
         {children}
         <section aria-label='댓글' className='border-line-100 flex flex-col gap-[18px] border-t-8 px-4 pt-5'>
           <h2 className='body2-bold text-text-primary'>댓글 {query.data && comments.length}</h2>
@@ -54,7 +97,20 @@ export const GuardianNoticeComments = ({ recordId, userId, children }: GuardianN
             <p className='body2-regular text-text-tertiary py-5 text-center'>아직 댓글이 없어요.</p>
           ) : null}
           {comments.map((comment) => (
-            <article key={comment.id} className='flex items-start gap-2.5'>
+            <article
+              key={comment.id}
+              ref={String(comment.id) === commentId ? targetRef : undefined}
+              className={cn(
+                'flex items-start gap-2.5',
+                comment.parentId != null && 'ml-8',
+                String(comment.id) === commentId && 'bg-bg-50'
+              )}
+            >
+              {comment.parentId != null && (
+                <span className='caption1-regular text-text-tertiary'>
+                  {comments.some((item) => item.id === comment.parentId) ? '↳' : '삭제된 댓글의 답글'}
+                </span>
+              )}
               <span
                 aria-hidden='true'
                 className={cn(
@@ -70,7 +126,7 @@ export const GuardianNoticeComments = ({ recordId, userId, children }: GuardianN
                 <div className='flex flex-wrap items-center gap-1.5'>
                   <h3 className='body2-bold text-text-primary break-all'>
                     {comment.authorName}
-                    {!comment.isOwner && !comment.authorName.endsWith('보호자') ? ' 보호자' : ''}
+                    {!comment.isOwner ? ' 보호자' : ''}
                   </h3>
                   {comment.createdAt && (
                     <time className='caption1-regular text-text-tertiary'>
@@ -81,7 +137,19 @@ export const GuardianNoticeComments = ({ recordId, userId, children }: GuardianN
                 <p className='body2-regular text-text-primary [overflow-wrap:anywhere] whitespace-pre-wrap'>
                   {comment.content}
                 </p>
-                {canWrite && !comment.isOwner && comment.canDelete && (
+                {owner && canWrite && comment.parentId == null && (
+                  <button
+                    type='button'
+                    className='caption1-regular text-text-caption self-end'
+                    onClick={() => {
+                      setReplyId(comment.id);
+                      inputRef.current?.focus();
+                    }}
+                  >
+                    답글
+                  </button>
+                )}
+                {!query.isError && comment.canDelete && (
                   <button
                     type='button'
                     disabled={remove.isPending}
@@ -97,14 +165,21 @@ export const GuardianNoticeComments = ({ recordId, userId, children }: GuardianN
           <div ref={endRef} />
         </section>
       </div>
-      {canWrite && (
+      {owner && canWrite && reply && (
+        <button type='button' className='body2-regular px-4 py-2' onClick={() => setReplyId(null)}>
+          {reply.authorName}님에게 답글 · 취소
+        </button>
+      )}
+      {query.data && (
         <form
           onSubmit={handleSubmit}
           className='border-line-200 bg-bg-0 flex shrink-0 items-end gap-2 border-t px-4 pt-5 pb-5'
         >
           <textarea
+            ref={inputRef}
+            disabled={!canWrite}
             aria-label='댓글 달기'
-            placeholder='댓글 달기...'
+            placeholder={canWrite ? '댓글 달기...' : '댓글을 작성할 수 없어요'}
             rows={1}
             maxLength={500}
             value={draft}
@@ -114,7 +189,7 @@ export const GuardianNoticeComments = ({ recordId, userId, children }: GuardianN
           />
           <button
             type='submit'
-            disabled={create.isPending || !draft.trim()}
+            disabled={!canWrite || create.isPending || !draft.trim()}
             aria-label='댓글 보내기'
             className='bg-fill-primary-500 flex size-11 shrink-0 items-center justify-center rounded-full'
           >

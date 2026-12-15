@@ -1,5 +1,7 @@
 'use client';
 
+import { GuardianNoticeComments } from '@views/guardian-daily-notice-page/ui/GuardianNoticeComments';
+import { AttendanceDayCard } from '@views/owner/member-profile/ui/AttendanceRecordSection';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -26,16 +28,11 @@ import {
   type NoticeWriteStoolStatus,
 } from '@views/owner-daily-notice-write-page/config/ownerDailyNoticeWriteContent';
 import { createNoticeWriteDate } from '@views/owner-daily-notice-write-page/lib/formatNoticeWriteDate';
-import {
-  openExpiredNoticeDialog,
-} from '@views/owner-daily-notice-write-page/lib/useExpiredNoticeDialog';
+import { openExpiredNoticeDialog } from '@views/owner-daily-notice-write-page/lib/useExpiredNoticeDialog';
 import { NoticeMemoTextarea } from '@views/owner-daily-notice-write-page/ui/NoticeMemoTextarea';
 import { ShortMemoTextarea } from '@views/owner-daily-notice-write-page/ui/ShortMemoTextarea';
 
-import {
-  consumeLoadedNoticeTemplateContent,
-  peekLoadedNoticeTemplateContent,
-} from '@entities/owner-notice-template';
+import { consumeLoadedNoticeTemplateContent, peekLoadedNoticeTemplateContent } from '@entities/owner-notice-template';
 import {
   buildAttendanceRecordPayload,
   normalizeAttendanceRecordCondition,
@@ -45,11 +42,7 @@ import {
   useAttendanceRecordMutation,
   useAttendanceRecordQuery,
 } from '@entities/owner-attendance-record';
-import {
-  findOwnerMemberByDogName,
-  findOwnerMemberByPetId,
-  useOwnerMembersQuery,
-} from '@entities/owner-member';
+import { findOwnerMemberByDogName, findOwnerMemberByPetId, useOwnerMembersQuery } from '@entities/owner-member';
 import { useOwnerPetQuery } from '@entities/owner-pet';
 import { formatAge } from '@entities/pet';
 import { useUserStore } from '@entities/user';
@@ -58,7 +51,12 @@ import { Header } from '@widgets/Header';
 
 import { route } from '@shared/constants/route';
 import { STORAGE_KEYS } from '@shared/constants/storage';
-import { createAnalyticsId, trackNotebookComposeStart, trackNotebookSent, trackNotebookUpdated } from '@shared/lib/analytics';
+import {
+  createAnalyticsId,
+  trackNotebookComposeStart,
+  trackNotebookSent,
+  trackNotebookUpdated,
+} from '@shared/lib/analytics';
 import { openConfirmDialog, useStackNavigation, useNativeBackHandler } from '@shared/lib/bridge';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { safeLocalStorage, safeSessionStorage } from '@shared/lib/storage';
@@ -184,6 +182,78 @@ function areNoticeDraftsEqual(a: NoticeDraft, b: NoticeDraft) {
  * 원장 일과 탭 — 원생별 알림장 작성 페이지
  */
 function OwnerDailyNoticeWritePage() {
+  const search = useSearchParams();
+  const date = search.get('date');
+  const recordId = search.get('attendanceRecordId');
+  return recordId && date ? (
+    <OwnerNoticeDetail date={date} recordId={recordId} commentId={search.get('commentId')} />
+  ) : (
+    <OwnerNoticeEditor />
+  );
+}
+
+function OwnerNoticeDetail({
+  date,
+  recordId,
+  commentId,
+}: {
+  date: string;
+  recordId: string;
+  commentId: string | null;
+}) {
+  const { id } = useParams<{ id: string }>();
+  const userId = useUserStore((state) => state.user?.userId);
+  const { data: record, isPending } = useAttendanceRecordQuery({ petId: id, date });
+  return (
+    <div className='flex h-full flex-col'>
+      <Header>
+        <Header.LeftSection>
+          <Header.BackButton />
+        </Header.LeftSection>
+        <Header.Title>알림장</Header.Title>
+      </Header>
+      <div className='min-h-0 flex-1 overflow-y-auto'>
+        {isPending ? (
+          <p role='status'>알림장을 불러오는 중이에요.</p>
+        ) : record?.id === recordId && record.status === 'SENT' ? (
+          <>
+            <AttendanceDayCard date={new Date(date + 'T00:00:00')} record={record} />
+            {userId && (
+              <OwnerComments
+                key={recordId}
+                userId={userId}
+                recordId={recordId}
+                read={!!record.guardianReadAt}
+                commentId={commentId}
+              />
+            )}
+          </>
+        ) : (
+          <p className='p-5'>알림장을 찾을 수 없어요.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+function OwnerComments({
+  userId,
+  recordId,
+  read,
+  commentId,
+}: {
+  userId: string;
+  recordId: string;
+  read: boolean;
+  commentId?: string | null;
+}) {
+  return (
+    <>
+      <p className='caption1-regular text-text-tertiary px-4 pb-4'>{read ? '보호자 읽음' : '보호자 안 읽음'}</p>
+      <GuardianNoticeComments owner userId={userId} recordId={recordId} commentId={commentId} />
+    </>
+  );
+}
+function OwnerNoticeEditor() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const noticeId = params?.id;
@@ -207,9 +277,7 @@ function OwnerDailyNoticeWritePage() {
   const student = studentByPetId ?? studentByDogName;
   const [selectedConditionId, setSelectedConditionId] = useState<ConditionOptionId | null>(null);
   const [snack, setSnack] = useState('');
-  const [selectedStoolStatus, setSelectedStoolStatus] = useState<NoticeWriteStoolStatus | null>(
-    null
-  );
+  const [selectedStoolStatus, setSelectedStoolStatus] = useState<NoticeWriteStoolStatus | null>(null);
   const [stoolMemo, setStoolMemo] = useState('');
   const [notice, setNotice] = useState('');
   const [isEditingSent, setIsEditingSent] = useState(isEditQuery);
@@ -246,10 +314,8 @@ function OwnerDailyNoticeWritePage() {
 
     // 템플릿 왕복 remount: API hydrate로 로컬 작성값을 덮지 않고 draft(+템플릿 본문) 복원
     const isTemplateRoundTrip = noticeId != null && peekTemplateRoundTrip(noticeId);
-    const pendingTemplate =
-      noticeId != null ? peekLoadedNoticeTemplateContent(noticeId) : null;
-    const draft =
-      noticeId != null ? loadNoticeDraft(noticeId, noticeWriteDate.dateKey) : null;
+    const pendingTemplate = noticeId != null ? peekLoadedNoticeTemplateContent(noticeId) : null;
+    const draft = noticeId != null ? loadNoticeDraft(noticeId, noticeWriteDate.dateKey) : null;
 
     if ((isTemplateRoundTrip || pendingTemplate !== null) && draft) {
       const nextDraft: NoticeDraft = {
@@ -534,24 +600,21 @@ function OwnerDailyNoticeWritePage() {
 
     try {
       const payload = buildPayload();
-      await draftMutation.mutateAsync(payload);
+      const saved = await draftMutation.mutateAsync(payload);
       saveNoticeDraft(noticeId, noticeWriteDate.dateKey, currentDraft);
       persistedDraftRef.current = currentDraft;
       queryClient.setQueryData(ownerAttendanceRecordQueryKey(noticeId, noticeWriteDate.dateKey), {
         status: 200,
         code: 'OK',
         message: '',
-        data: toAttendanceRecordDtoFromPayload(payload, 'DRAFT'),
+        data: saved?.data ?? toAttendanceRecordDtoFromPayload(payload, 'DRAFT'),
       });
       toast({
         type: 'success',
         shape: 'rounded',
         position: 'bottom',
         nativeTitle: '작성 중인 알림장을 임시저장했어요',
-        titleParts: [
-          { text: '작성 중인 알림장', bold: true },
-          { text: '을 임시저장했어요' },
-        ],
+        titleParts: [{ text: '작성 중인 알림장', bold: true }, { text: '을 임시저장했어요' }],
         title: (
           <>
             <span className='body1-bold text-text-primary-inverse'>작성 중인 알림장</span>
@@ -564,10 +627,7 @@ function OwnerDailyNoticeWritePage() {
         shape: 'rounded',
         position: 'bottom',
         nativeTitle: '임시저장하지 못했어요. 다시 시도해 주세요',
-        titleParts: [
-          { text: '임시저장', bold: true },
-          { text: '하지 못했어요. 다시 시도해 주세요' },
-        ],
+        titleParts: [{ text: '임시저장', bold: true }, { text: '하지 못했어요. 다시 시도해 주세요' }],
         title: (
           <>
             <span className='body1-bold text-text-primary-inverse'>임시저장</span>
@@ -604,18 +664,16 @@ function OwnerDailyNoticeWritePage() {
 
     const payload = buildPayload();
 
+    let sent;
     try {
       const payloadSignature = JSON.stringify(payload);
       const previousAttempt = sendAttemptRef.current;
       const idempotencyKey =
-        previousAttempt?.payloadSignature === payloadSignature
-          ? previousAttempt.idempotencyKey
-          : crypto.randomUUID();
+        previousAttempt?.payloadSignature === payloadSignature ? previousAttempt.idempotencyKey : crypto.randomUUID();
 
       sendAttemptRef.current = { idempotencyKey, payloadSignature };
-      await sendMutation.mutateAsync({ payload, idempotencyKey });
+      sent = await sendMutation.mutateAsync({ payload, idempotencyKey });
     } catch {
-
       // SENT 수정 실패 시 draft를 저장해도 재진입 시 attendanceRecord(SENT) hydrate가
       // draft 복원을 막고, 임시저장 안내가 실제 복원과 불일치함 → 현재 화면에서 재시도만 유도
       if (!isEditMode) {
@@ -629,7 +687,9 @@ function OwnerDailyNoticeWritePage() {
 
       const confirmCopy = {
         title: ownerDailyNoticeWriteContent.sendFailedTitle,
-        description: isEditMode ? ownerDailyNoticeWriteContent.editSendFailedDescription : ownerDailyNoticeWriteContent.sendFailedDescription,
+        description: isEditMode
+          ? ownerDailyNoticeWriteContent.editSendFailedDescription
+          : ownerDailyNoticeWriteContent.sendFailedDescription,
         cancelLabel: ownerDailyNoticeWriteContent.sendFailedCloseLabel,
         confirmLabel: ownerDailyNoticeWriteContent.sendFailedRetryLabel,
       };
@@ -672,7 +732,7 @@ function OwnerDailyNoticeWritePage() {
         status: 200,
         code: 'OK',
         message: '',
-        data: toAttendanceRecordDtoFromPayload(payload, 'SENT'),
+        data: sent?.data ?? toAttendanceRecordDtoFromPayload(payload, 'SENT'),
       });
       setIsEditingSent(false);
       safeLocalStorage.set(STORAGE_KEYS.OWNER_DAILY_TAB, 'today-attendance');
@@ -688,10 +748,7 @@ function OwnerDailyNoticeWritePage() {
         shape: 'rounded',
         position: 'bottom',
         nativeTitle: '알림장을 보냈어요. 오늘까지 수정할 수 있어요',
-        titleParts: [
-          { text: '알림장', bold: true },
-          { text: '을 보냈어요. 오늘까지 수정할 수 있어요' },
-        ],
+        titleParts: [{ text: '알림장', bold: true }, { text: '을 보냈어요. 오늘까지 수정할 수 있어요' }],
         title: (
           <>
             <span className='body1-bold text-text-primary-inverse'>알림장</span>
@@ -712,8 +769,12 @@ function OwnerDailyNoticeWritePage() {
     }
 
     const confirmCopy = {
-      title: isEditMode ? ownerDailyNoticeWriteContent.editSendConfirmTitle : ownerDailyNoticeWriteContent.sendConfirmTitle,
-      description: isEditMode ? ownerDailyNoticeWriteContent.editSendConfirmDescription : ownerDailyNoticeWriteContent.sendConfirmDescription,
+      title: isEditMode
+        ? ownerDailyNoticeWriteContent.editSendConfirmTitle
+        : ownerDailyNoticeWriteContent.sendConfirmTitle,
+      description: isEditMode
+        ? ownerDailyNoticeWriteContent.editSendConfirmDescription
+        : ownerDailyNoticeWriteContent.sendConfirmDescription,
       cancelLabel: ownerDailyNoticeWriteContent.sendConfirmCloseLabel,
       confirmLabel: ownerDailyNoticeWriteContent.sendConfirmActionLabel,
     };
@@ -791,9 +852,7 @@ function OwnerDailyNoticeWritePage() {
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>{ownerDailyNoticeWriteContent.resumeDraftTitle}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {ownerDailyNoticeWriteContent.resumeDraftDescription}
-              </AlertDialogDescription>
+              <AlertDialogDescription>{ownerDailyNoticeWriteContent.resumeDraftDescription}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel
@@ -826,7 +885,7 @@ function OwnerDailyNoticeWritePage() {
      * 주황 헤더가 edge-to-edge로 상태바 뒤까지 칠해지게 한 뒤 콘텐츠만 pt로 내림
      */
     <div
-      className='-mt-[var(--safe-area-inset-top,0px)] relative flex h-dvh flex-col pt-(--safe-area-inset-top,0px)'
+      className='relative -mt-[var(--safe-area-inset-top,0px)] flex h-dvh flex-col pt-(--safe-area-inset-top,0px)'
       style={{
         background:
           'linear-gradient(180deg, var(--color-primitive-orange-400) 0%, var(--color-primitive-orange-500) 42.54%)',
@@ -845,9 +904,7 @@ function OwnerDailyNoticeWritePage() {
             <Header.BackButton className='text-text-primary-inverse' onClick={handleBackClick} />
           </Header.LeftSection>
           <Header.Title className='text-text-primary-inverse'>
-            {isReadOnly
-              ? ownerDailyNoticeWriteContent.pageTitleReadOnly
-              : ownerDailyNoticeWriteContent.pageTitle}
+            {isReadOnly ? ownerDailyNoticeWriteContent.pageTitleReadOnly : ownerDailyNoticeWriteContent.pageTitle}
           </Header.Title>
           <Header.RightSection>
             {isReadOnly ? (
@@ -877,13 +934,9 @@ function OwnerDailyNoticeWritePage() {
           <div className='flex min-w-0 flex-1 flex-col gap-1'>
             <div className='flex items-center gap-1'>
               <p className='body1-extrabold text-text-primary-inverse'>{dogName}</p>
-              {pet?.gender ? (
-                <Icon icon={genderIcon} className='text-text-primary-inverse size-4' />
-              ) : null}
+              {pet?.gender ? <Icon icon={genderIcon} className='text-text-primary-inverse size-4' /> : null}
             </div>
-            {petSummary ? (
-              <p className='body1-medium text-text-primary-inverse'>{petSummary}</p>
-            ) : null}
+            {petSummary ? <p className='body1-medium text-text-primary-inverse'>{petSummary}</p> : null}
             {guardianName ? (
               <div className='body1-medium text-text-primary-inverse flex items-center gap-1'>
                 <span>{guardianName}</span>
@@ -901,9 +954,7 @@ function OwnerDailyNoticeWritePage() {
           </div>
 
           <section className='flex flex-col gap-2 px-4 py-4'>
-            <h2 className='body2-bold text-text-primary'>
-              {ownerDailyNoticeWriteContent.conditionSectionLabel}
-            </h2>
+            <h2 className='body2-bold text-text-primary'>{ownerDailyNoticeWriteContent.conditionSectionLabel}</h2>
             <div className='flex flex-wrap gap-2'>
               {CONDITION_OPTIONS.map((option) => {
                 const isSelected = selectedConditionId === option.id;
@@ -914,11 +965,7 @@ function OwnerDailyNoticeWritePage() {
                     type='button'
                     aria-pressed={isSelected}
                     disabled={isReadOnly}
-                    onClick={() =>
-                      setSelectedConditionId((current) =>
-                        current === option.id ? null : option.id
-                      )
-                    }
+                    onClick={() => setSelectedConditionId((current) => (current === option.id ? null : option.id))}
                     className={`body2-semibold rounded-full border-[1.4px] px-3 py-2 ${
                       isSelected
                         ? 'border-line-accent bg-fill-primary-50 text-text-accent'
@@ -933,9 +980,7 @@ function OwnerDailyNoticeWritePage() {
           </section>
 
           <section className='flex flex-col gap-2 px-4 py-4'>
-            <h2 className='body2-bold text-text-primary'>
-              {ownerDailyNoticeWriteContent.snackSectionLabel}
-            </h2>
+            <h2 className='body2-bold text-text-primary'>{ownerDailyNoticeWriteContent.snackSectionLabel}</h2>
             <ShortMemoTextarea
               value={snack}
               maxLength={ownerDailyNoticeWriteContent.snackMaxLength}
@@ -947,9 +992,7 @@ function OwnerDailyNoticeWritePage() {
 
           <section className='flex flex-col gap-4 px-4 py-4'>
             <div className='flex flex-col gap-2'>
-              <h2 className='body2-bold text-text-primary'>
-                {ownerDailyNoticeWriteContent.stoolSectionLabel}
-              </h2>
+              <h2 className='body2-bold text-text-primary'>{ownerDailyNoticeWriteContent.stoolSectionLabel}</h2>
               <div className='flex items-center justify-between'>
                 {NOTICE_WRITE_STOOL_OPTIONS.map((option) => {
                   const isSelected = selectedStoolStatus === option.id;
@@ -961,11 +1004,7 @@ function OwnerDailyNoticeWritePage() {
                       aria-pressed={isSelected}
                       aria-label={option.label}
                       disabled={isReadOnly}
-                      onClick={() =>
-                        setSelectedStoolStatus((current) =>
-                          current === option.id ? null : option.id
-                        )
-                      }
+                      onClick={() => setSelectedStoolStatus((current) => (current === option.id ? null : option.id))}
                       className={`flex flex-col items-center gap-2 ${isReadOnly ? 'pointer-events-none' : ''}`}
                     >
                       <div className='relative size-[58px] shrink-0 overflow-hidden rounded-lg'>
@@ -978,7 +1017,7 @@ function OwnerDailyNoticeWritePage() {
                         />
                       </div>
                       <span
-                        className={`caption1-semibold whitespace-nowrap text-center ${
+                        className={`caption1-semibold text-center whitespace-nowrap ${
                           isSelected ? 'text-text-accent' : 'text-text-tertiary'
                         }`}
                       >
@@ -1001,9 +1040,7 @@ function OwnerDailyNoticeWritePage() {
 
           <section className='flex flex-col gap-2 px-4 py-4 pb-6'>
             <div className='flex items-center justify-between gap-2'>
-              <h2 className='body2-bold text-text-primary'>
-                {ownerDailyNoticeWriteContent.noticeSectionLabel}
-              </h2>
+              <h2 className='body2-bold text-text-primary'>{ownerDailyNoticeWriteContent.noticeSectionLabel}</h2>
               {!isReadOnly ? (
                 <ActionButton
                   type='button'
@@ -1024,11 +1061,17 @@ function OwnerDailyNoticeWritePage() {
               readOnly={isReadOnly}
             />
             {!isReadOnly && (
-              <p className='caption1-regular text-text-caption'>
-                {ownerDailyNoticeWriteContent.noticeAiDisclosure}
-              </p>
+              <p className='caption1-regular text-text-caption'>{ownerDailyNoticeWriteContent.noticeAiDisclosure}</p>
             )}
           </section>
+          {isReadOnly && attendanceRecord?.id && userId && (
+            <OwnerComments
+              key={attendanceRecord.id}
+              recordId={attendanceRecord.id}
+              userId={userId}
+              read={!!attendanceRecord.guardianReadAt}
+            />
+          )}
         </div>
 
         {!isReadOnly ? (
