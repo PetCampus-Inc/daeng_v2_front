@@ -27,6 +27,7 @@ function toNoticeItem(day: GuardianSchoolRecordDay): GuardianDailyNoticeMonthIte
     checkInAt: day.checkInAt ?? null,
     checkOutAt: day.checkOutAt ?? null,
     dailyNotice: day.dailyNotice ?? null,
+    albumPhotoCount: day.albumPhotoCount,
     thumbnailUrl: day.thumbnailUrl ?? null,
   };
 }
@@ -55,9 +56,7 @@ function buildGuardianDailyNoticeMonthTimeline(
   const periodDateKeys = periods.map((period) => ({
     period,
     connectedKey: formatDateKey(startOfDay(period.connectedAt)),
-    disconnectedKey: period.disconnectedAt
-      ? formatDateKey(startOfDay(period.disconnectedAt))
-      : null,
+    disconnectedKey: period.disconnectedAt ? formatDateKey(startOfDay(period.disconnectedAt)) : null,
   }));
 
   for (const { period, connectedKey, disconnectedKey } of periodDateKeys) {
@@ -65,10 +64,7 @@ function buildGuardianDailyNoticeMonthTimeline(
       connectedDates.add(connectedKey);
     }
 
-    if (
-      earliestConnectedAt == null ||
-      period.connectedAt.getTime() < earliestConnectedAt.getTime()
-    ) {
+    if (earliestConnectedAt == null || period.connectedAt.getTime() < earliestConnectedAt.getTime()) {
       earliestConnectedAt = period.connectedAt;
     }
 
@@ -92,15 +88,14 @@ function buildGuardianDailyNoticeMonthTimeline(
     if (hasLaterConnectSameDay) sameDayReconnectDates.add(ended.disconnectedKey);
   }
 
-  const firstConnectedKey =
-    earliestConnectedAt != null ? formatDateKey(startOfDay(earliestConnectedAt)) : null;
+  const firstConnectedKey = earliestConnectedAt != null ? formatDateKey(startOfDay(earliestConnectedAt)) : null;
   const isFirstConnectedInSelectedMonth =
     firstConnectedKey != null && isSameYearMonthKey(firstConnectedKey, selectedMonth);
 
   const dayByKey = new Map(days.map((day) => [day.dateKey, day] as const));
-  const dateKeys = Array.from(
-    new Set([...dayByKey.keys(), ...connectedDates, ...disconnectedDates])
-  ).sort((left, right) => (left < right ? 1 : left > right ? -1 : 0));
+  const dateKeys = Array.from(new Set([...dayByKey.keys(), ...connectedDates, ...disconnectedDates])).sort(
+    (left, right) => (left < right ? 1 : left > right ? -1 : 0)
+  );
 
   const rows: GuardianDailyNoticeTimelineRow[] = [];
 
@@ -109,8 +104,7 @@ function buildGuardianDailyNoticeMonthTimeline(
     const hasConnected = connectedDates.has(dateKey);
     const day = dayByKey.get(dateKey);
     const isSameDayReconnect = sameDayReconnectDates.has(dateKey);
-    const isFirstConnectionDay =
-      isFirstConnectedInSelectedMonth && dateKey === firstConnectedKey;
+    const isFirstConnectionDay = isFirstConnectedInSelectedMonth && dateKey === firstConnectedKey;
     const date = parseDateKey(dateKey);
 
     const pushDisconnected = () => {

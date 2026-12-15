@@ -44,10 +44,7 @@ function useGuardianKindergartenHome(options?: { petId?: string | null; enabled?
     userId,
     petId: selectedPetId,
     enabled:
-      isEnabled &&
-      Boolean(userId) &&
-      Boolean(selectedPetId) &&
-      (Boolean(options?.petId) || (isPetsReady && !hasNoPet)),
+      isEnabled && Boolean(userId) && Boolean(selectedPetId) && (Boolean(options?.petId) || (isPetsReady && !hasNoPet)),
   });
 
   const status = home?.status ?? 'none';
@@ -63,8 +60,7 @@ function useGuardianKindergartenHome(options?: { petId?: string | null; enabled?
 
   const todayDateKey = useMemo(() => formatDateKey(startOfDay(new Date())), []);
   /** home이 등원 전인데 실제 등원 기록이 있는 재연결 케이스 보강 */
-  const shouldResolveTodayAttendance =
-    status === 'approved' && Boolean(linkedKindergarten?.id) && !home?.checkInAt;
+  const shouldResolveTodayAttendance = status === 'approved' && Boolean(linkedKindergarten?.id) && !home?.checkInAt;
 
   const {
     data: todayDetail,
@@ -84,12 +80,10 @@ function useGuardianKindergartenHome(options?: { petId?: string | null; enabled?
   });
 
   const checkInAt = home?.checkInAt ?? todayDetail?.checkInAt ?? null;
-  const checkOutAt = home?.checkInAt
-    ? (home.checkOutAt ?? null)
-    : (todayDetail?.checkOutAt ?? null);
+  const checkOutAt = home?.checkInAt ? (home.checkOutAt ?? null) : (todayDetail?.checkOutAt ?? null);
   const isDismissed = Boolean(checkInAt && checkOutAt);
   const isAttending = Boolean(checkInAt && !checkOutAt);
-  const hasDailyNotice = Boolean(home?.todayNoteArrived);
+  const hasDailyNotice = Boolean(home?.todayNote);
   const albumPhotos = useMemo(() => {
     if (!checkInAt) return [];
     return (home?.todayAlbumPreview ?? []).slice(0, 3).map((photo) => photo.imageUrl);
@@ -108,12 +102,9 @@ function useGuardianKindergartenHome(options?: { petId?: string | null; enabled?
     return startOfDay(home.firstAttendedAt);
   }, [home?.firstAttendedAt]);
 
-  const isTodayAttendanceResolving =
-    shouldResolveTodayAttendance && isTodayDetailPending && !isTodayDetailError;
+  const isTodayAttendanceResolving = shouldResolveTodayAttendance && isTodayDetailPending && !isTodayDetailError;
   const isHomeReady =
-    hasNoPet ||
-    ((!isHomePending && home !== undefined) || isHomeError) &&
-      !isTodayAttendanceResolving;
+    hasNoPet || (((!isHomePending && home !== undefined) || isHomeError) && !isTodayAttendanceResolving);
 
   return {
     selectedPet,
@@ -134,8 +125,8 @@ function useGuardianKindergartenHome(options?: { petId?: string | null; enabled?
     checkOutAt,
     firstAttendedAt,
     hasUnreadAlarm,
-    /** 홈 API는 알림장 본문을 주지 않음 — 배너만 todayNoteArrived로 노출 */
     hasDailyNotice,
+    isNoticeRead: home?.todayNote?.read,
     albumPhotos,
     albumLatestCreatedAt,
   };

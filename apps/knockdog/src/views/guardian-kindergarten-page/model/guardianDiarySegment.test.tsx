@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
+
+import { DIARY_SEGMENT, type DiarySegment } from '@knockdog/ui';
 
 import { saveDiaryHomeReturn, takeDiaryHomeDate } from '@shared/lib/diary-write/diaryRecord';
 
@@ -14,6 +16,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 
 describe('returning to the diary tab', () => {
   afterEach(() => {
+    cleanup();
     window.sessionStorage.clear();
     window.history.replaceState(null, '', '/');
   });
@@ -68,5 +71,63 @@ describe('returning to the diary tab', () => {
     act(() => nextView.result.current.selectSegment('kindergarten'));
     nextView.unmount();
     expect(renderHook(useGuardianDiarySegment, { wrapper }).result.current.segment).toBe('kindergarten');
+  });
+
+  it('저장 키나 기본 세그먼트가 바뀌면 해당 저장값을 다시 읽는다', () => {
+    window.sessionStorage.setItem('guardian-diary-segment:pet-a', DIARY_SEGMENT.diary);
+    window.sessionStorage.setItem('guardian-diary-segment:pet-b', 'invalid');
+    let petId = 'pet-a';
+    let defaultSegment: DiarySegment = DIARY_SEGMENT.kindergarten;
+    const keyed = ({ children }: { children: ReactNode }) => (
+      <GuardianDiarySegmentProvider petId={petId} defaultSegment={defaultSegment}>
+        {children}
+      </GuardianDiarySegmentProvider>
+    );
+    const view = renderHook(useGuardianDiarySegment, { wrapper: keyed });
+    expect(view.result.current.segment).toBe(DIARY_SEGMENT.diary);
+
+    petId = 'pet-b';
+    defaultSegment = DIARY_SEGMENT.diary;
+    view.rerender();
+    expect(view.result.current.segment).toBe(DIARY_SEGMENT.diary);
+
+    defaultSegment = DIARY_SEGMENT.kindergarten;
+    view.rerender();
+    expect(view.result.current.segment).toBe(DIARY_SEGMENT.kindergarten);
+  });
+
+  it('소비된 복귀 날짜가 남아 있으면 현재 반려견의 저장 탭을 복원한다', () => {
+    window.sessionStorage.setItem('guardian-diary-segment:pet-b', DIARY_SEGMENT.kindergarten);
+    window.history.replaceState(null, '', '/kindergarten?diaryReturnDate=2026-11-19');
+    let petId = 'pet-a';
+    const keyed = ({ children }: { children: ReactNode }) => (
+      <GuardianDiarySegmentProvider petId={petId} diaryReturnDate='2026-11-19'>
+        {children}
+      </GuardianDiarySegmentProvider>
+    );
+    const view = renderHook(useGuardianDiarySegment, { wrapper: keyed });
+    expect(view.result.current.segment).toBe(DIARY_SEGMENT.diary);
+    expect(takeDiaryHomeDate()).toBe('2026-11-19');
+
+    petId = 'pet-b';
+    view.rerender();
+    expect(view.result.current.segment).toBe(DIARY_SEGMENT.kindergarten);
+  });
+
+  it('아직 소비되지 않은 복귀는 반려견 저장 탭보다 우선한다', () => {
+    window.sessionStorage.setItem('guardian-diary-segment:pet-b', DIARY_SEGMENT.kindergarten);
+    window.history.replaceState(null, '', '/kindergarten?diaryReturnDate=2026-11-19');
+    let petId = 'pet-a';
+    const keyed = ({ children }: { children: ReactNode }) => (
+      <GuardianDiarySegmentProvider petId={petId} diaryReturnDate='2026-11-19'>
+        {children}
+      </GuardianDiarySegmentProvider>
+    );
+    const view = renderHook(useGuardianDiarySegment, { wrapper: keyed });
+    expect(view.result.current.segment).toBe(DIARY_SEGMENT.diary);
+
+    petId = 'pet-b';
+    view.rerender();
+    expect(view.result.current.segment).toBe(DIARY_SEGMENT.diary);
   });
 });

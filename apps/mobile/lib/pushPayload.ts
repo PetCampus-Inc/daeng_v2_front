@@ -1,6 +1,16 @@
 export type PushDestination =
   | { kind: 'receivedNeighborKnocks'; dedupeKey: string }
   | { kind: 'guardianKindergarten'; petId: string; date?: string; dedupeKey: string }
+  | {
+      kind: 'attendanceComment';
+      audience: 'OWNER' | 'GUARDIAN';
+      petId: string;
+      schoolId: string;
+      date: string;
+      attendanceRecordId: string;
+      commentId: string;
+      dedupeKey: string;
+    }
   | { kind: 'attendanceRecord'; petId: string; date: string; dedupeKey: string }
   | { kind: 'ownerMemberApprovals'; dedupeKey: string }
   | { kind: 'connectionApplyStatus'; dedupeKey: string }
@@ -99,7 +109,8 @@ function normalizePushPayload(value: unknown): UnknownRecord | null {
     .map(parseJsonRecord)
     .filter((item): item is UnknownRecord => item !== null);
 
-  return nested.reduce((merged, item) => ({ ...item, ...merged }), flattened);
+  const merged = nested.reduce((result, item) => ({ ...item, ...result }), flattened);
+  return { ...parseJsonRecord(merged.payload), ...merged };
 }
 
 function toPositiveId(value: unknown): string | null {
@@ -113,7 +124,9 @@ function toDateKey(value: unknown): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   const [yearText, monthText, dayText] = day.split('-');
   const date = new Date(Number(yearText), Number(monthText) - 1, Number(dayText));
-  return date.getFullYear() === Number(yearText) && date.getMonth() === Number(monthText) - 1 && date.getDate() === Number(dayText)
+  return date.getFullYear() === Number(yearText) &&
+    date.getMonth() === Number(monthText) - 1 &&
+    date.getDate() === Number(dayText)
     ? day
     : null;
 }
@@ -147,6 +160,33 @@ export function resolvePushDestination(value: unknown): PushDestination {
       : { kind: 'fallback' };
   }
 
+  if (payload.type === 'ATTENDANCE_COMMENT_CREATED') {
+    const petId = toPositiveId(payload.petId),
+      date = toDateKey(payload.date),
+      schoolId = toPositiveId(payload.schoolId);
+    const attendanceRecordId = toPositiveId(payload.attendanceRecordId),
+      commentId = toPositiveId(payload.commentId);
+    const audience = payload.audience;
+    if (
+      !petId ||
+      !date ||
+      !schoolId ||
+      !attendanceRecordId ||
+      !commentId ||
+      (audience !== 'OWNER' && audience !== 'GUARDIAN')
+    )
+      return { kind: 'fallback' };
+    return {
+      kind: 'attendanceComment',
+      audience,
+      petId,
+      date,
+      schoolId,
+      attendanceRecordId,
+      commentId,
+      dedupeKey: 'attendanceComment:' + audience + ':' + commentId,
+    };
+  }
   if (ATTENDANCE_RECORD_TYPES.has(payload.type)) {
     const petId = toPositiveId(payload.petId);
     const date = toDateKey(payload.date);

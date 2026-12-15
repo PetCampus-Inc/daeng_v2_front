@@ -1,8 +1,6 @@
 import { formatDogName } from '@knockdog/ui/lib';
 
-import {
-  NOTIFICATION_INBOX_TYPE,
-} from '@views/notification-inbox-page/config/notificationInboxTypes';
+import { NOTIFICATION_INBOX_TYPE } from '@views/notification-inbox-page/config/notificationInboxTypes';
 import { ellipsisText } from '@shared/utils';
 
 interface NotificationInboxMessage {
@@ -33,6 +31,8 @@ function buildNotificationInboxMessage(
         title: '유치원 연결이 완료됐어요',
         body: '이제 똑독에서 유치원 생활을 모아볼 수 있어요',
       };
+    case NOTIFICATION_INBOX_TYPE.ATTENDANCE_COMMENT_CREATED:
+      return { title: '알림장에 새 댓글이 달렸어요', body: '알림장에서 댓글을 확인해 보세요.' };
     case NOTIFICATION_INBOX_TYPE.DAILY_NOTICE_ARRIVED:
     case NOTIFICATION_INBOX_TYPE.ATTENDANCE_RECORD_CREATED:
     case NOTIFICATION_INBOX_TYPE.ATTENDANCE_RECORD_UPDATED:

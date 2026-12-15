@@ -215,5 +215,5 @@ function KindergartenSelectSheet({
   );
 }
 
-export { KindergartenSelectSheet };
+export { KindergartenSelectSheet, KindergartenSelectThumbnail };
 export type { KindergartenSelectSheetProps };

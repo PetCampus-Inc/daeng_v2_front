@@ -13,6 +13,10 @@ interface GuardianDiarySegmentContextValue {
   dogName?: string;
   petId?: string | null;
   schoolId?: string | null;
+  logMonth?: Date;
+  setLogMonth?: (date: Date) => void;
+  isList?: boolean;
+  setIsList?: (value: boolean) => void;
   selectSegment: (segment: DiarySegment) => void;
 }
 
@@ -23,6 +27,22 @@ const GuardianDiarySegmentContext = createContext<GuardianDiarySegmentContextVal
 
 function resolveDefaultDiarySegment(isUnlinkedDog: boolean): DiarySegment {
   return isUnlinkedDog ? DIARY_SEGMENT.diary : DIARY_SEGMENT.kindergarten;
+}
+
+function readSavedDiarySegment(storageKey: string, fallback: DiarySegment): DiarySegment {
+  if (typeof window === 'undefined') return fallback;
+  const saved = window.sessionStorage.getItem(storageKey);
+  return saved === DIARY_SEGMENT.diary || saved === DIARY_SEGMENT.kindergarten ? saved : fallback;
+}
+
+function isDiaryDateKey(value: string | null | undefined): value is string {
+  return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
+}
+
+function hasPendingDiaryReturn(diaryReturnDate?: string | null) {
+  if (typeof window === 'undefined') return isDiaryDateKey(diaryReturnDate);
+  if (peekDiaryHomeReturn()) return true;
+  return isDiaryDateKey(new URL(window.location.href).searchParams.get('diaryReturnDate'));
 }
 
 interface GuardianDiarySegmentProviderProps {
@@ -42,21 +62,23 @@ function GuardianDiarySegmentProvider({
   diaryReturnDate,
   children,
 }: GuardianDiarySegmentProviderProps) {
-  const [segment, setSegment] = useState<DiarySegment>(defaultSegment);
-  const storageKey = `${DIARY_SEGMENT_KEY}:${petId ?? ''}`;
-  const selectSegment = useCallback((next: DiarySegment) => {
-    setSegment(next);
-    window.sessionStorage.setItem(storageKey, next);
-  }, [storageKey]);
+  const [logMonth, setLogMonth] = useState(() => new Date());
+  const [isList, setIsList] = useState(false);
 
-  useEffect(() => {
-    const savedSegment = window.sessionStorage.getItem(storageKey);
-    setSegment(
-      savedSegment === DIARY_SEGMENT.diary || savedSegment === DIARY_SEGMENT.kindergarten
-        ? savedSegment
-        : defaultSegment
-    );
-  }, [defaultSegment, storageKey]);
+  const storageKey = `${DIARY_SEGMENT_KEY}:${petId ?? ''}`;
+  const [segment, setSegment] = useState<DiarySegment>(() => readSavedDiarySegment(storageKey, defaultSegment));
+  const [segmentSource, setSegmentSource] = useState({ storageKey, defaultSegment });
+  if (segmentSource.storageKey !== storageKey || segmentSource.defaultSegment !== defaultSegment) {
+    setSegmentSource({ storageKey, defaultSegment });
+    if (!hasPendingDiaryReturn(diaryReturnDate)) setSegment(readSavedDiarySegment(storageKey, defaultSegment));
+  }
+  const selectSegment = useCallback(
+    (next: DiarySegment) => {
+      setSegment(next);
+      window.sessionStorage.setItem(storageKey, next);
+    },
+    [storageKey]
+  );
 
   useEffect(() => {
     const applyReturnDate = () => {
@@ -101,7 +123,9 @@ function GuardianDiarySegmentProvider({
   }, [selectSegment]);
 
   return (
-    <GuardianDiarySegmentContext.Provider value={{ segment, dogName, petId, schoolId, selectSegment }}>
+    <GuardianDiarySegmentContext.Provider
+      value={{ logMonth, setLogMonth, isList, setIsList, segment, dogName, petId, schoolId, selectSegment }}
+    >
       {children}
     </GuardianDiarySegmentContext.Provider>
   );

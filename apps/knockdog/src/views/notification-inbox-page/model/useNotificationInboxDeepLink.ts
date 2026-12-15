@@ -54,11 +54,13 @@ const useNotificationInboxDeepLink = () => {
   const openNotification = (item: NotificationInboxItem) => {
     const destination = resolveNotificationInboxDestination(item.type, item.payload, {
       isTargetUnavailable: item.isTargetUnavailable,
+      audience: item.audience,
     });
     const destinationPetId = 'petId' in destination ? destination.petId : undefined;
     const canValidatePetList = isPetsReady && !isPetsError;
 
     if (
+      !(destination.kind === 'attendanceComment' && destination.audience === 'OWNER') &&
       destinationPetId &&
       canValidatePetList &&
       !isPetIdInList(pets, destinationPetId)
@@ -74,6 +76,16 @@ const useNotificationInboxDeepLink = () => {
       case 'home':
         void navigateToTab('/');
         return;
+      case 'attendanceComment': {
+        const { audience, petId, date, schoolId, attendanceRecordId, commentId } = destination;
+        const pathname =
+          audience === 'OWNER'
+            ? route.owner.daily.notice.write.root.replace('[id]', petId)
+            : route.kindergarten.notice.root;
+        applyGuardianViewForPath(pathname);
+        void push({ pathname, query: { petId, date, schoolId, attendanceRecordId, commentId, source: 'inbox' } });
+        return;
+      }
       case 'attendanceRecord':
         pushGuardianDailyNoticeDetail(push, parseLocalDateKey(destination.date), {
           petId: destination.petId,

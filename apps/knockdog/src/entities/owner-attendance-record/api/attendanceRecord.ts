@@ -1,7 +1,4 @@
-import type {
-  AttendanceRecordDto,
-  AttendanceRecordPayload,
-} from '../model/attendanceRecord';
+import type { AttendanceRecordDto, AttendanceRecordPayload } from '../model/attendanceRecord';
 
 import { api, ApiError, type ApiResponse } from '@shared/api';
 
@@ -36,9 +33,7 @@ async function getAttendanceRecord({ petId, date }: GetAttendanceRecordParams) {
 
 /** `POST` - 등하원기록 임시저장 */
 function postAttendanceRecordDraft(payload: AttendanceRecordPayload) {
-  return api
-    .post(ATTENDANCE_RECORDS_PATH, { json: payload })
-    .json<ApiResponse<Record<string, never> | null>>();
+  return api.post(ATTENDANCE_RECORDS_PATH, { json: payload }).json<ApiResponse<AttendanceRecordDto | null>>();
 }
 
 /** `POST` - 등하원기록 발송 (초안 없으면 생성 발송, 발송된 기록은 재발송) */
@@ -55,7 +50,7 @@ function postAttendanceRecordSend({ payload, idempotencyKey }: PostAttendanceRec
         'Idempotency-Key': idempotencyKey,
       },
     })
-    .json<ApiResponse<Record<string, never> | null>>();
+    .json<ApiResponse<AttendanceRecordDto | null>>();
 }
 
 interface GetAttendanceRecordDatesParams {
@@ -73,10 +68,5 @@ async function getAttendanceRecordDates({ petId, from, to }: GetAttendanceRecord
     .json<ApiResponse<{ dates: number[][] }>>();
 }
 
-export {
-  getAttendanceRecord,
-  getAttendanceRecordDates,
-  postAttendanceRecordDraft,
-  postAttendanceRecordSend,
-};
+export { getAttendanceRecord, getAttendanceRecordDates, postAttendanceRecordDraft, postAttendanceRecordSend };
 export type { PostAttendanceRecordSendParams };

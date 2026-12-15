@@ -5,11 +5,7 @@
 
 import { parseApiDateTime, type GuardianHomeDateTime } from './guardianHome';
 
-type GuardianCalendarCheckinoutStatus =
-  | 'NOT_CHECKED_IN'
-  | 'CHECKED_IN'
-  | 'CHECKED_OUT'
-  | string;
+type GuardianCalendarCheckinoutStatus = 'NOT_CHECKED_IN' | 'CHECKED_IN' | 'CHECKED_OUT' | string;
 
 type GuardianCalendarNoteStatus = 'DRAFT' | 'SENT' | string;
 
@@ -31,6 +27,7 @@ interface GuardianCalendarNoteDto {
   poopMemo?: string | null;
   note?: string | null;
   sentAt?: GuardianHomeDateTime | null;
+  guardianReadAt?: GuardianHomeDateTime | null;
   updatedAt?: GuardianHomeDateTime | null;
   checkInAt?: GuardianHomeDateTime | null;
   checkOutAt?: GuardianHomeDateTime | null;
@@ -43,6 +40,8 @@ interface GuardianCalendarDetailDto {
 }
 
 interface GuardianCalendarDailyNotice {
+  recordId?: string;
+  guardianReadAt?: Date | null;
   writtenAt: string;
   updatedAt: string | null;
   conditionLabel: string;
@@ -65,6 +64,7 @@ const CONDITION_LABELS: Record<string, string> = {
   ENERGETIC: '활력 넘치게 지냈어요',
   USUAL: '평소와 비슷했어요',
   RESTED: '차분히 휴식했어요',
+  LOW_ENERGY: '기운이 없었어요',
   WATCH_AFTER_RETURN: '귀가 후 확인이 필요해요',
 };
 
@@ -76,9 +76,7 @@ const POOP_LABELS: Record<string, string> = {
   NONE: '배변 없음',
 };
 
-function toDailyNotice(
-  dto: GuardianCalendarNoteDto | null | undefined
-): GuardianCalendarDailyNotice | null {
+function toDailyNotice(dto: GuardianCalendarNoteDto | null | undefined): GuardianCalendarDailyNotice | null {
   if (!dto) return null;
 
   const status = typeof dto.status === 'string' ? dto.status.toUpperCase() : '';
@@ -95,6 +93,8 @@ function toDailyNotice(
   const stoolLabel = POOP_LABELS[poopKey] ?? '';
 
   return {
+    guardianReadAt: parseApiDateTime(dto.guardianReadAt),
+    recordId: dto.id == null ? undefined : String(dto.id),
     writtenAt: writtenAtDate.toISOString(),
     updatedAt: updatedAtDate ? updatedAtDate.toISOString() : null,
     // 미선택 컨디션/배변은 라벨을 비워 보호자 UI에서 숨김
@@ -107,15 +107,13 @@ function toDailyNotice(
   };
 }
 
-function toGuardianCalendarDetail(
-  dto: GuardianCalendarDetailDto | null | undefined
-): GuardianCalendarDetail {
+function toGuardianCalendarDetail(dto: GuardianCalendarDetailDto | null | undefined): GuardianCalendarDetail {
   const checkInOut = dto?.checkInOut;
 
   return {
     date: dto?.date ?? null,
-    checkInAt: parseApiDateTime(checkInOut?.checkInAt),
-    checkOutAt: parseApiDateTime(checkInOut?.checkOutAt),
+    checkInAt: parseApiDateTime(checkInOut?.checkInAt ?? dto?.note?.checkInAt),
+    checkOutAt: parseApiDateTime(checkInOut?.checkOutAt ?? dto?.note?.checkOutAt),
     checkinoutStatus: checkInOut?.checkinoutStatus ?? null,
     dailyNotice: toDailyNotice(dto?.note),
   };

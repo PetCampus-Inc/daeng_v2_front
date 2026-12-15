@@ -225,6 +225,8 @@ function GuardianDiaryGeneratePage() {
       setIsEditing(false);
       setIsSaved(true);
       void queryClient.invalidateQueries({ queryKey: guardianDiaryMonthQueryKey(detail.petId) });
+      void queryClient.invalidateQueries({ queryKey: ['guardianDiarySummary', detail.petId] });
+      syncWebViewQuery.invalidate(['guardianDiarySummary', detail.petId]);
       void queryClient.invalidateQueries({ queryKey: guardianDiaryDateQueryKey(detail.petId, detail.date) });
       toast({
         type: 'success',

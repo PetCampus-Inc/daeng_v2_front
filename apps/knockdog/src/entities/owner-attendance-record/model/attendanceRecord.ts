@@ -1,18 +1,8 @@
-
 import { formatKstTimeLabel } from '@shared/lib/calendar-date';
 
-type AttendanceRecordPoop =
-  | 'HEALTHY'
-  | 'HARD'
-  | 'LOOSE'
-  | 'NONE'
-  | 'NEEDS_ATTENTION';
+type AttendanceRecordPoop = 'HEALTHY' | 'HARD' | 'LOOSE' | 'NONE' | 'NEEDS_ATTENTION';
 
-type AttendanceRecordCondition =
-  | 'ENERGETIC'
-  | 'USUAL'
-  | 'RESTED'
-  | 'WATCH_AFTER_RETURN';
+type AttendanceRecordCondition = 'ENERGETIC' | 'USUAL' | 'RESTED' | 'WATCH_AFTER_RETURN';
 
 type AttendanceRecordStatus = 'DRAFT' | 'SENT';
 
@@ -29,6 +19,8 @@ interface AttendanceRecordPayload {
 }
 
 interface AttendanceRecordDto {
+  id?: string | number;
+  guardianReadAt?: AttendanceRecordDateTime | null;
   petId: number | string;
   date: string;
   checkInAt?: AttendanceRecordDateTime | null;
@@ -42,6 +34,8 @@ interface AttendanceRecordDto {
 }
 
 interface AttendanceRecord {
+  id?: string;
+  guardianReadAt?: AttendanceRecordDateTime | null;
   petId: number;
   date: string;
   /** 화면 표기용 등원 시각 (예: `오전 9:00`) */
@@ -66,20 +60,9 @@ interface BuildAttendanceRecordPayloadInput {
   note: string;
 }
 
-const ATTENDANCE_RECORD_CONDITIONS = new Set<string>([
-  'ENERGETIC',
-  'USUAL',
-  'RESTED',
-  'WATCH_AFTER_RETURN',
-]);
+const ATTENDANCE_RECORD_CONDITIONS = new Set<string>(['ENERGETIC', 'USUAL', 'RESTED', 'WATCH_AFTER_RETURN']);
 
-const ATTENDANCE_RECORD_POOPS = new Set<string>([
-  'HEALTHY',
-  'HARD',
-  'LOOSE',
-  'NONE',
-  'NEEDS_ATTENTION',
-]);
+const ATTENDANCE_RECORD_POOPS = new Set<string>(['HEALTHY', 'HARD', 'LOOSE', 'NONE', 'NEEDS_ATTENTION']);
 
 function normalizeAttendanceRecordCondition(value: unknown): AttendanceRecordCondition | null {
   if (typeof value !== 'string') return null;
@@ -128,17 +111,7 @@ function normalizeDateTime(value: unknown): Date | null {
     const parts = [year, month, day, hour, minute, second, nanosecond];
     if (!parts.every((part) => typeof part === 'number' && Number.isFinite(part))) return null;
 
-    const date = new Date(
-      Date.UTC(
-        year,
-        month - 1,
-        day,
-        hour - 9,
-        minute,
-        second,
-        Math.floor(nanosecond / 1_000_000)
-      )
-    );
+    const date = new Date(Date.UTC(year, month - 1, day, hour - 9, minute, second, Math.floor(nanosecond / 1_000_000)));
     return Number.isNaN(date.getTime()) ? null : date;
   }
 
@@ -191,9 +164,7 @@ function getNumberLikeValue(record: Record<string, unknown>, keys: string[]): nu
   return null;
 }
 
-function buildAttendanceRecordPayload(
-  input: BuildAttendanceRecordPayloadInput
-): AttendanceRecordPayload {
+function buildAttendanceRecordPayload(input: BuildAttendanceRecordPayloadInput): AttendanceRecordPayload {
   const trimmedPetId = input.petId.trim();
   const petId = Number(trimmedPetId);
 
@@ -212,10 +183,7 @@ function buildAttendanceRecordPayload(
   };
 }
 
-function toAttendanceRecord(
-  dto: unknown,
-  lookup?: { petId?: string; date?: string }
-): AttendanceRecord | null {
+function toAttendanceRecord(dto: unknown, lookup?: { petId?: string; date?: string }): AttendanceRecord | null {
   const record = getRecordCandidate(dto);
   if (!record) return null;
 
@@ -231,6 +199,9 @@ function toAttendanceRecord(
   if (petId === null || date === null) return null;
 
   return {
+    id: record.id == null ? undefined : String(record.id),
+    guardianReadAt:
+      typeof record.guardianReadAt === 'string' || Array.isArray(record.guardianReadAt) ? record.guardianReadAt : null,
     petId,
     date,
     checkIn: toAttendanceTimeLabel(record.checkInAt),
@@ -240,9 +211,7 @@ function toAttendanceRecord(
     poop: normalizeAttendanceRecordPoop(record.poop),
     poopMemo: typeof record.poopMemo === 'string' ? record.poopMemo : '',
     note: typeof record.note === 'string' ? record.note : '',
-    status: normalizeAttendanceRecordStatus(
-      record.status ?? record.recordStatus ?? record.sendStatus
-    ),
+    status: normalizeAttendanceRecordStatus(record.status ?? record.recordStatus ?? record.sendStatus),
   };
 }
 

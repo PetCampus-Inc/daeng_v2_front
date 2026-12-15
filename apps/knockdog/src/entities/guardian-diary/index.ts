@@ -22,3 +22,5 @@ export type {
   DiaryMonthDay,
   DiaryPhotoUpload,
 } from './model/guardianDiary';
+
+export { useGuardianDiarySummaryQuery } from './api/useGuardianDiarySummaryQuery';

@@ -122,7 +122,8 @@ class PushCoordinator {
   }
 
   private flushNavigation() {
-    if (!this.pendingDestination || !this.navigationReady || !this.activeWebView?.current || !navigationRef.isReady()) return;
+    if (!this.pendingDestination || !this.navigationReady || !this.activeWebView?.current || !navigationRef.isReady())
+      return;
 
     const destination = this.pendingDestination;
     this.pendingDestination = null;
@@ -134,6 +135,16 @@ class PushCoordinator {
       return;
     }
 
+    if (destination.kind === 'attendanceComment') {
+      const { audience, petId, date, schoolId, attendanceRecordId, commentId } = destination;
+      const path = audience === 'OWNER' ? '/owner/daily/notice/' + petId : '/kindergarten/notice';
+      const params = new URLSearchParams({ petId, date, schoolId, attendanceRecordId, commentId, source: 'push' });
+      const tabName = audience === 'OWNER' ? 'OwnerDaily' : 'Kindergarten';
+      navigationRef.navigate('Tabs', { screen: tabName });
+      this.applyGuardianViewForDestination(tabName, path);
+      navigationRef.dispatch(StackActions.push('Stack', { path: toStackWebUrl(path + '?' + params) }));
+      return;
+    }
     if (destination.kind === 'attendanceRecord') {
       const params = new URLSearchParams({
         petId: destination.petId,
@@ -194,9 +205,7 @@ class PushCoordinator {
         reservationId: destination.reservationId,
       });
       navigationRef.navigate('Tabs', { screen: 'Reserve' });
-      navigationRef.dispatch(
-        StackActions.push('Stack', { path: toStackWebUrl(`/reservation/detail?${params}`) })
-      );
+      navigationRef.dispatch(StackActions.push('Stack', { path: toStackWebUrl(`/reservation/detail?${params}`) }));
       this.applyGuardianViewForDestination('Reserve');
       this.setSelectedGuardianPet('Reserve', destination.petId);
       return;
@@ -217,9 +226,7 @@ class PushCoordinator {
 
     if (destination.kind === 'guardianConnectionHistory') {
       navigationRef.navigate('Tabs', { screen: 'Kindergarten' });
-      navigationRef.dispatch(
-        StackActions.push('Stack', { path: toStackWebUrl('/kindergarten/connection-history') })
-      );
+      navigationRef.dispatch(StackActions.push('Stack', { path: toStackWebUrl('/kindergarten/connection-history') }));
       this.applyGuardianViewForDestination('Kindergarten');
       return;
     }
