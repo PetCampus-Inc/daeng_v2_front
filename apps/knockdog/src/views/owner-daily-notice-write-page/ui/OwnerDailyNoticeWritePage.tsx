@@ -6,18 +6,7 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { overlay } from 'overlay-kit';
-import {
-  ActionButton,
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  Icon,
-} from '@knockdog/ui';
+import { ActionButton, Icon } from '@knockdog/ui';
 import Image from 'next/image';
 
 import {
@@ -28,6 +17,11 @@ import {
   type NoticeWriteStoolStatus,
 } from '@views/owner-daily-notice-write-page/config/ownerDailyNoticeWriteContent';
 import { createNoticeWriteDate } from '@views/owner-daily-notice-write-page/lib/formatNoticeWriteDate';
+import {
+  readNoticeSnackOptions,
+  removeNoticeSnackOption,
+  saveNoticeSnackOption,
+} from '@views/owner-daily-notice-write-page/lib/noticeSnackOptions';
 import { openExpiredNoticeDialog } from '@views/owner-daily-notice-write-page/lib/useExpiredNoticeDialog';
 import { NoticeMemoTextarea } from '@views/owner-daily-notice-write-page/ui/NoticeMemoTextarea';
 import { ShortMemoTextarea } from '@views/owner-daily-notice-write-page/ui/ShortMemoTextarea';
@@ -42,6 +36,7 @@ import {
   useAttendanceRecordMutation,
   useAttendanceRecordQuery,
 } from '@entities/owner-attendance-record';
+import { useAttendanceCheckinoutTodayQuery } from '@entities/owner-attendance-checkinout';
 import { findOwnerMemberByDogName, findOwnerMemberByPetId, useOwnerMembersQuery } from '@entities/owner-member';
 import { useOwnerPetQuery } from '@entities/owner-pet';
 import { formatAge } from '@entities/pet';
@@ -269,6 +264,11 @@ function OwnerNoticeEditor() {
     date: noticeWriteDate.dateKey,
   });
   const { data: membersData } = useOwnerMembersQuery({ userId });
+  const { data: todayAttendance } = useAttendanceCheckinoutTodayQuery({
+    date: noticeWriteDate.dateKey,
+    userId,
+    enabled: Boolean(userId),
+  });
   const resolvedPetId = attendanceRecord ? String(attendanceRecord.petId) : noticeId;
   const { data: pet } = useOwnerPetQuery({ petId: resolvedPetId });
   const members = membersData?.members ?? [];
@@ -281,6 +281,14 @@ function OwnerNoticeEditor() {
   const [stoolMemo, setStoolMemo] = useState('');
   const [notice, setNotice] = useState('');
   const [isEditingSent, setIsEditingSent] = useState(isEditQuery);
+  const [isDogMenuOpen, setIsDogMenuOpen] = useState(false);
+  const [isSnackMenuOpen, setIsSnackMenuOpen] = useState(false);
+  const [isCustomSnack, setIsCustomSnack] = useState(false);
+  const [snackOptions, setSnackOptions] = useState<string[]>([]);
+  const [isNoticeMissing, setIsNoticeMissing] = useState(false);
+  const [isConditionMissing, setIsConditionMissing] = useState(false);
+  const noticeSectionRef = useRef<HTMLElement>(null);
+  const conditionSectionRef = useRef<HTMLElement>(null);
   const [hydratedRecordKey, setHydratedRecordKey] = useState<string | null>(null);
   const hasOpenedEntryDialogRef = useRef(false);
   const draftRef = useRef<NoticeDraft>(EMPTY_NOTICE_DRAFT);
@@ -294,6 +302,10 @@ function OwnerNoticeEditor() {
   const canDraftSave = !hasSentRecord;
   const isEditMode = hasSentRecord && isEditingSent;
   const hasTrackedComposeStartRef = useRef(false);
+
+  useEffect(() => {
+    setSnackOptions(readNoticeSnackOptions());
+  }, []);
 
   useEffect(() => {
     if (!noticeId || isEditMode || hasTrackedComposeStartRef.current) return;
@@ -383,7 +395,6 @@ function OwnerNoticeEditor() {
     selectedStoolStatus !== null ||
     stoolMemo.trim().length > 0 ||
     notice.trim().length > 0;
-  const isSendEnabled = hasAnyContent;
   const isSubmitting = draftMutation.isPending || sendMutation.isPending;
 
   const buildPayload = () => {
@@ -427,6 +438,9 @@ function OwnerNoticeEditor() {
   const applyDraft = (draft: NoticeDraft, options?: { asPersisted?: boolean }) => {
     setSelectedConditionId(draft.selectedConditionId);
     setSnack(draft.snack);
+    const savedSnacks = readNoticeSnackOptions();
+    setSnackOptions(savedSnacks);
+    setIsCustomSnack(draft.snack.trim().length > 0 && !savedSnacks.includes(draft.snack.trim()));
     setSelectedStoolStatus(draft.selectedStoolStatus);
     setStoolMemo(draft.stoolMemo);
     setNotice(draft.notice);
@@ -761,12 +775,55 @@ function OwnerNoticeEditor() {
     }
   };
 
-  const handleSendClick = () => {
-    if (!isSendEnabled || isReadOnly) return;
+  const reportMissingFields = () => {
+    const noticeMissing = notice.trim().length === 0;
+    const conditionMissing = selectedConditionId === null;
+    setIsNoticeMissing(noticeMissing);
+    setIsConditionMissing(conditionMissing);
+    if (!noticeMissing && !conditionMissing) return false;
+    toast({
+      type: 'default',
+      shape: 'rounded',
+      position: 'bottom',
+      title: ownerDailyNoticeWriteContent.requiredToast,
+      nativeTitle: ownerDailyNoticeWriteContent.requiredToast,
+    });
+    (noticeMissing ? noticeSectionRef : conditionSectionRef).current?.scrollIntoView({ block: 'center' });
+    return true;
+  };
+
+  const handleDogSelect = async (petId: string) => {
+    setIsDogMenuOpen(false);
+    if (petId === noticeId) return;
+    const hasUnsavedChanges = !areNoticeDraftsEqual(currentDraft, persistedDraftRef.current);
+    const navigate = () => {
+      replace({ pathname: route.owner.daily.notice.write.root.replace('[id]', petId) });
+    };
+    if (hasUnsavedChanges && hasAnyContent && canDraftSave) {
+      const snapshot = currentDraft;
+      await handleDraftSaveClick();
+      if (areNoticeDraftsEqual(snapshot, persistedDraftRef.current)) navigate();
+      return;
+    }
+    navigate();
+  };
+
+  const handleScheduleClick = () => {
+    if (isReadOnly || isSubmitting) return;
     if (isExpired) {
       openExpiredDialog();
       return;
     }
+    reportMissingFields();
+  };
+
+  const handleSendClick = () => {
+    if (isReadOnly || isSubmitting) return;
+    if (isExpired) {
+      openExpiredDialog();
+      return;
+    }
+    if (reportMissingFields()) return;
 
     const confirmCopy = {
       title: isEditMode
@@ -839,122 +896,157 @@ function OwnerNoticeEditor() {
     // 왕복 대비로 저장해둔 빈 draft가 그대로 남아있을 수 있다. 실제 내용이 없으면
     // "작성하던 알림장이 있어요" 안내를 띄우지 않는다.
     if (!draft || areNoticeDraftsEqual(draft, EMPTY_NOTICE_DRAFT)) return;
-
-    openConfirmDialog({
-      title: ownerDailyNoticeWriteContent.resumeDraftTitle,
-      description: ownerDailyNoticeWriteContent.resumeDraftDescription,
-      cancelLabel: ownerDailyNoticeWriteContent.resumeDraftNewLabel,
-      confirmLabel: ownerDailyNoticeWriteContent.resumeDraftContinueLabel,
-      webOnly: { reason: '취소 버튼이 임시저장 삭제 동작을 해서, 뒤로가기·바깥 터치로 닫는 것과 구분해야 함' },
-    }).then(() => {
-      overlay.open(({ isOpen, close }) => (
-        <AlertDialog open={isOpen} onOpenChange={(nextOpen) => !nextOpen && close()}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{ownerDailyNoticeWriteContent.resumeDraftTitle}</AlertDialogTitle>
-              <AlertDialogDescription>{ownerDailyNoticeWriteContent.resumeDraftDescription}</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel
-                onClick={() => {
-                  clearNoticeDraft(noticeId, noticeWriteDate.dateKey);
-                  close();
-                }}
-              >
-                {ownerDailyNoticeWriteContent.resumeDraftNewLabel}
-              </AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => {
-                  applyDraft(draft, { asPersisted: true });
-                  close();
-                }}
-              >
-                {ownerDailyNoticeWriteContent.resumeDraftContinueLabel}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      ));
-    });
+    applyDraft(draft, { asPersisted: true });
   }, [attendanceRecord, isExpired, noticeId, noticeWriteDate.dateKey, openExpiredDialog]);
 
+  const otherDogs = (todayAttendance?.items ?? []).filter(
+    (item) =>
+      item.petId !== noticeId && !item.disconnected && (item.status === 'CHECKED_IN' || item.status === 'CHECKED_OUT')
+  );
+  const showCustomSnack = isCustomSnack || (snack.trim().length > 0 && !snackOptions.includes(snack));
+
   return (
-    /**
-     * `(stack)/layout` SafeArea가 이미 top inset을 줌
-     * 여기 또 pt 하면 상태바 아래 빈 띠 여백이 생겨서, 레이아웃 inset은 -mt로 상쇄하고
-     * 주황 헤더가 edge-to-edge로 상태바 뒤까지 칠해지게 한 뒤 콘텐츠만 pt로 내림
-     */
-    <div
-      className='relative -mt-[var(--safe-area-inset-top,0px)] flex h-dvh flex-col pt-(--safe-area-inset-top,0px)'
-      style={{
-        background:
-          'linear-gradient(180deg, var(--color-primitive-orange-400) 0%, var(--color-primitive-orange-500) 42.54%)',
-      }}
-    >
+    <div className='bg-bg-0 relative flex h-dvh flex-col'>
       <ActionLoadingOverlay isPending={isSubmitting} />
-      <div className='relative overflow-hidden'>
-        <Icon
-          icon='Paw'
-          aria-hidden='true'
-          className='text-primitive-orange-300 pointer-events-none absolute top-0 -right-[72px] size-[240px] -rotate-30 opacity-20'
-        />
+      <Header>
+        <Header.LeftSection>
+          <Header.BackButton onClick={handleBackClick} />
+        </Header.LeftSection>
+        <Header.Title>
+          {isReadOnly ? ownerDailyNoticeWriteContent.pageTitleReadOnly : noticeWriteDate.title}
+        </Header.Title>
+        <Header.RightSection>
+          {isReadOnly ? (
+            <button type='button' className='body1-bold text-text-accent' onClick={handleEditClick}>
+              {ownerDailyNoticeWriteContent.editButtonLabel}
+            </button>
+          ) : canDraftSave ? (
+            <button
+              type='button'
+              className='body1-bold text-text-tertiary disabled:opacity-50'
+              disabled={isSubmitting}
+              onClick={handleDraftSaveClick}
+            >
+              {ownerDailyNoticeWriteContent.draftSaveLabel}
+            </button>
+          ) : null}
+        </Header.RightSection>
+      </Header>
 
-        <Header variant='transparent'>
-          <Header.LeftSection>
-            <Header.BackButton className='text-text-primary-inverse' onClick={handleBackClick} />
-          </Header.LeftSection>
-          <Header.Title className='text-text-primary-inverse'>
-            {isReadOnly ? ownerDailyNoticeWriteContent.pageTitleReadOnly : ownerDailyNoticeWriteContent.pageTitle}
-          </Header.Title>
-          <Header.RightSection>
+      <div className='relative flex min-h-0 flex-1 flex-col overflow-hidden'>
+        <div className='flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto px-4 py-5'>
+          <div className='flex flex-col gap-2'>
+            <p className='body2-bold text-text-primary'>{noticeWriteDate.label}</p>
             {isReadOnly ? (
+              <div className='flex items-start gap-2'>
+                <DogProfileAvatar name={dogName || '강아지'} imageUrl={profileImageUrl} />
+                <div className='flex min-w-0 flex-1 flex-col gap-1'>
+                  <div className='flex items-center gap-1'>
+                    <p className='body1-extrabold text-text-primary'>{dogName}</p>
+                    {pet?.gender ? <Icon icon={genderIcon} className='text-text-primary size-4' /> : null}
+                  </div>
+                  {petSummary ? <p className='body1-medium text-text-secondary'>{petSummary}</p> : null}
+                  {guardianName ? (
+                    <p className='body1-medium text-text-secondary'>
+                      {guardianName} {ownerDailyNoticeWriteContent.guardianLabel}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            ) : (
               <button
                 type='button'
-                className='body2-semibold text-text-primary-inverse h-x7 radius-r1'
-                onClick={handleEditClick}
+                className={`radius-r3 flex w-full items-center gap-2 border bg-white p-4 text-left ${
+                  isDogMenuOpen ? 'border-line-700' : 'border-line-200'
+                }`}
+                aria-expanded={isDogMenuOpen}
+                onClick={() => {
+                  setIsDogMenuOpen((open) => !open);
+                  setIsSnackMenuOpen(false);
+                }}
               >
-                {ownerDailyNoticeWriteContent.editButtonLabel}
+                <span className='body1-bold text-text-primary shrink-0'>{dogName || '강아지'}</span>
+                <span className='body1-regular text-text-tertiary min-w-0 flex-1 truncate'>
+                  {guardianName ? `${guardianName} ${ownerDailyNoticeWriteContent.guardianLabel}` : ''}
+                </span>
+                <Icon
+                  icon='ChevronBottom'
+                  className={`text-text-tertiary size-5 ${isDogMenuOpen ? 'rotate-180' : ''}`}
+                />
               </button>
-            ) : canDraftSave ? (
-              <button
-                type='button'
-                className='body2-semibold text-text-primary-inverse h-x7 radius-r1 disabled:opacity-50'
-                disabled={isSubmitting}
-                onClick={handleDraftSaveClick}
-              >
-                {ownerDailyNoticeWriteContent.draftSaveLabel}
-              </button>
-            ) : null}
-          </Header.RightSection>
-        </Header>
-
-        <div className='flex items-start gap-2 px-4 py-4'>
-          <DogProfileAvatar name={dogName || '강아지'} imageUrl={profileImageUrl} />
-
-          <div className='flex min-w-0 flex-1 flex-col gap-1'>
-            <div className='flex items-center gap-1'>
-              <p className='body1-extrabold text-text-primary-inverse'>{dogName}</p>
-              {pet?.gender ? <Icon icon={genderIcon} className='text-text-primary-inverse size-4' /> : null}
-            </div>
-            {petSummary ? <p className='body1-medium text-text-primary-inverse'>{petSummary}</p> : null}
-            {guardianName ? (
-              <div className='body1-medium text-text-primary-inverse flex items-center gap-1'>
-                <span>{guardianName}</span>
-                <span>{ownerDailyNoticeWriteContent.guardianLabel}</span>
+            )}
+            {isDogMenuOpen && !isReadOnly ? (
+              <div className='border-line-700 radius-r3 overflow-hidden border bg-white shadow-[0px_0px_20px_0px_#0000001f]'>
+                {otherDogs.length === 0 ? (
+                  <p className='body1-regular text-text-tertiary px-4 py-3.5'>
+                    {ownerDailyNoticeWriteContent.emptyDogOption}
+                  </p>
+                ) : (
+                  otherDogs.map((item) => {
+                    const guardian = findOwnerMemberByPetId(members, item.petId)?.guardianName;
+                    return (
+                      <button
+                        key={item.petId}
+                        type='button'
+                        className='border-line-100 flex w-full items-center gap-1.5 border-b px-4 py-3.5 text-left last:border-b-0'
+                        onClick={() => handleDogSelect(item.petId)}
+                      >
+                        <span className='body1-regular text-text-primary'>{item.name}</span>
+                        {guardian ? <span className='body2-regular text-text-tertiary'>{guardian} 보호자</span> : null}
+                      </button>
+                    );
+                  })
+                )}
               </div>
             ) : null}
           </div>
-        </div>
-      </div>
 
-      <div className='bg-bg-0 relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[28px]'>
-        <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
-          <div className='bg-bg-0 sticky top-0 z-10 flex items-center px-4 py-8'>
-            <p className='h2-semibold text-text-primary'>{noticeWriteDate.label}</p>
-          </div>
+          <section ref={noticeSectionRef} className='flex flex-col gap-2'>
+            <div className='flex items-center justify-between gap-2'>
+              <h2 className='body2-bold text-text-primary flex items-center gap-0.5'>
+                {ownerDailyNoticeWriteContent.noticeSectionLabel}
+                <span className='text-text-accent'>*</span>
+                {isNoticeMissing ? (
+                  <span className='body2-regular text-error ml-1'>
+                    {ownerDailyNoticeWriteContent.requiredFieldHint}
+                  </span>
+                ) : null}
+              </h2>
+              {!isReadOnly ? (
+                <ActionButton
+                  type='button'
+                  variant='secondaryLine'
+                  size='small'
+                  className='caption2-semibold h-auto w-auto shrink-0 px-3 py-2'
+                  onClick={handleLoadTemplateClick}
+                >
+                  {ownerDailyNoticeWriteContent.loadTemplateLabel}
+                </ActionButton>
+              ) : null}
+            </div>
+            <NoticeMemoTextarea
+              value={notice}
+              maxLength={ownerDailyNoticeWriteContent.noticeMaxLength}
+              placeholder={isReadOnly ? '' : ownerDailyNoticeWriteContent.noticePlaceholder}
+              onChange={(value) => {
+                setNotice(value);
+                if (value.trim()) setIsNoticeMissing(false);
+              }}
+              readOnly={isReadOnly}
+            />
+            {!isReadOnly && (
+              <p className='caption1-regular text-text-caption'>{ownerDailyNoticeWriteContent.noticeAiDisclosure}</p>
+            )}
+          </section>
 
-          <section className='flex flex-col gap-2 px-4 py-4'>
-            <h2 className='body2-bold text-text-primary'>{ownerDailyNoticeWriteContent.conditionSectionLabel}</h2>
+          <section ref={conditionSectionRef} className='flex flex-col gap-2'>
+            <h2 className='body2-bold text-text-primary flex items-center gap-0.5'>
+              {ownerDailyNoticeWriteContent.conditionSectionLabel}
+              <span className='text-text-accent'>*</span>
+              {isConditionMissing ? (
+                <span className='body2-regular text-error ml-1'>{ownerDailyNoticeWriteContent.requiredSelectHint}</span>
+              ) : null}
+            </h2>
             <div className='flex flex-wrap gap-2'>
               {CONDITION_OPTIONS.map((option) => {
                 const isSelected = selectedConditionId === option.id;
@@ -965,11 +1057,14 @@ function OwnerNoticeEditor() {
                     type='button'
                     aria-pressed={isSelected}
                     disabled={isReadOnly}
-                    onClick={() => setSelectedConditionId((current) => (current === option.id ? null : option.id))}
-                    className={`body2-semibold rounded-full border-[1.4px] px-3 py-2 ${
+                    onClick={() => {
+                      setSelectedConditionId((current) => (current === option.id ? null : option.id));
+                      setIsConditionMissing(false);
+                    }}
+                    className={`body2-regular rounded-full border px-3.5 py-2 ${
                       isSelected
                         ? 'border-line-accent bg-fill-primary-50 text-text-accent'
-                        : 'border-line-200 bg-fill-secondary-0 text-text-primary'
+                        : 'border-line-200 text-text-tertiary bg-white'
                     } ${isReadOnly ? 'pointer-events-none' : ''}`}
                   >
                     {option.label}
@@ -979,20 +1074,106 @@ function OwnerNoticeEditor() {
             </div>
           </section>
 
-          <section className='flex flex-col gap-2 px-4 py-4'>
-            <h2 className='body2-bold text-text-primary'>{ownerDailyNoticeWriteContent.snackSectionLabel}</h2>
-            <ShortMemoTextarea
-              value={snack}
-              maxLength={ownerDailyNoticeWriteContent.snackMaxLength}
-              placeholder={isReadOnly ? '' : ownerDailyNoticeWriteContent.snackPlaceholder}
-              onChange={setSnack}
-              readOnly={isReadOnly}
-            />
+          <section className='flex flex-col gap-2'>
+            <h2 className='body2-bold text-text-primary flex items-center gap-0.5'>
+              {ownerDailyNoticeWriteContent.snackSectionLabel}
+              <span className='caption1-semibold text-text-tertiary'>(선택)</span>
+            </h2>
+            {isReadOnly ? (
+              snack ? (
+                <p className='body1-regular text-text-primary'>{snack}</p>
+              ) : null
+            ) : (
+              <>
+                <button
+                  type='button'
+                  className={`radius-r3 flex w-full items-center border bg-white p-4 text-left ${
+                    isSnackMenuOpen ? 'border-line-700' : 'border-line-200'
+                  }`}
+                  aria-expanded={isSnackMenuOpen}
+                  onClick={() => {
+                    setIsSnackMenuOpen((open) => !open);
+                    setIsDogMenuOpen(false);
+                  }}
+                >
+                  <span
+                    className={`body1-medium flex-1 ${snack || isCustomSnack ? 'text-text-primary' : 'text-text-tertiary'}`}
+                  >
+                    {isCustomSnack
+                      ? ownerDailyNoticeWriteContent.snackCustomLabel
+                      : snack || ownerDailyNoticeWriteContent.snackPlaceholder}
+                  </span>
+                  <Icon
+                    icon='ChevronBottom'
+                    className={`text-text-tertiary size-5 ${isSnackMenuOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
+                {isSnackMenuOpen ? (
+                  <div className='border-line-700 radius-r3 overflow-hidden border bg-white shadow-[0px_0px_20px_0px_#0000001f]'>
+                    <button
+                      type='button'
+                      className='border-line-100 body1-regular text-text-primary w-full border-b px-4 py-3.5 text-left'
+                      onClick={() => {
+                        setIsCustomSnack(true);
+                        setSnack('');
+                        setIsSnackMenuOpen(false);
+                      }}
+                    >
+                      {ownerDailyNoticeWriteContent.snackCustomLabel}
+                    </button>
+                    {snackOptions.map((option) => (
+                      <div key={option} className='border-line-100 flex items-center border-b last:border-b-0'>
+                        <button
+                          type='button'
+                          className='body1-regular text-text-primary min-w-0 flex-1 px-4 py-3.5 text-left'
+                          onClick={() => {
+                            setIsCustomSnack(false);
+                            setSnack(option);
+                            setIsSnackMenuOpen(false);
+                          }}
+                        >
+                          {option}
+                        </button>
+                        <button
+                          type='button'
+                          aria-label={`${option} 삭제`}
+                          className='text-text-tertiary px-4 py-3.5'
+                          onClick={() => setSnackOptions(removeNoticeSnackOption(option))}
+                        >
+                          <Icon icon='Close' className='size-4' />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {showCustomSnack ? (
+                  <ShortMemoTextarea
+                    value={snack}
+                    maxLength={ownerDailyNoticeWriteContent.snackMaxLength}
+                    maxLines={4}
+                    showCounter
+                    variant='secondary'
+                    placeholder={ownerDailyNoticeWriteContent.snackCustomPlaceholder}
+                    onChange={(value) => {
+                      setIsCustomSnack(true);
+                      setSnack(value);
+                    }}
+                    onBlur={() => {
+                      if (!snack.trim()) return;
+                      setSnackOptions(saveNoticeSnackOption(snack));
+                    }}
+                  />
+                ) : null}
+              </>
+            )}
           </section>
 
-          <section className='flex flex-col gap-4 px-4 py-4'>
+          <section className='flex flex-col gap-4'>
             <div className='flex flex-col gap-2'>
-              <h2 className='body2-bold text-text-primary'>{ownerDailyNoticeWriteContent.stoolSectionLabel}</h2>
+              <h2 className='body2-bold text-text-primary flex items-center gap-0.5'>
+                {ownerDailyNoticeWriteContent.stoolSectionLabel}
+                <span className='caption1-semibold text-text-tertiary'>(선택)</span>
+              </h2>
               <div className='flex items-center justify-between'>
                 {NOTICE_WRITE_STOOL_OPTIONS.map((option) => {
                   const isSelected = selectedStoolStatus === option.id;
@@ -1029,40 +1210,15 @@ function OwnerNoticeEditor() {
               </div>
             </div>
 
-            <ShortMemoTextarea
-              value={stoolMemo}
-              maxLength={ownerDailyNoticeWriteContent.stoolMemoMaxLength}
-              placeholder={isReadOnly ? '' : ownerDailyNoticeWriteContent.stoolMemoPlaceholder}
-              onChange={setStoolMemo}
-              readOnly={isReadOnly}
-            />
-          </section>
-
-          <section className='flex flex-col gap-2 px-4 py-4 pb-6'>
-            <div className='flex items-center justify-between gap-2'>
-              <h2 className='body2-bold text-text-primary'>{ownerDailyNoticeWriteContent.noticeSectionLabel}</h2>
-              {!isReadOnly ? (
-                <ActionButton
-                  type='button'
-                  variant='secondaryLine'
-                  size='small'
-                  className='caption2-semibold h-auto w-auto shrink-0 px-3 py-2'
-                  onClick={handleLoadTemplateClick}
-                >
-                  {ownerDailyNoticeWriteContent.loadTemplateLabel}
-                </ActionButton>
-              ) : null}
-            </div>
-            <NoticeMemoTextarea
-              value={notice}
-              maxLength={ownerDailyNoticeWriteContent.noticeMaxLength}
-              placeholder={isReadOnly ? '' : ownerDailyNoticeWriteContent.noticePlaceholder}
-              onChange={setNotice}
-              readOnly={isReadOnly}
-            />
-            {!isReadOnly && (
-              <p className='caption1-regular text-text-caption'>{ownerDailyNoticeWriteContent.noticeAiDisclosure}</p>
-            )}
+            {isReadOnly && stoolMemo.trim() ? (
+              <ShortMemoTextarea
+                value={stoolMemo}
+                maxLength={ownerDailyNoticeWriteContent.stoolMemoMaxLength}
+                placeholder=''
+                onChange={setStoolMemo}
+                readOnly
+              />
+            ) : null}
           </section>
           {isReadOnly && attendanceRecord?.id && userId && (
             <OwnerComments
@@ -1076,13 +1232,24 @@ function OwnerNoticeEditor() {
 
         {!isReadOnly ? (
           <SafeArea edges={['bottom']} className='bg-bg-0 shrink-0'>
-            <BottomCta className='px-4 pt-5'>
+            <BottomCta className='flex gap-2 px-4 pt-5'>
+              <ActionButton
+                type='button'
+                variant='secondaryLine'
+                size='large'
+                className='min-w-0 flex-1'
+                disabled={isSubmitting}
+                onClick={handleScheduleClick}
+              >
+                <img src='/images/notice-schedule-send.svg' alt='' width={20} height={20} />
+                {ownerDailyNoticeWriteContent.scheduleButtonLabel}
+              </ActionButton>
               <ActionButton
                 type='button'
                 variant='primaryFill'
                 size='large'
-                className='w-full'
-                disabled={!isSendEnabled || isSubmitting}
+                className='min-w-0 flex-1'
+                disabled={isSubmitting}
                 onClick={handleSendClick}
               >
                 {ownerDailyNoticeWriteContent.sendButtonLabel}
