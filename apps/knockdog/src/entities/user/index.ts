@@ -2,6 +2,7 @@
 export {
   postRegisterUser,
   postWithdraw,
+  getUserInfo,
   getOwnerRole,
   getOwnerMypageSummary,
   getOwnerProfile,

@@ -1,6 +1,6 @@
 import { HTTPError, TimeoutError, type NormalizedOptions } from 'ky';
 
-import { retryWithTokenRefresh } from './retryWithTokenRefresh';
+import { isTokenRecoveryReplay, retryWithTokenRefresh } from './retryWithTokenRefresh';
 
 import { ApiError } from '../model/error';
 import { REQUEST_FAILED_MESSAGE } from '../config/messages';
@@ -35,6 +35,27 @@ const isInvalidSessionError = (error: unknown): error is ApiError => {
   if (!(error instanceof ApiError) || !INVALID_SESSION_CODES.has(error.code)) return false;
 
   return error.status === 401 || (error.status === 400 && error.code === TOKEN_ERROR_CODE.REFRESH_TOKEN_MISSING);
+};
+
+/**
+ * INVALID_TOKEN을 받았을 때 로그아웃 전에 기다리는 시간.
+ * 다른 WebView/탭이 같은 refresh 쿠키로 먼저 rotation을 끝냈다면, 잠시 뒤
+ * 쿠키가 후계 토큰으로 갱신돼 있어 재시도가 성공할 수 있다(KD3-886).
+ */
+const INVALID_TOKEN_RETRY_DELAY_MS = 700;
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const isInvalidTokenError = (error: unknown): error is ApiError =>
+  error instanceof ApiError && error.status === 401 && error.code === TOKEN_ERROR_CODE.INVALID_TOKEN;
+
+/**
+ * INVALID_TOKEN이면 즉시 로그아웃하지 않고, 짧게 기다린 뒤 refresh를 1회 재시도한다.
+ * 재시도까지 무효 세션 오류면 그때 로그아웃한다.
+ */
+const retryOnceAfterInvalidToken = async (request: Request): Promise<Response> => {
+  await delay(INVALID_TOKEN_RETRY_DELAY_MS);
+  return retryWithTokenRefresh(request);
 };
 
 const logoutInvalidSession = async () => {
@@ -125,6 +146,22 @@ const tokenRefreshInterceptor = async (
   // 현재 세션과 토큰이 다르다. 이 응답으로 새 세션을 정리하면 안 된다.
   if (isStaleOrUnauthenticatedRequest(request)) return response;
 
+  // 이미 토큰 복구 후 재전송된 요청이면 두 번째 복구를 시작하지 않는다.
+  // refresh가 성공했는데도 INVALID_TOKEN이 계속되면 세션이 실제로 무효한
+  // 것으로 보고 로그아웃하고, 그 외 코드는 응답을 그대로 반환한다(KD3-886).
+  if (isTokenRecoveryReplay(request)) {
+    let replayCode: string | undefined;
+    try {
+      ({ code: replayCode } = (await response.clone().json()) as ApiError);
+    } catch {
+      return response;
+    }
+    if (replayCode && INVALID_SESSION_CODES.has(replayCode)) {
+      await logoutInvalidSession();
+    }
+    return response;
+  }
+
   let code: string;
   try {
     ({ code } = (await response.clone().json()) as ApiError);
@@ -135,6 +172,30 @@ const tokenRefreshInterceptor = async (
   if (code === TOKEN_ERROR_CODE.EXPIRED_TOKEN) {
     try {
       return await retryWithTokenRefresh(request);
+    } catch (error) {
+      // 동시 재발급 경합에서 진 경우일 수 있어, INVALID_TOKEN은 한 번 더 시도한다.
+      if (isInvalidTokenError(error)) {
+        try {
+          return await retryOnceAfterInvalidToken(request);
+        } catch (retryError) {
+          if (isInvalidSessionError(retryError)) {
+            await logoutInvalidSession();
+          }
+          return response;
+        }
+      }
+
+      if (isInvalidSessionError(error)) {
+        await logoutInvalidSession();
+      }
+
+      return response;
+    }
+  }
+
+  if (code === TOKEN_ERROR_CODE.INVALID_TOKEN) {
+    try {
+      return await retryOnceAfterInvalidToken(request);
     } catch (error) {
       if (isInvalidSessionError(error)) {
         await logoutInvalidSession();
