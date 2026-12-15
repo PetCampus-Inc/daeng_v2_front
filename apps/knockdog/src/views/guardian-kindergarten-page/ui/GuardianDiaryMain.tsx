@@ -18,6 +18,8 @@ import {
 import { formatDateKey, isSameDay, startOfDay } from '@shared/lib/calendar-date';
 import { DIARY_RECORD_EVENT, isDiaryRemoved, takeDiaryHomeDate } from '@shared/lib/diary-write/diaryRecord';
 
+import { GuardianDiaryDashboard } from './GuardianDiaryDashboard';
+
 function formatYearMonth(date: Date) {
   const monthText = String(date.getMonth() + 1).padStart(2, '0');
   return `${date.getFullYear()}-${monthText}`;
@@ -153,6 +155,7 @@ function GuardianDiaryMain({
 
   return (
     <section className='flex w-full flex-col'>
+      <GuardianDiaryDashboard petId={petId} today={today} />
       <DiaryCalendar
         value={selectedDate}
         onValueChange={setSelectedDate}
