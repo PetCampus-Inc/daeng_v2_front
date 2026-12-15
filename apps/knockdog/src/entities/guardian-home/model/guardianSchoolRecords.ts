@@ -1,6 +1,8 @@
 import { parseApiDateTime } from './guardianHome';
 import type { GuardianCalendarDailyNotice } from './guardianCalendarDetail';
 
+import { getKstDateKey } from '@shared/lib/calendar-date';
+
 type GuardianSchoolMembershipEvent = 'CONNECTED' | 'DISCONNECTED' | string;
 
 interface GuardianSchoolRecordsMonthDto {
@@ -118,10 +120,7 @@ function toDailyNotice(dto: GuardianSchoolRecordNoteDto | null | undefined): Gua
 }
 
 function toDateKey(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return getKstDateKey(date);
 }
 
 function toMembershipEvents(dto: GuardianSchoolRecordDayDto | null | undefined): GuardianSchoolMembershipEvent[] {

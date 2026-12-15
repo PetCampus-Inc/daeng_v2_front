@@ -35,12 +35,14 @@ function readSavedDiarySegment(storageKey: string, fallback: DiarySegment): Diar
   return saved === DIARY_SEGMENT.diary || saved === DIARY_SEGMENT.kindergarten ? saved : fallback;
 }
 
+function isDiaryDateKey(value: string | null | undefined): value is string {
+  return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
+}
+
 function hasPendingDiaryReturn(diaryReturnDate?: string | null) {
-  if (diaryReturnDate && /^\d{4}-\d{2}-\d{2}$/.test(diaryReturnDate)) return true;
-  if (typeof window === 'undefined') return false;
+  if (typeof window === 'undefined') return isDiaryDateKey(diaryReturnDate);
   if (peekDiaryHomeReturn()) return true;
-  const dateKey = new URL(window.location.href).searchParams.get('diaryReturnDate');
-  return Boolean(dateKey && /^\d{4}-\d{2}-\d{2}$/.test(dateKey));
+  return isDiaryDateKey(new URL(window.location.href).searchParams.get('diaryReturnDate'));
 }
 
 interface GuardianDiarySegmentProviderProps {

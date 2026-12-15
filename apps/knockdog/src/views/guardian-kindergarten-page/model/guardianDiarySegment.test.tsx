@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -16,6 +16,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 
 describe('returning to the diary tab', () => {
   afterEach(() => {
+    cleanup();
     window.sessionStorage.clear();
     window.history.replaceState(null, '', '/');
   });
@@ -93,5 +94,40 @@ describe('returning to the diary tab', () => {
     defaultSegment = DIARY_SEGMENT.kindergarten;
     view.rerender();
     expect(view.result.current.segment).toBe(DIARY_SEGMENT.kindergarten);
+  });
+
+  it('소비된 복귀 날짜가 남아 있으면 현재 반려견의 저장 탭을 복원한다', () => {
+    window.sessionStorage.setItem('guardian-diary-segment:pet-b', DIARY_SEGMENT.kindergarten);
+    window.history.replaceState(null, '', '/kindergarten?diaryReturnDate=2026-11-19');
+    let petId = 'pet-a';
+    const keyed = ({ children }: { children: ReactNode }) => (
+      <GuardianDiarySegmentProvider petId={petId} diaryReturnDate='2026-11-19'>
+        {children}
+      </GuardianDiarySegmentProvider>
+    );
+    const view = renderHook(useGuardianDiarySegment, { wrapper: keyed });
+    expect(view.result.current.segment).toBe(DIARY_SEGMENT.diary);
+    expect(takeDiaryHomeDate()).toBe('2026-11-19');
+
+    petId = 'pet-b';
+    view.rerender();
+    expect(view.result.current.segment).toBe(DIARY_SEGMENT.kindergarten);
+  });
+
+  it('아직 소비되지 않은 복귀는 반려견 저장 탭보다 우선한다', () => {
+    window.sessionStorage.setItem('guardian-diary-segment:pet-b', DIARY_SEGMENT.kindergarten);
+    window.history.replaceState(null, '', '/kindergarten?diaryReturnDate=2026-11-19');
+    let petId = 'pet-a';
+    const keyed = ({ children }: { children: ReactNode }) => (
+      <GuardianDiarySegmentProvider petId={petId} diaryReturnDate='2026-11-19'>
+        {children}
+      </GuardianDiarySegmentProvider>
+    );
+    const view = renderHook(useGuardianDiarySegment, { wrapper: keyed });
+    expect(view.result.current.segment).toBe(DIARY_SEGMENT.diary);
+
+    petId = 'pet-b';
+    view.rerender();
+    expect(view.result.current.segment).toBe(DIARY_SEGMENT.diary);
   });
 });

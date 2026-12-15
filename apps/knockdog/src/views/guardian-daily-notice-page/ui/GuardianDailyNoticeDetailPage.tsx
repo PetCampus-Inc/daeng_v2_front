@@ -176,9 +176,18 @@ function GuardianDailyNoticeDetailPage() {
 
   const { mutate: readNotice } = useReadGuardianNotice();
   const readRequest = useRef<{ recordId: string; phase: 'pending' | 'success' } | null>(null);
+  const queuedOnlineRetry = useRef(false);
   const [readRetry, setReadRetry] = useState(0);
   useEffect(() => {
-    const retryRead = () => setReadRetry((current) => current + 1);
+    const retryRead = () => {
+      const request = readRequest.current;
+      if (request?.phase === 'pending') {
+        queuedOnlineRetry.current = true;
+        return;
+      }
+      if (request?.phase === 'success') return;
+      setReadRetry((current) => current + 1);
+    };
     window.addEventListener('online', retryRead);
     return () => window.removeEventListener('online', retryRead);
   }, []);
@@ -192,12 +201,16 @@ function GuardianDailyNoticeDetailPage() {
       { recordId, userId, petId: selectedPetId },
       {
         onSuccess: () => {
-          if (readRequest.current?.recordId === recordId) readRequest.current = { recordId, phase: 'success' };
+          if (readRequest.current?.recordId !== recordId) return;
+          readRequest.current = { recordId, phase: 'success' };
+          queuedOnlineRetry.current = false;
         },
         onError: () => {
-          if (readRequest.current?.recordId === recordId && readRequest.current.phase === 'pending') {
-            readRequest.current = null;
-          }
+          if (readRequest.current?.recordId !== recordId || readRequest.current.phase !== 'pending') return;
+          readRequest.current = null;
+          if (!queuedOnlineRetry.current) return;
+          queuedOnlineRetry.current = false;
+          setReadRetry((current) => current + 1);
         },
       }
     );
