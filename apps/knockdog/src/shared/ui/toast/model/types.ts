@@ -24,6 +24,8 @@ export type ToastItem = {
   title?: ReactNode;
   description?: string;
   duration: number;
+  /** true면 옆으로 밀어서 닫을 수 없다 */
+  isSwipeDisabled?: boolean;
   className?: string;
   shape?: ToastShape;
   type?: ToastType;
@@ -51,6 +53,10 @@ export type ToastOptions = {
   titleParts?: ToastTitlePart[];
   description?: string;
   duration?: number;
+  /** 앱에서도 네이티브 토스트 대신 웹 토스트를 그린다. 앱 토스트가 못 그리는 모양일 때 쓴다. */
+  isWebOnly?: boolean;
+  /** 웹 토스트를 옆으로 밀어서 닫지 못하게 한다 */
+  isSwipeDisabled?: boolean;
   className?: string;
   shape?: ToastShape;
   type?: ToastType;

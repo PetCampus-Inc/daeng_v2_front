@@ -30,6 +30,7 @@ function ToastItem({
   onDismiss,
   onRemove,
   action,
+  isSwipeDisabled,
 }: {
   id: string;
   title?: ReactNode;
@@ -44,14 +45,21 @@ function ToastItem({
   onDismiss: (id: string) => void;
   onRemove: (id: string) => void;
   action?: import('../model/types').ToastItem['action'];
+  isSwipeDisabled?: boolean;
 }) {
   const handleDismissWithRemove = (toastId: string) => {
     onDismiss(toastId);
     setTimeout(() => onRemove(toastId), ANIMATION_DURATION);
   };
 
+  // Radix는 `preventDefault`한 밀기를 무시한다.
+  const ignoreSwipe = isSwipeDisabled ? (event: Event) => event.preventDefault() : undefined;
+
   return (
     <Toast
+      onSwipeStart={ignoreSwipe}
+      onSwipeMove={ignoreSwipe}
+      onSwipeEnd={ignoreSwipe}
       open={open}
       onOpenChange={(isOpen) => {
         if (!isOpen) handleDismissWithRemove(id);

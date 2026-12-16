@@ -82,7 +82,7 @@ function presentToast(id: string, resolvedOptions: ToastOptions): void {
   const bottomOffset = isBottomPosition ? measureBottomCtaOffset() : undefined;
 
   // 네이티브 환경인 경우 bridge를 통해 앱 toast 호출
-  if (isNativeWebView() && !resolvedOptions.action) {
+  if (isNativeWebView() && !resolvedOptions.action && !resolvedOptions.isWebOnly) {
     const bridge = getBridgeInstance();
     if (bridge) {
       const titleFromParts = resolvedOptions.titleParts?.map((part) => part.text).join('');
@@ -121,6 +121,7 @@ function presentToast(id: string, resolvedOptions: ToastOptions): void {
   store.getState().push({
     id,
     action: resolvedOptions.action,
+    isSwipeDisabled: resolvedOptions.isSwipeDisabled,
     title: resolvedOptions.title ?? defaults.title,
     description: resolvedOptions.description ?? defaults.description,
     duration: resolvedOptions.duration ?? defaults.duration ?? 2000,
