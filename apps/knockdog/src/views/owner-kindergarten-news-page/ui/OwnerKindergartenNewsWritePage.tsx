@@ -757,6 +757,7 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
       data-testid={
         isEditMode ? 'owner-kindergarten-news-edit-root' : 'owner-kindergarten-news-write-root'
       }
+      data-demo-allowed
       className='bg-bg-0 flex h-full flex-col'
     >
       <Header>
@@ -864,6 +865,7 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
           <BottomCta className='px-4 pt-2'>
             <button
               type='button'
+              data-tour='submit-news'
               disabled={!canSubmit || isSubmitting}
               className='radius-r3 body1-bold bg-text-accent text-text-primary-inverse h-14 w-full disabled:bg-fill-secondary-100 disabled:text-text-secondary-inverse'
               onClick={() => void submitNews()}

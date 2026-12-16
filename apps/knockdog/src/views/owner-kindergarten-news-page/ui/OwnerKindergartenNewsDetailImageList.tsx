@@ -26,6 +26,7 @@ function DetailImageItem({ src, index, total, onOpen }: DetailImageItemProps) {
   return (
     <button
       type='button'
+      data-demo-allowed
       aria-label={detail.imageAriaLabel.replace('{index}', String(index + 1)).replace('{total}', String(total))}
       className='radius-r3 relative block aspect-square w-full overflow-hidden'
       onClick={() => onOpen(index)}

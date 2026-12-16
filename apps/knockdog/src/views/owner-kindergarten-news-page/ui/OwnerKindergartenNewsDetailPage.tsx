@@ -28,6 +28,7 @@ import {
 } from '@entities/school-news';
 import { useUserStore } from '@entities/user';
 
+import { isDemoModeActive } from '@shared/lib/demo-mode';
 import { route } from '@shared/constants/route';
 import { openConfirmDialog, useStackNavigation } from '@shared/lib/bridge';
 import { useShare } from '@shared/lib/device';
@@ -118,6 +119,9 @@ function OwnerKindergartenNewsDetailPage() {
     if (mode !== 'write' && mode !== 'edit') return;
 
     hasShownSubmitToast.current = true;
+    // 체험 중에는 체험 안내 토스트가 대신 뜬다.
+    if (isDemoModeActive()) return;
+
     const message = ownerKindergartenNewsContent[mode].submitSuccessToast.nativeTitle;
     toast({
       type: 'success',
@@ -257,7 +261,7 @@ function OwnerKindergartenNewsDetailPage() {
         </Header.LeftSection>
         <Header.Title>{detailPageTitle}</Header.Title>
         <Header.RightSection>
-          <button type='button' className='size-6 shrink-0' aria-label={detail.shareAriaLabel} onClick={() => void handleShareClick()}>
+          <button type='button' data-demo-blocked className='size-6 shrink-0' aria-label={detail.shareAriaLabel} onClick={() => void handleShareClick()}>
             {/* eslint-disable-next-line @next/next/no-img-element -- Figma 공유 아이콘 */}
             <img src='/images/ico_owner_kindergarten_news_share.svg' alt='' width={24} height={24} />
           </button>

@@ -68,7 +68,7 @@ function OwnerKindergartenNewsPageContent() {
       </div>
 
       {(hasNews || hasQuery) && !isHomeError ? (
-        <div className='border-line-100 border-t px-4 py-5'>
+        <div data-demo-blocked className='border-line-100 border-t px-4 py-5'>
           <Header.SearchField
             variant='outlined'
             autoFocus={false}

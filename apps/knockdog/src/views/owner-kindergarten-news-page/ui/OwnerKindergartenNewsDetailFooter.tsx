@@ -18,7 +18,10 @@ function OwnerKindergartenNewsDetailFooter({
   const { detail } = ownerKindergartenNewsContent;
 
   return (
-    <div className='bg-bg-0 flex w-full items-center gap-1 rounded-t-xl px-4 py-3 shadow-[0_-2px_8px_rgba(0,0,0,0.06)] [clip-path:inset(-12px_0_0)]'>
+    <div
+      data-demo-allowed
+      className='bg-bg-0 flex w-full items-center gap-1 rounded-t-xl px-4 py-3 shadow-[0_-2px_8px_rgba(0,0,0,0.06)] [clip-path:inset(-12px_0_0)]'
+    >
       <button
         type='button'
         className='flex min-w-0 flex-1 items-center gap-1 text-left'
