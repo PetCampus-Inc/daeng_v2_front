@@ -146,7 +146,9 @@ function useUnsavedBrowserBackGuard(
       if (cancelled || detachPopState) return;
 
       isComposing = false;
-      pushGuardState();
+      // 가드를 건 화면에서 다음 화면으로 갔다가 돌아오면 이미 가드 위다. 겹쳐 쌓으면 뒤로가기 한 번이 헛돈다.
+      // 가드를 걷는 `history.back()`이 아직 안 끝났으면 곧 사라질 자리라 새로 쌓는다.
+      if (bypassRef.current || !isGuardHistoryState(window.history.state)) pushGuardState();
       window.addEventListener('popstate', onPopState);
       detachPopState = () => window.removeEventListener('popstate', onPopState);
     };
