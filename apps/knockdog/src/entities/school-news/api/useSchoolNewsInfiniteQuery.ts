@@ -17,6 +17,8 @@ import {
   type SchoolNewsPage,
 } from '../model/schoolNews';
 import { deleteSchoolNews, getSchoolNews, getSchoolNewsSearch } from './schoolNews';
+import { schoolNewsDetailQueryKey } from './useSchoolNewsDetailQuery';
+import { schoolNewsPreviewQueryKey } from './useSchoolNewsPreviewQuery';
 
 const SCHOOL_NEWS_QUERY_KEY = 'schoolNews';
 
@@ -95,7 +97,14 @@ function useDeleteSchoolNews(schoolId?: string | number | null) {
   const { mutateAsync } = useMutation({
     mutationKey,
     mutationFn: deleteSchoolNews,
-    onSuccess: (_data, { newsId }) => removeNewsItem(String(newsId)),
+    onSuccess: async (_data, { schoolId, newsId }) => {
+      removeNewsItem(String(newsId));
+      queryClient.removeQueries({ queryKey: schoolNewsDetailQueryKey(schoolId, newsId), exact: true });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: schoolNewsPreviewQueryKey(schoolId) }),
+        queryClient.invalidateQueries({ queryKey: [SCHOOL_NEWS_SEARCH_QUERY_KEY, schoolId] }),
+      ]);
+    },
   });
 
   return async (newsId: string) => {
@@ -201,6 +210,7 @@ function useSchoolNewsSearchSource(schoolId: string | number | null | undefined,
 
 export {
   SCHOOL_NEWS_QUERY_KEY,
+  SCHOOL_NEWS_SEARCH_QUERY_KEY,
   schoolNewsQueryKey,
   useDeleteSchoolNews,
   useRemoveSchoolNewsItem,

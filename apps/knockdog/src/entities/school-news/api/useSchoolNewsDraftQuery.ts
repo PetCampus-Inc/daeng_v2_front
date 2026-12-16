@@ -39,7 +39,7 @@ function useSchoolNewsDraftQuery({
       }
       return getSchoolNewsDraft(parsedSchoolId);
     },
-    select: (response) => toSchoolNewsDraft(response.data),
+    select: toSchoolNewsDraft,
     enabled: enabled && parsedSchoolId != null && (!isEditDraft || parsedNewsId != null),
   });
 }
