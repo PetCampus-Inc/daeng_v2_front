@@ -1278,7 +1278,7 @@ function OwnerNoticeEditor() {
 
       <div className='relative flex min-h-0 flex-1 flex-col overflow-hidden'>
         {showManagedView ? (
-          attendanceRecord?.id && userId ? (
+          attendanceRecord?.status === 'SENT' && attendanceRecord.id && userId ? (
             <OwnerComments
               pinInput
               userId={userId}
