@@ -1,5 +1,6 @@
 import { BridgeException, METHODS } from '@knockdog/bridge-core';
 import { getBridgeInstance } from './BridgeProvider';
+import { isDemoModeActive } from '@shared/lib/demo-mode';
 import { isNativeWebView } from '@shared/lib/device';
 
 interface ConfirmDialogTitlePart {
@@ -48,6 +49,8 @@ let lastConfirmDialogRequestId = 0;
  */
 async function openConfirmDialog({ webOnly, ...options }: ConfirmDialogOptions): Promise<ConfirmDialogResult> {
   if (webOnly) return { status: 'unavailable' };
+  // 체험 중에는 확인창 위에 말풍선·토스트를 얹어야 해서 웹 확인창을 쓴다.
+  if (isDemoModeActive()) return { status: 'unavailable' };
   if (!isNativeWebView()) return { status: 'unavailable' };
 
   const bridge = getBridgeInstance();
