@@ -38,18 +38,21 @@ function OwnerMembersPage() {
       <OwnerMembersHero searchQuery={searchQuery} onSearchQueryChange={handleSearchQueryChange} />
 
       <div className='relative flex min-h-0 flex-1 flex-col overflow-hidden'>
-        <MemberCountTab
-          items={[
-            { id: OWNER_MEMBERS_TAB.registered, label: '등록 원생' },
-            {
-              id: OWNER_MEMBERS_TAB.pending,
-              label: '신청',
-              count: pendingCount > 0 ? pendingCount : undefined,
-            },
-          ]}
-          value={selectedTab}
-          onValueChange={(tab) => setSelectedTab(tab as OwnerMembersTab)}
-        />
+        {/* 둘러보기에서도 두 탭은 오갈 수 있다. */}
+        <div data-demo-allowed className='shrink-0'>
+          <MemberCountTab
+            items={[
+              { id: OWNER_MEMBERS_TAB.registered, label: '등록 원생' },
+              {
+                id: OWNER_MEMBERS_TAB.pending,
+                label: '신청',
+                count: pendingCount > 0 ? pendingCount : undefined,
+              },
+            ]}
+            value={selectedTab}
+            onValueChange={(tab) => setSelectedTab(tab as OwnerMembersTab)}
+          />
+        </div>
 
         {isPendingTab ? (
           <OwnerMembersPendingTab keyword={keyword} />

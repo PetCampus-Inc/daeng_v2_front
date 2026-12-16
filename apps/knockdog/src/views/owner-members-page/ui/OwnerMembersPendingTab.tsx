@@ -22,6 +22,7 @@ import {
 } from '@entities/owner-member';
 import { useUserStore } from '@entities/user';
 import { route } from '@shared/constants/route';
+import { DEMO_FROM_APPROVAL_QUERY_KEY, isDemoModeActive } from '@shared/lib/demo-mode';
 import { openConfirmDialog, useStackNavigation } from '@shared/lib/bridge';
 import { trackConnectionStatus } from '@shared/lib/analytics';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
@@ -64,11 +65,12 @@ interface ApprovalActionsProps {
 function ApprovalActions({ member, disabled, onApprove, onReject }: ApprovalActionsProps) {
   return (
     <div data-testid='owner-members-pending-actions' className='gap-x1_5 flex shrink-0 items-center'>
-      <ApprovalActionButton action='reject' className='w-[63px]' disabled={disabled} onClick={() => onReject(member)} />
+      <ApprovalActionButton action='reject' data-demo-allowed className='w-[63px]' disabled={disabled} onClick={() => onReject(member)} />
       <ApprovalActionButton
         action='approve'
         className='w-[63px]'
         data-testid='owner-members-approve-button'
+        data-demo-allowed
         disabled={disabled}
         onClick={() => onApprove(member)}
       />
@@ -178,6 +180,8 @@ function OwnerMembersPendingTab({ keyword }: OwnerMembersPendingTabProps) {
 
     void push({
       pathname: route.owner.members.detail.ticketCharge.root.replace('[id]', member.petId),
+      // 체험에서는 충전 뒤 원생 프로필을 보여줘야 해서 어디서 왔는지 남긴다.
+      query: isDemoModeActive() ? { [DEMO_FROM_APPROVAL_QUERY_KEY]: '1' } : undefined,
     });
   };
 
