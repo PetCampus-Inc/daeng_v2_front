@@ -103,9 +103,6 @@ const ConfirmDialog = ({
         onEscapeKeyDown={(event) => {
           if (!dismissible) event.preventDefault();
         }}
-        onPointerDownOutside={(event) => {
-          if (!dismissible) event.preventDefault();
-        }}
         // 제목·설명이 둘 다 있을 때만 설명을 연결한다. 하나만 있으면 그 글이 제목으로 읽힌다.
         {...(hasTitle && hasDescription ? {} : { 'aria-describedby': undefined })}
       >
