@@ -12,12 +12,21 @@ export {
   type AttendanceRecordStatus,
 } from './model/attendanceRecord';
 export {
+  deleteAttendanceRecordSchedule,
   getAttendanceRecord,
   getAttendanceRecordDates,
   postAttendanceRecordDraft,
+  postAttendanceRecordReserve,
   postAttendanceRecordSend,
 } from './api/attendanceRecord';
 export { useAttendanceRecordMutation } from './api/useAttendanceRecordMutation';
+export { toAttendanceSnacks, type AttendanceSnack } from './model/attendanceSnack';
+export {
+  OWNER_ATTENDANCE_SNACKS_QUERY_KEY,
+  ownerAttendanceSnacksQueryKey,
+  useAttendanceSnackMutation,
+  useAttendanceSnacksQuery,
+} from './api/useAttendanceSnackQuery';
 export {
   OWNER_ATTENDANCE_RECORD_QUERY_KEY,
   ownerAttendanceRecordQueryKey,

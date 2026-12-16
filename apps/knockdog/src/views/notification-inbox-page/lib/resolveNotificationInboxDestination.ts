@@ -22,6 +22,8 @@ type NotificationInboxDestination =
   | { kind: 'guardianConnectionHistory' }
   | { kind: 'ownerExpiringMembers' }
   | { kind: 'ownerDailyLate' }
+  | { kind: 'ownerDailyAttendanceList'; date?: string }
+  | { kind: 'ownerNoticeWrite'; petId: string; date?: string }
   | { kind: 'inquiryDetail'; inquiryId: string }
   | { kind: 'home' }
   | { kind: 'unavailable' };
@@ -172,6 +174,16 @@ const resolveNotificationInboxDestination = (
   if (OWNER_DAILY_LATE_TYPES.has(type)) {
     if (isTargetUnavailable) return { kind: 'home' };
     return { kind: 'ownerDailyLate' };
+  }
+
+  if (type === 'ATTENDANCE_RECORD_UNSENT_REMINDER') {
+    if (isTargetUnavailable) return { kind: 'home' };
+    return { kind: 'ownerDailyAttendanceList', date: date ?? undefined };
+  }
+
+  if (type === 'ATTENDANCE_RECORD_SCHEDULE_FAILED') {
+    if (isTargetUnavailable || !petId) return { kind: 'unavailable' };
+    return { kind: 'ownerNoticeWrite', petId, date: date ?? undefined };
   }
 
   if (isTargetUnavailable) {

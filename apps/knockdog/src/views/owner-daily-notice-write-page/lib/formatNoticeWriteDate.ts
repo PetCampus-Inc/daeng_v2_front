@@ -38,11 +38,44 @@ function formatNoticeWriteDate(date: Date = new Date()) {
   return `${month}월 ${day}일 (${weekday})`;
 }
 
+function formatNoticeWriteTitle(date: Date = new Date()) {
+  const { month, day } = getKstDateParts(date);
+  return `${month}월 ${day}일 알림장 작성`;
+}
+
+function formatNoticeViewTitle(date: Date = new Date()) {
+  const { month, day } = getKstDateParts(date);
+  return `${month}월 ${day}일 알림장`;
+}
+
 function createNoticeWriteDate(date: Date = new Date()) {
   return {
     dateKey: getNoticeWriteDateKey(date),
     label: formatNoticeWriteDate(date),
+    title: formatNoticeWriteTitle(date),
+    viewTitle: formatNoticeViewTitle(date),
   };
 }
 
-export { createNoticeWriteDate, formatNoticeWriteDate, getNoticeWriteDateKey };
+function createNoticeWriteDateFromQuery(value: string | null) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return createNoticeWriteDate();
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return createNoticeWriteDate();
+  const date = new Date(Date.UTC(year, month - 1, day, 3, 0, 0));
+  const created = createNoticeWriteDate(date);
+  return created.dateKey === value ? created : createNoticeWriteDate();
+}
+
+function isPastNoticeWriteDate(dateKey: string, today: Date = new Date()) {
+  return dateKey < getNoticeWriteDateKey(today);
+}
+
+export {
+  createNoticeWriteDate,
+  createNoticeWriteDateFromQuery,
+  formatNoticeViewTitle,
+  formatNoticeWriteDate,
+  formatNoticeWriteTitle,
+  getNoticeWriteDateKey,
+  isPastNoticeWriteDate,
+};

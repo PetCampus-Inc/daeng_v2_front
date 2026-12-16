@@ -69,3 +69,39 @@ describe('알림장 댓글 수신 대상', () => {
   });
   it('수신자가 없으면 임의로 역할을 선택하지 않는다', () => expect(resolve()).toEqual({ kind: 'fallback' }));
 });
+
+describe('알림장 예약 푸시 이동', () => {
+  it('미발송 리마인드는 등원목록으로 이동한다', () => {
+    expect(
+      resolvePushDestination({
+        payloadVersion: 1,
+        type: 'ATTENDANCE_RECORD_UNSENT_REMINDER',
+        date: '2026-12-16',
+        schoolId: 3,
+        unsentCount: 2,
+      })
+    ).toEqual({
+      kind: 'ownerDailyAttendanceList',
+      date: '2026-12-16',
+      dedupeKey: 'ATTENDANCE_RECORD_UNSENT_REMINDER:2026-12-16',
+    });
+  });
+
+  it('예약 실패는 해당 알림장 작성으로 이동한다', () => {
+    expect(
+      resolvePushDestination({
+        payloadVersion: 1,
+        type: 'ATTENDANCE_RECORD_SCHEDULE_FAILED',
+        petId: 2,
+        date: '2026-12-16',
+        attendanceRecordId: 9,
+        schoolId: 3,
+      })
+    ).toEqual({
+      kind: 'ownerNoticeWrite',
+      petId: '2',
+      date: '2026-12-16',
+      dedupeKey: 'ATTENDANCE_RECORD_SCHEDULE_FAILED:2:2026-12-16',
+    });
+  });
+});

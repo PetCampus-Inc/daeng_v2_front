@@ -107,6 +107,30 @@ describe('문의 답변 알림', () => {
 });
 
 describe('알림으로 일과 열기', () => {
+  it('미발송 리마인드는 그날 등원목록으로 이동한다', () => {
+    expect(
+      resolveNotificationInboxDestination('ATTENDANCE_RECORD_UNSENT_REMINDER', {
+        date: '2026-12-16',
+        schoolId: 3,
+        unsentCount: 2,
+      })
+    ).toEqual({ kind: 'ownerDailyAttendanceList', date: '2026-12-16' });
+  });
+
+  it('예약 발송 실패는 그 알림장 작성 화면으로 이동한다', () => {
+    expect(
+      resolveNotificationInboxDestination('ATTENDANCE_RECORD_SCHEDULE_FAILED', {
+        attendanceRecordId: 9,
+        petId: 2,
+        date: '2026-12-16',
+        schoolId: 3,
+      })
+    ).toEqual({ kind: 'ownerNoticeWrite', petId: '2', date: '2026-12-16' });
+    expect(resolveNotificationInboxDestination('ATTENDANCE_RECORD_SCHEDULE_FAILED', { date: '2026-12-16' })).toEqual({
+      kind: 'unavailable',
+    });
+  });
+
   it('원장 지각 알림을 누르면 일과 `등원처리` 탭이 지각 토글이 켜진 상태로 열리는 곳으로 이동한다', () => {
     expect(
       resolveNotificationInboxDestination('ATTENDANCE_LATE_OWNER', {

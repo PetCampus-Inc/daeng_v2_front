@@ -1,11 +1,14 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { overlay } from 'overlay-kit';
 
 import { ownerDailyNoticeWriteContent } from '@views/owner-daily-notice-write-page/config/ownerDailyNoticeWriteContent';
 
-import { openConfirmDialog } from '@shared/lib/bridge';
+import { route } from '@shared/constants/route';
+import { STORAGE_KEYS } from '@shared/constants/storage';
+import { openConfirmDialog, useStackNavigation } from '@shared/lib/bridge';
+import { safeLocalStorage, safeSessionStorage } from '@shared/lib/storage';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 
 /**
@@ -27,10 +30,11 @@ function openExpiredNoticeDialog(onConfirm: () => void) {
     }
 
     overlayId = overlay.open(({ isOpen, close }) => (
-      <ConfirmDialog
-        {...confirmCopy}
-        isOpen={isOpen}
-        onClose={close}
+<ConfirmDialog
+          {...confirmCopy}
+          dismissible={false}
+          isOpen={isOpen}
+          onClose={close}
         onConfirm={() => {
           close();
           onConfirm();
@@ -45,6 +49,16 @@ function openExpiredNoticeDialog(onConfirm: () => void) {
   };
 }
 
+function useReturnToOwnerDailyToday() {
+  const { reset } = useStackNavigation();
+
+  return useCallback(() => {
+    safeLocalStorage.set(STORAGE_KEYS.OWNER_DAILY_TAB, 'attendance-list');
+    safeSessionStorage.set(STORAGE_KEYS.OWNER_DAILY_TAB, 'attendance-list');
+    void reset(route.owner.daily.root, { tab: 'attendance-list' });
+  }, [reset]);
+}
+
 function useExpiredNoticeDialog(isExpired: boolean, onConfirm: () => void) {
   useEffect(() => {
     if (!isExpired) return;
@@ -53,4 +67,4 @@ function useExpiredNoticeDialog(isExpired: boolean, onConfirm: () => void) {
   }, [isExpired, onConfirm]);
 }
 
-export { openExpiredNoticeDialog, useExpiredNoticeDialog };
+export { openExpiredNoticeDialog, useExpiredNoticeDialog, useReturnToOwnerDailyToday };

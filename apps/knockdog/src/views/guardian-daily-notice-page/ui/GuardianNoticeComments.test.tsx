@@ -64,20 +64,21 @@ it('삭제할 수 있는 보호자 댓글만 확인 후 삭제한다', () => {
   expect(remove).toHaveBeenCalledWith(comment.id, expect.any(Object));
 });
 
-it('원장은 원 댓글에만 답글을 작성한다', () => {
+it('원장 댓글 목록에는 답글 없이 삭제만 있다', () => {
   query.mockReturnValue({ comments: [comment, { ...comment, id: 13, parentId: 12, isOwner: true }], canWrite: true });
   render(<GuardianNoticeComments owner recordId='1' userId='2' />);
-  fireEvent.click(screen.getByRole('button', { name: '답글' }));
+  expect(screen.queryByRole('button', { name: '답글' })).toBeNull();
   fireEvent.change(screen.getByRole('textbox'), { target: { value: '네!' } });
   fireEvent.click(screen.getByRole('button', { name: '댓글 보내기' }));
-  expect(submit).toHaveBeenCalledWith({ content: '네!', parentId: 12 }, expect.any(Object));
+  expect(submit).toHaveBeenCalledWith({ content: '네!' }, expect.any(Object));
+  expect(screen.getAllByRole('button', { name: '삭제' })).toHaveLength(2);
 });
 it('연결 해제 후 원 댓글이 없더라도 삭제 가능한 답글은 남긴다', () => {
   query.mockReturnValue({ comments: [{ ...comment, id: 13, parentId: 12, isOwner: true }], canWrite: false });
   render(<GuardianNoticeComments owner recordId='1' userId='2' />);
   expect(screen.getByText('삭제된 댓글의 답글')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '삭제' }));
-  fireEvent.click(screen.getByRole('button', { name: '삭제하기' }));
+  fireEvent.click(screen.getAllByRole('button', { name: '삭제' }).at(-1)!);
   expect(remove).toHaveBeenCalledWith(13, expect.any(Object));
 });
 

@@ -53,6 +53,35 @@ function postAttendanceRecordSend({ payload, idempotencyKey }: PostAttendanceRec
     .json<ApiResponse<AttendanceRecordDto | null>>();
 }
 
+interface PostAttendanceRecordReserveParams {
+  payload: AttendanceRecordPayload;
+  /** `HH:mm` */
+  scheduledTime: string;
+}
+
+/** `POST` - 당일 예약. 이미 예약된 알림장이면 내용과 시각을 바꾼다. */
+function postAttendanceRecordReserve({ payload, scheduledTime }: PostAttendanceRecordReserveParams) {
+  return api
+    .post(`${ATTENDANCE_RECORDS_PATH}/reserve`, {
+      json: { ...payload, scheduledTime },
+    })
+    .json<ApiResponse<AttendanceRecordDto | null>>();
+}
+
+interface DeleteAttendanceRecordScheduleParams {
+  petId: string;
+  date: string;
+}
+
+/** `DELETE` - 예약 취소. 알림장은 임시저장으로 돌아간다. */
+function deleteAttendanceRecordSchedule({ petId, date }: DeleteAttendanceRecordScheduleParams) {
+  return api
+    .delete(`${ATTENDANCE_RECORDS_PATH}/${petId}/schedule`, {
+      searchParams: { date },
+    })
+    .json<ApiResponse<AttendanceRecordDto | null>>();
+}
+
 interface GetAttendanceRecordDatesParams {
   petId: string;
   from: string;
@@ -68,5 +97,12 @@ async function getAttendanceRecordDates({ petId, from, to }: GetAttendanceRecord
     .json<ApiResponse<{ dates: number[][] }>>();
 }
 
-export { getAttendanceRecord, getAttendanceRecordDates, postAttendanceRecordDraft, postAttendanceRecordSend };
-export type { PostAttendanceRecordSendParams };
+export {
+  deleteAttendanceRecordSchedule,
+  getAttendanceRecord,
+  getAttendanceRecordDates,
+  postAttendanceRecordDraft,
+  postAttendanceRecordReserve,
+  postAttendanceRecordSend,
+};
+export type { DeleteAttendanceRecordScheduleParams, PostAttendanceRecordReserveParams, PostAttendanceRecordSendParams };

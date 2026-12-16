@@ -43,6 +43,11 @@ interface FakePet {
   checkOutAt: string | null;
   disconnected: boolean;
   attendanceRecordSent: boolean;
+  attendanceRecordStatus?: 'DRAFT' | 'SENT' | 'SCHEDULED' | null;
+  scheduledAt?: string | null;
+  guardianName?: string | null;
+  guardianRead?: boolean | null;
+  commentCount?: number | null;
 }
 
 interface FakeServerSettings {
@@ -92,6 +97,11 @@ const createFakePet = (overrides: Partial<FakePet> = {}): FakePet => {
     checkOutAt: null,
     disconnected: false,
     attendanceRecordSent: false,
+    attendanceRecordStatus: null,
+    scheduledAt: null,
+    guardianName: '',
+    guardianRead: null,
+    commentCount: 0,
     ...overrides,
   };
 };
@@ -117,6 +127,11 @@ const toTodayItemDto = (pet: FakePet): AttendanceCheckinoutTodayItemDto => ({
   disconnected: pet.disconnected,
   attendanceRecordSent: pet.attendanceRecordSent,
   attendanceRecordId: pet.attendanceRecordSent ? pet.petId : null,
+  guardianName: pet.guardianName ?? '',
+  attendanceRecordStatus: pet.attendanceRecordStatus ?? null,
+  scheduledAt: pet.scheduledAt ?? null,
+  guardianRead: pet.guardianRead ?? null,
+  commentCount: pet.commentCount ?? 0,
 });
 
 const compareByTimeAndName = (first: FakePet, second: FakePet) =>
@@ -171,6 +186,8 @@ const getCandidates = ({ date }: { date?: string } = {}) => {
   return Promise.resolve(createResponse({ totalCount: items.length, items }));
 };
 
+const isUnsentRecord = (pet: FakePet) => !pet.attendanceRecordSent && pet.attendanceRecordStatus !== 'SCHEDULED';
+
 const getToday = ({ date, filter }: { date?: string; filter?: TodayAttendanceFilter } = {}) => {
   const failure = takeInjectedReadFailure('today');
   if (failure) return failure;
@@ -183,7 +200,7 @@ const getToday = ({ date, filter }: { date?: string; filter?: TodayAttendanceFil
 
   const matchesFilter = (pet: FakePet) => {
     if (filter === 'CURRENTLY_IN') return pet.status === 'CHECKED_IN';
-    if (filter === 'UNSENT_RECORD') return !pet.attendanceRecordSent;
+    if (filter === 'UNSENT_RECORD') return isUnsentRecord(pet);
     if (filter === 'ABSENT') return pet.status === 'ABSENT';
     return true;
   };
@@ -193,7 +210,7 @@ const getToday = ({ date, filter }: { date?: string; filter?: TodayAttendanceFil
     counts: {
       all: pets.length,
       currentlyIn: pets.filter((pet) => pet.status === 'CHECKED_IN').length,
-      unsentRecord: pets.filter((pet) => !pet.attendanceRecordSent).length,
+      unsentRecord: pets.filter(isUnsentRecord).length,
       absent: pets.filter((pet) => pet.status === 'ABSENT').length,
     },
     items: pets.filter(matchesFilter).map(toTodayItemDto),

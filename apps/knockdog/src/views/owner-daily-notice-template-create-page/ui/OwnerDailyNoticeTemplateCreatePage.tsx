@@ -4,12 +4,8 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { overlay } from 'overlay-kit';
 
-import {
-  ActionButton,
-  Icon,
-  TextField,
-  TextFieldInput,
-} from '@knockdog/ui';
+import { ActionButton, TextField, TextFieldInput } from '@knockdog/ui';
+import { cn } from '@knockdog/ui/lib';
 
 import {
   useOwnerNoticeTemplateDetailQuery,
@@ -18,7 +14,10 @@ import {
 import { useUserStore } from '@entities/user';
 import { ownerDailyNoticeTemplateCreateContent } from '@views/owner-daily-notice-template-create-page/config/ownerDailyNoticeTemplateCreateContent';
 import { TemplateContentTextarea } from '@views/owner-daily-notice-template-create-page/ui/TemplateContentTextarea';
-import { useExpiredNoticeDialog } from '@views/owner-daily-notice-write-page/lib/useExpiredNoticeDialog';
+import {
+  useExpiredNoticeDialog,
+  useReturnToOwnerDailyToday,
+} from '@views/owner-daily-notice-write-page/lib/useExpiredNoticeDialog';
 
 import { Header } from '@widgets/Header';
 
@@ -79,8 +78,10 @@ function OwnerDailyNoticeTemplateCreatePage() {
 
   const { title, content, initialTitle, initialContent } = formState;
   const isSaving = createMutation.isPending || updateMutation.isPending;
+  const isEditing = Boolean(editingTemplateId);
 
-  useExpiredNoticeDialog(isExpired, back);
+  const returnToToday = useReturnToOwnerDailyToday();
+  useExpiredNoticeDialog(isExpired, returnToToday);
 
   useEffect(() => {
     if (isExpired || !editingTemplateId || !editingTemplate) return;
@@ -122,8 +123,8 @@ function OwnerDailyNoticeTemplateCreatePage() {
 
     const confirmCopy = {
       title: '저장하지 않고 나갈까요?',
-      description: '지금 나가면 현재까지 쓴 내용이 사라져요.',
-      cancelLabel: '닫기',
+      description: '작성한 내용이 저장되지 않아요.',
+      cancelLabel: '머무르기',
       confirmLabel: '나가기',
     };
     openConfirmDialog(confirmCopy).then((result) => {
@@ -157,12 +158,9 @@ function OwnerDailyNoticeTemplateCreatePage() {
       toast({
         nativeTitle: '본문을 작성해 주세요',
         icon: 'info',
-        title: (
-          <div className='flex items-center gap-1'>
-            <Icon icon='InfoLine' className='text-text-primary-inverse size-6 shrink-0' />
-            <span className='body1-medium text-text-primary-inverse'>본문을 작성해 주세요</span>
-          </div>
-        ),
+        shape: 'rounded',
+        position: 'bottom',
+        title: '본문을 작성해 주세요',
       });
       return;
     }
@@ -197,13 +195,33 @@ function OwnerDailyNoticeTemplateCreatePage() {
   };
 
   return (
-    <div className='bg-bg-50 flex min-h-0 flex-1 flex-col overflow-hidden'>
-      <div className='bg-bg-50 shrink-0'>
-        <Header className='bg-bg-50'>
+    <div className='bg-bg-0 flex min-h-0 flex-1 flex-col overflow-hidden'>
+      <div className='bg-bg-0 shrink-0'>
+        <Header className='bg-bg-0'>
           <Header.LeftSection>
-            <Header.BackButton onClick={handleBackClick} />
+            {isEditing ? (
+              <Header.CloseButton aria-label='닫기' onClick={handleBackClick} />
+            ) : (
+              <Header.BackButton onClick={handleBackClick} />
+            )}
           </Header.LeftSection>
-          <Header.Title>{ownerDailyNoticeTemplateCreateContent.pageTitle}</Header.Title>
+          <Header.Title>
+            {isEditing
+              ? ownerDailyNoticeTemplateCreateContent.editPageTitle
+              : ownerDailyNoticeTemplateCreateContent.pageTitle}
+          </Header.Title>
+          {isEditing ? (
+            <Header.RightSection>
+              <button
+                type='button'
+                className={cn('body1-bold', isSaveEnabled ? 'text-primitive-neutral-500' : 'text-text-caption')}
+                disabled={!isSaveEnabled}
+                onClick={handleSaveClick}
+              >
+                {ownerDailyNoticeTemplateCreateContent.doneLabel}
+              </button>
+            </Header.RightSection>
+          ) : null}
         </Header>
       </div>
 
@@ -243,20 +261,22 @@ function OwnerDailyNoticeTemplateCreatePage() {
           />
         </section>
 
-        <BottomCta className='bg-bg-50 shrink-0'>
-          <div className='pt-5'>
-            <ActionButton
-              type='button'
-              variant='secondaryFill'
-              size='large'
-              className='w-full'
-              disabled={!isSaveEnabled}
-              onClick={handleSaveClick}
-            >
-              {ownerDailyNoticeTemplateCreateContent.createButtonLabel}
-            </ActionButton>
-          </div>
-        </BottomCta>
+        {isEditing ? null : (
+          <BottomCta className='bg-bg-0 shrink-0'>
+            <div className='pt-5'>
+              <ActionButton
+                type='button'
+                variant='primaryFill'
+                size='large'
+                className='w-full'
+                disabled={!isSaveEnabled}
+                onClick={handleSaveClick}
+              >
+                {ownerDailyNoticeTemplateCreateContent.createButtonLabel}
+              </ActionButton>
+            </div>
+          </BottomCta>
+        )}
       </div>
     </div>
   );

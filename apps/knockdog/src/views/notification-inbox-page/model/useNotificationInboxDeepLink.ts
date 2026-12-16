@@ -172,6 +172,20 @@ const useNotificationInboxDeepLink = () => {
           source: 'inbox',
         });
         return;
+      case 'ownerDailyAttendanceList':
+        applyGuardianViewForPath(route.owner.daily.root);
+        void navigateToTab('/owner/daily', {
+          tab: 'attendance-list',
+          ...(destination.date ? { date: destination.date } : {}),
+          source: 'inbox',
+        });
+        return;
+      case 'ownerNoticeWrite': {
+        applyGuardianViewForPath(route.owner.daily.notice.write.root);
+        const pathname = route.owner.daily.notice.write.root.replace('[id]', destination.petId);
+        void push(destination.date ? { pathname, query: { date: destination.date } } : { pathname });
+        return;
+      }
       case 'ownerExpiringMembers':
         applyGuardianViewForPath(route.owner.members.root);
         void navigateToTab('/owner/members', { filter: 'expiring', source: 'inbox' });
