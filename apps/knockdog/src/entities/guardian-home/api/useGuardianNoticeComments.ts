@@ -51,8 +51,8 @@ const createCommentsQueryOptions = (params: NoticeParams) =>
     queryFn: () => getComments(params),
     select: ({ comments, writable }) => ({ comments: comments.map(toComment), canWrite: writable }),
   });
-const postComment = async (params: NoticeParams, { content, parentId }: { content: string; parentId?: number }) => {
-  await api.post(commentPath(params), { json: { content, ...(params.owner && parentId != null ? { parentId } : {}) } });
+const postComment = async (params: NoticeParams, { content }: { content: string }) => {
+  await api.post(commentPath(params), { json: { content } });
 };
 const deleteComment = async (params: NoticeParams, id: number) => {
   await api.delete(commentPath(params) + '/' + id);
@@ -67,7 +67,7 @@ export const useGuardianNoticeComments = (params: NoticeParams) => {
     syncWebViewQuery.invalidate([...queryKey]);
   };
   const create = useMutation({
-    mutationFn: (input: { content: string; parentId?: number }) => postComment(params, input),
+    mutationFn: (input: { content: string }) => postComment(params, input),
     onSettled: refresh,
   });
   const remove = useMutation({ mutationFn: (id: number) => deleteComment(params, id), onSettled: refresh });

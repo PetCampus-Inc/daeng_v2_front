@@ -45,8 +45,6 @@ export const GuardianNoticeComments = ({
   commentId,
 }: GuardianNoticeCommentsProps) => {
   const { query, create, remove } = useGuardianNoticeComments({ recordId, userId, owner });
-  const [replyId, setReplyId] = useState<number | null>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
   const targetRef = useRef<HTMLElement>(null);
   const [draft, setDraft] = useState('');
   const [deleteId, setDeleteId] = useState<number | null>(null);
@@ -57,22 +55,15 @@ export const GuardianNoticeComments = ({
   useEffect(() => {
     if (targetCommentId) targetRef.current?.scrollIntoView?.({ block: 'center' });
   }, [targetCommentId]);
-  const reply = comments.find((item) => item.id === replyId && item.parentId == null);
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const content = draft.trim();
     if (!canWrite || !content || content.length > 500 || create.isPending) return;
-    if (replyId !== null && !reply) {
-      setReplyId(null);
-      toast({ title: '원 댓글이 삭제되었어요.' });
-      return;
-    }
     create.mutate(
-      { content, ...(owner && reply ? { parentId: reply.id } : {}) },
+      { content },
       {
         onSuccess: () => {
           setDraft('');
-          setReplyId(null);
           requestAnimationFrame(() => endRef.current?.scrollIntoView({ block: 'end' }));
         },
         onError: (error) =>
@@ -104,7 +95,7 @@ export const GuardianNoticeComments = ({
     setDeleteId(null);
   };
   return (
-    <div className={pinInput ? 'flex min-h-0 flex-1 flex-col' : undefined}>
+    <div className={pinInput || !owner ? 'flex min-h-0 flex-1 flex-col' : undefined}>
       <div className={pinInput ? 'min-h-0 flex-1 overflow-y-auto' : owner ? '' : 'min-h-0 flex-1 overflow-y-auto'}>
         {children}
         <section aria-label='댓글' className='border-line-100 flex flex-col gap-[18px] border-t-8 px-4 py-5'>
@@ -134,11 +125,7 @@ export const GuardianNoticeComments = ({
             <article
               key={comment.id}
               ref={String(comment.id) === commentId ? targetRef : undefined}
-              className={cn(
-                'flex items-start gap-2.5',
-                !pinInput && comment.parentId != null && 'ml-8',
-                String(comment.id) === commentId && 'bg-bg-50'
-              )}
+              className={cn('flex items-start gap-2.5', !pinInput && comment.parentId != null && 'ml-8')}
             >
               {comment.parentId != null && (!pinInput || !comments.some((item) => item.id === comment.parentId)) && (
                 <span className='caption1-regular text-text-tertiary'>
@@ -176,18 +163,6 @@ export const GuardianNoticeComments = ({
                 >
                   {comment.content}
                 </p>
-                {owner && canWrite && comment.parentId == null && (
-                  <button
-                    type='button'
-                    className='caption1-regular text-text-caption self-end'
-                    onClick={() => {
-                      setReplyId(comment.id);
-                      inputRef.current?.focus();
-                    }}
-                  >
-                    답글
-                  </button>
-                )}
                 {!query.isError && comment.canDelete && (
                   <button
                     type='button'
@@ -204,11 +179,6 @@ export const GuardianNoticeComments = ({
           <div ref={endRef} />
         </section>
       </div>
-      {owner && canWrite && reply && (
-        <button type='button' className='body2-regular px-4 py-2' onClick={() => setReplyId(null)}>
-          {reply.authorName}님에게 답글 · 취소
-        </button>
-      )}
       {(query.data || pinInput) && (
         <form
           onSubmit={handleSubmit}
@@ -220,7 +190,6 @@ export const GuardianNoticeComments = ({
           )}
         >
           <textarea
-            ref={inputRef}
             disabled={!canWrite}
             aria-label='댓글 달기'
             placeholder={canWrite ? '댓글 달기...' : '댓글을 작성할 수 없어요'}

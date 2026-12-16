@@ -70,7 +70,6 @@ import { safeLocalStorage, safeSessionStorage } from '@shared/lib/storage';
 import { BottomCta } from '@shared/ui/bottom-cta';
 import { DogProfileAvatar } from '@shared/ui/dog-profile-avatar';
 import { ActionLoadingOverlay } from '@shared/ui/loading-spinner';
-import { SafeArea } from '@shared/ui/safe-area';
 import { toast } from '@shared/ui/toast';
 
 interface NoticeDraft {
@@ -1249,7 +1248,7 @@ function OwnerNoticeEditor() {
   );
 
   return (
-    <div className='bg-bg-0 relative flex h-dvh flex-col'>
+    <div className='bg-bg-0 relative flex min-h-0 flex-1 flex-col'>
       <ActionLoadingOverlay isPending={isSubmitting} />
       <Header>
         <Header.LeftSection>
@@ -1624,36 +1623,32 @@ function OwnerNoticeEditor() {
         )}
 
         {!isReadOnly && !showManagedView ? (
-          <SafeArea edges={['bottom']} className='bg-bg-0 shrink-0'>
-            <BottomCta className='flex gap-2 px-4 pt-5'>
-              {!hasSentRecord ? (
-                <ActionButton
-                  type='button'
-                  variant='secondaryLine'
-                  size='large'
-                  className='min-w-0 flex-1'
-                  disabled={isSubmitting}
-                  onClick={handleScheduleClick}
-                >
-                  <img src='/images/notice-schedule-send.svg' alt='' width={20} height={20} />
-                  {ownerDailyNoticeWriteContent.scheduleButtonLabel}
-                </ActionButton>
-              ) : null}
+          <BottomCta className='bg-bg-0 flex shrink-0 gap-2 px-4 pt-5'>
+            {!hasSentRecord ? (
               <ActionButton
                 type='button'
-                variant='primaryFill'
+                variant='secondaryLine'
                 size='large'
                 className='min-w-0 flex-1'
                 disabled={isSubmitting}
-                onClick={handleSendClick}
+                onClick={handleScheduleClick}
               >
-                {ownerDailyNoticeWriteContent.sendButtonLabel}
+                <img src='/images/notice-schedule-send.svg' alt='' width={20} height={20} />
+                {ownerDailyNoticeWriteContent.scheduleButtonLabel}
               </ActionButton>
-            </BottomCta>
-          </SafeArea>
-        ) : (
-          <SafeArea edges={['bottom']} className='bg-bg-0 shrink-0' />
-        )}
+            ) : null}
+            <ActionButton
+              type='button'
+              variant='primaryFill'
+              size='large'
+              className='min-w-0 flex-1'
+              disabled={isSubmitting}
+              onClick={handleSendClick}
+            >
+              {ownerDailyNoticeWriteContent.sendButtonLabel}
+            </ActionButton>
+          </BottomCta>
+        ) : null}
       </div>
       <NoticeScheduleSheet
         key={scheduleSession}
