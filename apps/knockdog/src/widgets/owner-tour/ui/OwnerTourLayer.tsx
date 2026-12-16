@@ -15,6 +15,7 @@ import { hasReachedNextStep } from '../lib/hasReachedNextStep';
 import { followTourTarget } from '../lib/scrollToTourTarget';
 import { isBlockedInDemo } from '../lib/isBlockedInDemo';
 import { dismissTaskToast, showTaskToast } from '../lib/showTaskToast';
+import { takeIsAppLaunch } from '../lib/takeIsAppLaunch';
 import {
   countDoneTasks,
   markBlockedArrival,
@@ -44,6 +45,7 @@ import {
   setDemoMode,
   showDemoBlockedToast,
 } from '@shared/lib/demo-mode';
+import { isNativeWebView } from '@shared/lib/device';
 import { useUnsavedBrowserBackGuard } from '@shared/lib/useUnsavedBrowserBackGuard';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 
@@ -144,17 +146,20 @@ function OwnerTourLayer() {
   };
   useNativeBackHandler(handleHomeBack, isHomeBackGuarded);
 
-  // 앱을 완전히 껐다 켜면 체험 표시(세션 쿠키)만 사라진다. 남은 데이터를 버리고 처음으로 돌린다.
+  // 앱을 완전히 껐다 켜면 체험을 끝낸다. iOS는 체험 표시(세션 쿠키)가 사라지지만 안드로이드는 남는다.
   useEffect(() => {
+    const isAppLaunch = takeIsAppLaunch(isNativeWebView(), window.location.pathname);
     const hasData = readDemoDb() !== null;
 
-    if (hasData && !isDemoModeActive()) {
+    if (hasData && (isAppLaunch || !isDemoModeActive())) {
       endTour();
-      goToGuardianMypage();
+      void queryClient.resetQueries();
+      // 앱은 `내 주변`에서 시작하므로 옮기지 않는다. 웹은 원장 화면에 남을 수 있어 마이로 보낸다.
+      if (!isNativeWebView()) goToGuardianMypage();
     } else if (!hasData && isDemoModeActive()) {
       setDemoMode(false);
     }
-  }, [goToGuardianMypage]);
+  }, [goToGuardianMypage, queryClient]);
 
   // 다른 WebView에서 체험이 시작·종료되면, 받아 둔 응답을 버리고 다시 받는다.
   const wasActiveRef = useRef<boolean | null>(null);
