@@ -35,7 +35,7 @@ interface CreateSchoolNewsParams {
 }
 
 class NewsImageUploadError extends Error {
-  constructor() {
+  constructor(readonly reason: 'upload_failed' | 'unreadable' = 'upload_failed') {
     super('소식 이미지를 업로드하지 못했습니다.');
     this.name = 'NewsImageUploadError';
   }
@@ -118,7 +118,7 @@ async function uploadPendingNewsImages(schoolId: number, images: NewsImageSource
   if (pending.length === 0) return;
 
   const hasUnreadable = pending.some((image) => image.size <= 0 || (!image.file && !image.uri));
-  if (hasUnreadable) throw new NewsImageUploadError();
+  if (hasUnreadable) throw new NewsImageUploadError('unreadable');
 
   let targets: { tempKey?: string | null; uploadUrl?: string | null }[] = [];
   try {
@@ -152,6 +152,9 @@ async function uploadPendingNewsImages(schoolId: number, images: NewsImageSource
       }
     } catch (error) {
       if (error instanceof NewsImageUploadError) throw error;
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'EINVALID') {
+        throw new NewsImageUploadError('unreadable');
+      }
       throw new NewsImageUploadError();
     }
 

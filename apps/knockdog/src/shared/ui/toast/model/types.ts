@@ -28,6 +28,7 @@ export type ToastItem = {
   shape?: ToastShape;
   type?: ToastType;
   icon?: ToastIcon;
+  iconAccent?: boolean;
   open: boolean;
   onOpen?: () => void;
   onClose?: () => void;

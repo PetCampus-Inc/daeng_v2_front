@@ -18,7 +18,7 @@ interface DetailImageItemProps {
   onOpen: (index: number) => void;
 }
 
-/** 등록 원본 비율로 풀워스 노출. 로드 전 스켈레톤 */
+/** 상세의 정사각형 썸네일. 원본은 이미지 뷰어에서 확인한다. */
 function DetailImageItem({ src, index, total, onOpen }: DetailImageItemProps) {
   const { detail } = ownerKindergartenNewsContent;
   const [isLoaded, setIsLoaded] = useState(false);
@@ -27,17 +27,15 @@ function DetailImageItem({ src, index, total, onOpen }: DetailImageItemProps) {
     <button
       type='button'
       aria-label={detail.imageAriaLabel.replace('{index}', String(index + 1)).replace('{total}', String(total))}
-      className='relative block w-full overflow-hidden'
+      className='radius-r3 relative block aspect-square w-full overflow-hidden'
       onClick={() => onOpen(index)}
     >
-      {!isLoaded ? <Skeleton className='aspect-[3/4] w-full' /> : null}
-      {/* eslint-disable-next-line @next/next/no-img-element -- 원본 비율(h-auto) 노출 */}
+      {!isLoaded ? <Skeleton className='absolute inset-0 size-full' /> : null}
+      {/* eslint-disable-next-line @next/next/no-img-element -- 목록의 첨부 사진 썸네일 */}
       <img
         src={src}
         alt=''
-        className={
-          isLoaded ? 'relative h-auto w-full' : 'pointer-events-none absolute inset-0 size-full opacity-0'
-        }
+        className={`absolute inset-0 size-full object-cover ${isLoaded ? '' : 'opacity-0'}`}
         draggable={false}
         onLoad={() => setIsLoaded(true)}
       />
@@ -60,7 +58,7 @@ function OwnerKindergartenNewsDetailImageList({ imageUrls }: OwnerKindergartenNe
   };
 
   return (
-    <div className='flex w-full flex-col gap-5'>
+    <div className='mt-5 grid w-full grid-cols-3 gap-1.5'>
       {imageUrls.map((src, index) => (
         <DetailImageItem
           key={`${src}-${index}`}

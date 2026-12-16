@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useStore } from 'zustand';
-import { Icon, Toast, ToastProvider } from '@knockdog/ui';
+import { Toast, ToastProvider } from '@knockdog/ui';
 import { cn } from '@knockdog/ui/lib';
 import type { Store } from '../model/types';
 import type { ToastPosition, ToastShape, ToastType } from '@knockdog/bridge-core';
@@ -25,6 +25,7 @@ function ToastItem({
   shape,
   type,
   icon,
+  iconAccent,
   open,
   onDismiss,
   onRemove,
@@ -38,6 +39,7 @@ function ToastItem({
   shape?: ToastShape;
   type?: ToastType;
   icon?: import('@knockdog/bridge-core').ToastIcon;
+  iconAccent?: boolean;
   open: boolean;
   onDismiss: (id: string) => void;
   onRemove: (id: string) => void;
@@ -69,11 +71,6 @@ function ToastItem({
             {action.label}
           </button>
         </span>
-      ) : icon === 'info' ? (
-        <span className='flex min-w-0 items-center gap-2'>
-          <Icon icon='InfoLine' className='text-text-primary-inverse size-5 shrink-0' />
-          <span className='min-w-0 flex-1'>{title}</span>
-        </span>
       ) : (
         title
       )}
@@ -81,6 +78,8 @@ function ToastItem({
       className={className}
       variant={shape}
       toastType={type}
+      icon={action ? undefined : icon}
+      iconAccent={iconAccent}
     />
   );
 }

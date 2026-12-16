@@ -128,6 +128,7 @@ function presentToast(id: string, resolvedOptions: ToastOptions): void {
     shape: resolvedOptions.shape ?? defaults.shape,
     type: resolvedOptions.type ?? defaults.type,
     icon: resolvedOptions.icon ?? defaults.icon,
+    iconAccent: resolvedOptions.iconAccent ?? defaults.iconAccent,
     open: true,
     onOpen: resolvedOptions.onOpen,
     onClose: resolvedOptions.onClose,
