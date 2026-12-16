@@ -10,6 +10,16 @@ interface NotificationInboxMessage {
 
 interface BuildNotificationInboxMessageOptions {
   schoolName?: string;
+  audience?: string;
+  guardianName?: string;
+  comment?: string;
+  unsentCount?: number | null;
+}
+
+function toCommentPreview(comment: string | undefined) {
+  const trimmed = comment?.trim() ?? '';
+  if (!trimmed) return '알림장에서 댓글을 확인해 보세요.';
+  return `'${ellipsisText(trimmed, 20)}'`;
 }
 
 /**
@@ -23,6 +33,10 @@ function buildNotificationInboxMessage(
 ): NotificationInboxMessage {
   const schoolName = options.schoolName?.trim() || '유치원';
   const displaySchoolName = ellipsisText(schoolName, 10);
+  const dogName = petName.trim() || '강아지';
+  const guardianName = options.guardianName?.trim() ?? '';
+  const unsentCount =
+    typeof options.unsentCount === 'number' && options.unsentCount > 0 ? Math.floor(options.unsentCount) : null;
 
   switch (type) {
     case NOTIFICATION_INBOX_TYPE.CONNECTION_COMPLETED:
@@ -32,7 +46,28 @@ function buildNotificationInboxMessage(
         body: '이제 똑독에서 유치원 생활을 모아볼 수 있어요',
       };
     case NOTIFICATION_INBOX_TYPE.ATTENDANCE_COMMENT_CREATED:
-      return { title: '알림장에 새 댓글이 달렸어요', body: '알림장에서 댓글을 확인해 보세요.' };
+      if (options.audience === 'GUARDIAN') {
+        return {
+          title: `${schoolName}에서 댓글을 남겼어요`,
+          body: toCommentPreview(options.comment),
+        };
+      }
+      return {
+        title: guardianName ? `${guardianName} 보호자가 댓글을 남겼어요` : '보호자가 댓글을 남겼어요',
+        body: toCommentPreview(options.comment),
+      };
+    case 'ATTENDANCE_RECORD_UNSENT_REMINDER':
+      return {
+        title: '아직 보내지 않은 알림장이 있어요',
+        body: unsentCount
+          ? `오늘 알림장 ${unsentCount}건을 23:59까지 보낼 수 있어요.`
+          : '오늘 알림장을 23:59까지 보낼 수 있어요.',
+      };
+    case 'ATTENDANCE_RECORD_SCHEDULE_FAILED':
+      return {
+        title: '예약한 알림장을 보내지 못했어요',
+        body: `${dogName} 알림장을 다시 보내 주세요.`,
+      };
     case NOTIFICATION_INBOX_TYPE.DAILY_NOTICE_ARRIVED:
     case NOTIFICATION_INBOX_TYPE.ATTENDANCE_RECORD_CREATED:
     case NOTIFICATION_INBOX_TYPE.ATTENDANCE_RECORD_UPDATED:

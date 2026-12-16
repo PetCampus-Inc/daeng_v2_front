@@ -1,9 +1,6 @@
-const STORAGE_KEY = 'owner-notice-schedule';
-const DAY_END_MINUTES = 23 * 60 + 59;
+import { formatKstTimeLabel } from '@shared/lib/calendar-date';
 
-interface NoticeScheduleMap {
-  [petId: string]: number;
-}
+const DAY_END_MINUTES = 23 * 60 + 59;
 
 function getKstNowMinutes(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -25,40 +22,31 @@ function formatScheduleClock(minutes: number) {
   return `${meridiem} ${hour12}:${String(minute).padStart(2, '0')}`;
 }
 
-function readNoticeSchedules(dateKey: string): NoticeScheduleMap {
-  if (typeof window === 'undefined') return {};
-  try {
-    const parsed: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}');
-    if (!parsed || typeof parsed !== 'object') return {};
-    const day = (parsed as Record<string, unknown>)[dateKey];
-    if (!day || typeof day !== 'object') return {};
-    return Object.fromEntries(
-      Object.entries(day as Record<string, unknown>).filter(
-        (entry): entry is [string, number] => typeof entry[1] === 'number'
-      )
-    );
-  } catch {
-    return {};
-  }
+function toScheduleTime(minutes: number) {
+  const hour = Math.floor(minutes / 60);
+  const minute = minutes % 60;
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
-function writeDay(dateKey: string, day: NoticeScheduleMap) {
-  const parsed: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}');
-  const store = parsed && typeof parsed === 'object' ? { ...(parsed as Record<string, unknown>) } : {};
-  store[dateKey] = day;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+/** `HH:mm` 또는 날짜시각을 오전/오후 시각으로 바꾼다. */
+function toScheduleClockLabel(value: string | null | undefined) {
+  if (!value) return null;
+  const timeMatch = /^(\d{1,2}):(\d{2})$/.exec(value);
+  if (timeMatch) return formatScheduleClock(Number(timeMatch[1]) * 60 + Number(timeMatch[2]));
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return formatKstTimeLabel(date);
 }
 
-function saveNoticeSchedule(dateKey: string, petId: string, minutes: number) {
-  const day = readNoticeSchedules(dateKey);
-  day[petId] = minutes;
-  writeDay(dateKey, day);
-}
+function toScheduleMinutes(value: string | null | undefined) {
+  if (!value) return null;
+  const timeMatch = /^(\d{1,2}):(\d{2})$/.exec(value);
+  if (timeMatch) return Number(timeMatch[1]) * 60 + Number(timeMatch[2]);
 
-function removeNoticeSchedule(dateKey: string, petId: string) {
-  const day = readNoticeSchedules(dateKey);
-  delete day[petId];
-  writeDay(dateKey, day);
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return getKstNowMinutes(date);
 }
 
 /** 현재 시각 다음 30분 단위부터 오늘 안에 고를 수 있는 칩 최대 5개. */
@@ -96,8 +84,8 @@ export {
   fromClockParts,
   getKstNowMinutes,
   getScheduleChipMinutes,
-  readNoticeSchedules,
-  removeNoticeSchedule,
-  saveNoticeSchedule,
   toClockParts,
+  toScheduleClockLabel,
+  toScheduleMinutes,
+  toScheduleTime,
 };

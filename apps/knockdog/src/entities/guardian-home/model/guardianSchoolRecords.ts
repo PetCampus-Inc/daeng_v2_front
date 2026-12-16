@@ -64,6 +64,7 @@ const CONDITION_LABELS: Record<string, string> = {
   ENERGETIC: '활력 넘치게 지냈어요',
   USUAL: '평소와 비슷했어요',
   RESTED: '차분히 휴식했어요',
+  LOW_ENERGY: '기운이 없어 보였어요',
   WATCH_AFTER_RETURN: '귀가 후 확인이 필요해요',
 };
 

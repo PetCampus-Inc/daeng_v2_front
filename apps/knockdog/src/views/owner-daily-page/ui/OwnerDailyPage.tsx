@@ -36,7 +36,6 @@ import { useUserStore } from '@entities/user';
 
 import { REQUEST_FAILED_MESSAGE } from '@shared/api';
 import { route } from '@shared/constants/route';
-import { readNoticeSchedules } from '@shared/lib/owner-notice-schedule/noticeSchedule';
 import { useStackNavigation } from '@shared/lib/bridge';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 import { NotificationBell } from '@shared/ui/notification-bell';
@@ -297,7 +296,6 @@ const OwnerDailyPage = () => {
                   filter={todayFilter}
                   onFilterChange={setTodayFilter}
                   pendingPetIds={pendingPetIds}
-                  scheduleMinutesByPetId={isToday ? readNoticeSchedules(selectedDateKey) : undefined}
                   onMemberClick={handleMemberClick}
                   onWriteRecord={handleNoticeClick}
                   onViewRecord={handleNoticeClick}

@@ -41,6 +41,9 @@ export const ownerDailyNoticeWriteContent = Object.freeze({
   scheduleCancelDescription: '취소하면 임시저장 상태로 돌아가요.\n다시 보내거나 예약할 수 있어요.',
   scheduleCanceledToast: '예약 발송을 취소했어요',
   scheduleChangedToast: '보내는 시간을 {time}으로 바꿨어요',
+  scheduleSaveFailedToast: '예약하지 못했어요. 다시 시도해 주세요',
+  alreadySentToast: '이미 보낸 알림장이에요',
+  scheduledDraftBlockedToast: '예약된 알림장이에요. 예약을 취소한 뒤 수정해 주세요',
   sentBadgeLabel: '보냄',
   readBadgeLabel: '읽음',
   allSentToast: '오늘 알림장을 모두 보냈어요',
@@ -84,8 +87,16 @@ const CONDITION_OPTIONS = [
   { id: 'ENERGETIC', label: '활력 넘치게 지냈어요' },
   { id: 'USUAL', label: '평소와 비슷했어요' },
   { id: 'RESTED', label: '차분히 휴식했어요' },
-  { id: 'WATCH_AFTER_RETURN', label: '기운이 없어 보였어요' },
+  { id: 'LOW_ENERGY', label: '기운이 없어 보였어요' },
 ] as const;
+
+const CONDITION_LABELS = {
+  ENERGETIC: '활력 넘치게 지냈어요',
+  USUAL: '평소와 비슷했어요',
+  RESTED: '차분히 휴식했어요',
+  LOW_ENERGY: '기운이 없어 보였어요',
+  WATCH_AFTER_RETURN: '귀가 후 확인이 필요해요',
+} as const;
 
 type ConditionOptionId = (typeof CONDITION_OPTIONS)[number]['id'];
 
@@ -104,6 +115,7 @@ const NOTICE_WRITE_STOOL_OPTIONS = STOOL_STATUS_OPTIONS.map((id) => ({
 type NoticeWriteStoolStatus = AttendanceRecordPoop;
 
 export {
+  CONDITION_LABELS,
   CONDITION_OPTIONS,
   NOTICE_WRITE_STOOL_OPTIONS,
   STOOL_STATUS,

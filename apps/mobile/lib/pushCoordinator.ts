@@ -244,6 +244,25 @@ class PushCoordinator {
       return;
     }
 
+    if (destination.kind === 'ownerDailyAttendanceList') {
+      navigationRef.navigate('Tabs', { screen: 'OwnerDaily' });
+      this.applyGuardianViewForDestination('OwnerDaily');
+      this.replaceTabQuery('OwnerDaily', {
+        tab: 'attendance-list',
+        ...(destination.date ? { date: destination.date } : {}),
+        source: 'push',
+      });
+      return;
+    }
+
+    if (destination.kind === 'ownerNoticeWrite') {
+      const path = `/owner/daily/notice/${destination.petId}`;
+      navigationRef.navigate('Tabs', { screen: 'OwnerDaily' });
+      navigationRef.dispatch(StackActions.push('Stack', { path: toStackWebUrl(path) }));
+      this.applyGuardianViewForDestination('OwnerDaily', path);
+      return;
+    }
+
     if (destination.kind === 'inquiryDetail') {
       navigationRef.dispatch(
         StackActions.push('Stack', { path: toStackWebUrl(`/mypage/inquiry/${destination.inquiryId}`) })

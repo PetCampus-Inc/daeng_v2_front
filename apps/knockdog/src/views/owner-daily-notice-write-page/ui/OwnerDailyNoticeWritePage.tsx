@@ -10,6 +10,7 @@ import { ActionButton, Icon } from '@knockdog/ui';
 import Image from 'next/image';
 
 import {
+  CONDITION_LABELS,
   CONDITION_OPTIONS,
   NOTICE_WRITE_STOOL_OPTIONS,
   ownerDailyNoticeWriteContent,
@@ -17,11 +18,6 @@ import {
   type NoticeWriteStoolStatus,
 } from '@views/owner-daily-notice-write-page/config/ownerDailyNoticeWriteContent';
 import { createNoticeWriteDate } from '@views/owner-daily-notice-write-page/lib/formatNoticeWriteDate';
-import {
-  readNoticeSnackOptions,
-  removeNoticeSnackOption,
-  saveNoticeSnackOption,
-} from '@views/owner-daily-notice-write-page/lib/noticeSnackOptions';
 import { openExpiredNoticeDialog } from '@views/owner-daily-notice-write-page/lib/useExpiredNoticeDialog';
 import { NoticeMemoTextarea } from '@views/owner-daily-notice-write-page/ui/NoticeMemoTextarea';
 import { NoticeScheduleSheet } from '@views/owner-daily-notice-write-page/ui/NoticeScheduleSheet';
@@ -33,12 +29,19 @@ import {
   buildAttendanceRecordPayload,
   normalizeAttendanceRecordCondition,
   normalizeAttendanceRecordPoop,
+  OWNER_ATTENDANCE_SNACKS_QUERY_KEY,
   ownerAttendanceRecordQueryKey,
   toAttendanceRecordDtoFromPayload,
   useAttendanceRecordMutation,
   useAttendanceRecordQuery,
+  useAttendanceSnackMutation,
+  useAttendanceSnacksQuery,
 } from '@entities/owner-attendance-record';
-import { useAttendanceCheckinoutTodayQuery } from '@entities/owner-attendance-checkinout';
+import {
+  OWNER_ATTENDANCE_CHECKINOUT_TODAY_QUERY_KEY,
+  useAttendanceCheckinoutTodayQuery,
+  type AttendanceCheckinoutTodayItem,
+} from '@entities/owner-attendance-checkinout';
 import { findOwnerMemberByDogName, findOwnerMemberByPetId, useOwnerMembersQuery } from '@entities/owner-member';
 import { useOwnerPetGuardianQuery, useOwnerPetQuery } from '@entities/owner-pet';
 import { formatAge } from '@entities/pet';
@@ -46,11 +49,12 @@ import { useUserStore } from '@entities/user';
 
 import { Header } from '@widgets/Header';
 
+import { ApiError } from '@shared/api';
 import {
   formatScheduleClock,
-  readNoticeSchedules,
-  removeNoticeSchedule,
-  saveNoticeSchedule,
+  toScheduleClockLabel,
+  toScheduleMinutes,
+  toScheduleTime,
 } from '@shared/lib/owner-notice-schedule/noticeSchedule';
 import { route } from '@shared/constants/route';
 import { STORAGE_KEYS } from '@shared/constants/storage';
@@ -106,6 +110,20 @@ function consumeTemplateRoundTrip(noticeId: string): boolean {
 function peekTemplateRoundTrip(noticeId: string): boolean {
   if (typeof window === 'undefined') return false;
   return sessionStorage.getItem(getTemplateRoundTripStorageKey(noticeId)) !== null;
+}
+
+function readApiCode(error: unknown) {
+  return error instanceof ApiError ? String(error.code) : '';
+}
+
+function isOpenNoticeTarget(item: AttendanceCheckinoutTodayItem) {
+  return (
+    !item.disconnected &&
+    (item.status === 'CHECKED_IN' || item.status === 'CHECKED_OUT') &&
+    !item.attendanceRecordSent &&
+    item.attendanceRecordStatus !== 'SENT' &&
+    item.attendanceRecordStatus !== 'SCHEDULED'
+  );
 }
 
 function isConditionOptionId(value: unknown): value is ConditionOptionId {
@@ -273,7 +291,7 @@ function OwnerNoticeEditor() {
   const { pushForResult, replace, reset } = useStackNavigation();
   const queryClient = useQueryClient();
   const userId = useUserStore((state) => state.user?.userId);
-  const { draftMutation, sendMutation } = useAttendanceRecordMutation();
+  const { draftMutation, sendMutation, reserveMutation, cancelScheduleMutation } = useAttendanceRecordMutation();
   const [noticeWriteDate] = useState(() => createNoticeWriteDate());
   const { data: attendanceRecord } = useAttendanceRecordQuery({
     petId: noticeId,
@@ -304,7 +322,6 @@ function OwnerNoticeEditor() {
   const [isDogMenuOpen, setIsDogMenuOpen] = useState(false);
   const [isSnackMenuOpen, setIsSnackMenuOpen] = useState(false);
   const [isCustomSnack, setIsCustomSnack] = useState(false);
-  const [snackOptions, setSnackOptions] = useState<string[]>([]);
   const [isNoticeMissing, setIsNoticeMissing] = useState(false);
   const [isConditionMissing, setIsConditionMissing] = useState(false);
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
@@ -329,14 +346,11 @@ function OwnerNoticeEditor() {
   const sendAttemptRef = useRef<NoticeSendAttempt | null>(null);
 
   const hasSentRecord = attendanceRecord?.status === 'SENT';
+  const isScheduled = attendanceRecord?.status === 'SCHEDULED';
   const isReadOnly = hasSentRecord && !isEditingSent;
-  const canDraftSave = !hasSentRecord;
+  const canDraftSave = !hasSentRecord && !isScheduled;
   const isEditMode = hasSentRecord && isEditingSent;
   const hasTrackedComposeStartRef = useRef(false);
-
-  useEffect(() => {
-    setSnackOptions(readNoticeSnackOptions());
-  }, []);
 
   useEffect(() => {
     if (!noticeId || isEditMode || hasTrackedComposeStartRef.current) return;
@@ -410,7 +424,9 @@ function OwnerNoticeEditor() {
   }
 
   const dogName = pet?.name ?? student?.dogName ?? '';
-  const guardianName = student?.guardianName?.trim() || petGuardian?.name?.trim() || '';
+  const currentTodayItem = (todayAttendance?.items ?? []).find((item) => item.petId === noticeId);
+  const guardianName =
+    currentTodayItem?.guardianName || student?.guardianName?.trim() || petGuardian?.name?.trim() || '';
   const profileImageUrl = pet?.profileImageUrl ?? student?.profileImageUrl ?? undefined;
   const genderIcon = pet?.gender === 'MALE' ? 'Male' : 'Female';
   const petSummary = [
@@ -426,7 +442,13 @@ function OwnerNoticeEditor() {
     selectedStoolStatus !== null ||
     stoolMemo.trim().length > 0 ||
     notice.trim().length > 0;
-  const isSubmitting = draftMutation.isPending || sendMutation.isPending;
+  const isSubmitting =
+    draftMutation.isPending ||
+    sendMutation.isPending ||
+    reserveMutation.isPending ||
+    cancelScheduleMutation.isPending;
+  const { data: snackItems = [] } = useAttendanceSnacksQuery({ enabled: Boolean(userId) });
+  const { deleteMutation: deleteSnackMutation } = useAttendanceSnackMutation();
 
   const buildPayload = () => {
     if (!noticeId) throw new Error('petId가 없습니다.');
@@ -471,15 +493,7 @@ function OwnerNoticeEditor() {
   const openFollowUp = (kind: 'sent' | 'scheduled', timeLabel?: string) => {
     if (!noticeId) return;
     const items = todayAttendance?.items ?? [];
-    const schedules = readNoticeSchedules(noticeWriteDate.dateKey);
-    const remaining = items.filter(
-      (item) =>
-        !item.disconnected &&
-        (item.status === 'CHECKED_IN' || item.status === 'CHECKED_OUT') &&
-        !item.attendanceRecordSent &&
-        item.petId !== noticeId &&
-        schedules[item.petId] == null
-    );
+    const remaining = items.filter((item) => isOpenNoticeTarget(item) && item.petId !== noticeId);
     const currentIndex = items.findIndex((item) => item.petId === noticeId);
     const nextDog =
       remaining.find((item) => items.findIndex((candidate) => candidate.petId === item.petId) > currentIndex) ??
@@ -513,9 +527,7 @@ function OwnerNoticeEditor() {
   const applyDraft = (draft: NoticeDraft, options?: { asPersisted?: boolean }) => {
     setSelectedConditionId(draft.selectedConditionId);
     setSnack(draft.snack);
-    const savedSnacks = readNoticeSnackOptions();
-    setSnackOptions(savedSnacks);
-    setIsCustomSnack(draft.snack.trim().length > 0 && !savedSnacks.includes(draft.snack.trim()));
+    setIsCustomSnack(false);
     setSelectedStoolStatus(draft.selectedStoolStatus);
     setStoolMemo(draft.stoolMemo);
     setNotice(draft.notice);
@@ -527,8 +539,7 @@ function OwnerNoticeEditor() {
   const handleBackClick = useCallback(() => {
     if (isSubmitting) return;
 
-    const hasSchedule = Boolean(noticeId && readNoticeSchedules(noticeWriteDate.dateKey)[noticeId] != null);
-    if (isReadOnly || (hasSchedule && !isEditingSent)) {
+    if (isReadOnly || (isScheduled && !isEditingSent)) {
       returnToOwnerDailyTodayAttendance();
       return;
     }
@@ -573,7 +584,7 @@ function OwnerNoticeEditor() {
         />
       ));
     });
-  }, [isEditingSent, isReadOnly, isSubmitting, noticeId, noticeWriteDate.dateKey, returnToOwnerDailyTodayAttendance]);
+  }, [isEditingSent, isReadOnly, isScheduled, isSubmitting, returnToOwnerDailyTodayAttendance]);
 
   useNativeBackHandler(handleBackClick);
 
@@ -668,6 +679,7 @@ function OwnerNoticeEditor() {
         message: '',
         data: saved?.data ?? toAttendanceRecordDtoFromPayload(payload, 'DRAFT'),
       });
+      void queryClient.invalidateQueries({ queryKey: [OWNER_ATTENDANCE_SNACKS_QUERY_KEY] });
       toast({
         type: 'success',
         shape: 'rounded',
@@ -676,13 +688,17 @@ function OwnerNoticeEditor() {
         title: successMessage,
       });
       return true;
-    } catch {
+    } catch (error) {
+      const blocked = readApiCode(error) === 'ATTENDANCE_RECORD-409-3';
+      const message = blocked
+        ? ownerDailyNoticeWriteContent.scheduledDraftBlockedToast
+        : ownerDailyNoticeWriteContent.draftSaveFailedToast;
       toast({
         icon: 'info',
         shape: 'rounded',
         position: 'bottom',
-        nativeTitle: ownerDailyNoticeWriteContent.draftSaveFailedToast,
-        title: ownerDailyNoticeWriteContent.draftSaveFailedToast,
+        nativeTitle: message,
+        title: message,
       });
       return false;
     }
@@ -760,7 +776,25 @@ function OwnerNoticeEditor() {
 
       sendAttemptRef.current = { idempotencyKey, payloadSignature };
       sent = await sendMutation.mutateAsync({ payload, idempotencyKey });
-    } catch {
+    } catch (error) {
+      const code = readApiCode(error);
+      if (code === 'ATTENDANCE_RECORD-400-2') {
+        reportMissingFields();
+        return;
+      }
+      if (code === 'ATTENDANCE_RECORD-409-2') {
+        toast({
+          icon: 'info',
+          shape: 'rounded',
+          position: 'bottom',
+          nativeTitle: ownerDailyNoticeWriteContent.alreadySentToast,
+          title: ownerDailyNoticeWriteContent.alreadySentToast,
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ownerAttendanceRecordQueryKey(noticeId, noticeWriteDate.dateKey),
+        });
+        return;
+      }
       // SENT 수정 실패 시 draft를 저장해도 재진입 시 attendanceRecord(SENT) hydrate가
       // draft 복원을 막고, 임시저장 안내가 실제 복원과 불일치함 → 현재 화면에서 재시도만 유도
       if (!isEditMode) {
@@ -813,7 +847,8 @@ function OwnerNoticeEditor() {
     }
 
     clearNoticeDraft(noticeId, noticeWriteDate.dateKey);
-    removeNoticeSchedule(noticeWriteDate.dateKey, noticeId);
+    void queryClient.invalidateQueries({ queryKey: [OWNER_ATTENDANCE_CHECKINOUT_TODAY_QUERY_KEY] });
+    void queryClient.invalidateQueries({ queryKey: [OWNER_ATTENDANCE_SNACKS_QUERY_KEY] });
     queryClient.setQueryData(ownerAttendanceRecordQueryKey(noticeId, noticeWriteDate.dateKey), {
       status: 200,
       code: 'OK',
@@ -858,6 +893,24 @@ function OwnerNoticeEditor() {
     const navigate = () => {
       replace({ pathname: route.owner.daily.notice.write.root.replace('[id]', petId) });
     };
+    if (isScheduled && hasUnsavedChanges && hasAnyContent) {
+      const minutes = toScheduleMinutes(attendanceRecord?.scheduledAt);
+      if (minutes == null) return;
+      try {
+        await reserveMutation.mutateAsync({ payload: buildPayload(), scheduledTime: toScheduleTime(minutes) });
+        void queryClient.invalidateQueries({ queryKey: [OWNER_ATTENDANCE_CHECKINOUT_TODAY_QUERY_KEY] });
+        navigate();
+      } catch {
+        toast({
+          icon: 'info',
+          shape: 'rounded',
+          position: 'bottom',
+          nativeTitle: ownerDailyNoticeWriteContent.scheduleSaveFailedToast,
+          title: ownerDailyNoticeWriteContent.scheduleSaveFailedToast,
+        });
+      }
+      return;
+    }
     if (hasUnsavedChanges && hasAnyContent && canDraftSave) {
       const snapshot = currentDraft;
       const dogName = pet?.name?.trim() || '강아지';
@@ -884,13 +937,48 @@ function OwnerNoticeEditor() {
 
   const handleScheduleConfirm = async (minutes: number) => {
     if (!noticeId || isSubmitting) return;
+    const timeLabel = formatScheduleClock(minutes);
+    const scheduledTime = toScheduleTime(minutes);
+    try {
+      const payload = buildPayload();
+      const saved = await reserveMutation.mutateAsync({ payload, scheduledTime });
+      saveNoticeDraft(noticeId, noticeWriteDate.dateKey, currentDraft);
+      persistedDraftRef.current = currentDraft;
+      queryClient.setQueryData(ownerAttendanceRecordQueryKey(noticeId, noticeWriteDate.dateKey), {
+        status: 200,
+        code: 'OK',
+        message: '',
+        data: saved?.data ?? toAttendanceRecordDtoFromPayload(payload, 'SCHEDULED', scheduledTime),
+      });
+      void queryClient.invalidateQueries({ queryKey: [OWNER_ATTENDANCE_CHECKINOUT_TODAY_QUERY_KEY] });
+      void queryClient.invalidateQueries({ queryKey: [OWNER_ATTENDANCE_SNACKS_QUERY_KEY] });
+    } catch (error) {
+      if (readApiCode(error) === 'ATTENDANCE_RECORD-409-2') {
+        toast({
+          icon: 'info',
+          shape: 'rounded',
+          position: 'bottom',
+          nativeTitle: ownerDailyNoticeWriteContent.alreadySentToast,
+          title: ownerDailyNoticeWriteContent.alreadySentToast,
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ownerAttendanceRecordQueryKey(noticeId, noticeWriteDate.dateKey),
+        });
+        setIsScheduleOpen(false);
+        return;
+      }
+      toast({
+        icon: 'info',
+        shape: 'rounded',
+        position: 'bottom',
+        nativeTitle: ownerDailyNoticeWriteContent.scheduleSaveFailedToast,
+        title: ownerDailyNoticeWriteContent.scheduleSaveFailedToast,
+      });
+      return;
+    }
+    setIsScheduleOpen(false);
     if (scheduleMode === 'change') {
-      saveNoticeSchedule(noticeWriteDate.dateKey, noticeId, minutes);
-      setIsScheduleOpen(false);
-      const changedToast = ownerDailyNoticeWriteContent.scheduleChangedToast.replace(
-        '{time}',
-        formatScheduleClock(minutes)
-      );
+      const changedToast = ownerDailyNoticeWriteContent.scheduleChangedToast.replace('{time}', timeLabel);
       toast({
         type: 'success',
         shape: 'rounded',
@@ -900,30 +988,7 @@ function OwnerNoticeEditor() {
       });
       return;
     }
-    try {
-      const payload = buildPayload();
-      const saved = await draftMutation.mutateAsync(payload);
-      saveNoticeDraft(noticeId, noticeWriteDate.dateKey, currentDraft);
-      persistedDraftRef.current = currentDraft;
-      queryClient.setQueryData(ownerAttendanceRecordQueryKey(noticeId, noticeWriteDate.dateKey), {
-        status: 200,
-        code: 'OK',
-        message: '',
-        data: saved?.data ?? toAttendanceRecordDtoFromPayload(payload, 'DRAFT'),
-      });
-      saveNoticeSchedule(noticeWriteDate.dateKey, noticeId, minutes);
-    } catch {
-      toast({
-        icon: 'info',
-        shape: 'rounded',
-        position: 'bottom',
-        nativeTitle: ownerDailyNoticeWriteContent.draftSaveFailedToast,
-        title: ownerDailyNoticeWriteContent.draftSaveFailedToast,
-      });
-      return;
-    }
-    setIsScheduleOpen(false);
-    openFollowUp('scheduled', formatScheduleClock(minutes));
+    openFollowUp('scheduled', timeLabel);
   };
 
   const handleChangeScheduleClick = () => {
@@ -940,16 +1005,49 @@ function OwnerNoticeEditor() {
       cancelLabel: ownerDailyNoticeWriteContent.sendConfirmCloseLabel,
       confirmLabel: ownerDailyNoticeWriteContent.scheduleCancelLabel,
     };
-    const cancelSchedule = () => {
-      removeNoticeSchedule(noticeWriteDate.dateKey, noticeId);
-      setIsEditingSent(true);
-      toast({
-        type: 'success',
-        shape: 'rounded',
-        position: 'bottom',
-        nativeTitle: ownerDailyNoticeWriteContent.scheduleCanceledToast,
-        title: ownerDailyNoticeWriteContent.scheduleCanceledToast,
-      });
+    const cancelSchedule = async () => {
+      try {
+        const saved = await cancelScheduleMutation.mutateAsync({
+          petId: noticeId,
+          date: noticeWriteDate.dateKey,
+        });
+        queryClient.setQueryData(ownerAttendanceRecordQueryKey(noticeId, noticeWriteDate.dateKey), {
+          status: 200,
+          code: 'OK',
+          message: '',
+          data: saved?.data ?? toAttendanceRecordDtoFromPayload(buildPayload(), 'DRAFT'),
+        });
+        void queryClient.invalidateQueries({ queryKey: [OWNER_ATTENDANCE_CHECKINOUT_TODAY_QUERY_KEY] });
+        setIsEditingSent(true);
+        toast({
+          type: 'success',
+          shape: 'rounded',
+          position: 'bottom',
+          nativeTitle: ownerDailyNoticeWriteContent.scheduleCanceledToast,
+          title: ownerDailyNoticeWriteContent.scheduleCanceledToast,
+        });
+      } catch (error) {
+        if (readApiCode(error) === 'ATTENDANCE_RECORD-409-2') {
+          toast({
+            icon: 'info',
+            shape: 'rounded',
+            position: 'bottom',
+            nativeTitle: ownerDailyNoticeWriteContent.alreadySentToast,
+            title: ownerDailyNoticeWriteContent.alreadySentToast,
+          });
+          void queryClient.invalidateQueries({
+            queryKey: ownerAttendanceRecordQueryKey(noticeId, noticeWriteDate.dateKey),
+          });
+          return;
+        }
+        toast({
+          icon: 'info',
+          shape: 'rounded',
+          position: 'bottom',
+          nativeTitle: ownerDailyNoticeWriteContent.scheduleSaveFailedToast,
+          title: ownerDailyNoticeWriteContent.scheduleSaveFailedToast,
+        });
+      }
     };
     openConfirmDialog(confirmCopy).then((result) => {
       if (result.status === 'resolved') {
@@ -1060,12 +1158,17 @@ function OwnerNoticeEditor() {
     (item) =>
       item.petId !== noticeId && !item.disconnected && (item.status === 'CHECKED_IN' || item.status === 'CHECKED_OUT')
   );
-  const showCustomSnack = isCustomSnack || (snack.trim().length > 0 && !snackOptions.includes(snack));
-  const scheduledMinutes = noticeId == null ? null : (readNoticeSchedules(noticeWriteDate.dateKey)[noticeId] ?? null);
-  const showManagedView = (hasSentRecord || scheduledMinutes != null) && !isEditingSent;
+  const savedSnackNames = snackItems.map((item) => item.name);
+  const showCustomSnack = isCustomSnack || (snack.trim().length > 0 && !savedSnackNames.includes(snack.trim()));
+  const scheduleClock = isScheduled ? toScheduleClockLabel(attendanceRecord?.scheduledAt) : null;
+  const scheduledMinutes = isScheduled ? toScheduleMinutes(attendanceRecord?.scheduledAt) : null;
+  const showManagedView = (hasSentRecord || isScheduled) && !isEditingSent;
+  const conditionChipLabel =
+    CONDITION_OPTIONS.find((option) => option.id === selectedConditionId)?.label ??
+    (attendanceRecord?.condition ? CONDITION_LABELS[attendanceRecord.condition] : '');
   const summaryChips = (
     [
-      ['컨디션', CONDITION_OPTIONS.find((option) => option.id === selectedConditionId)?.label ?? ''],
+      ['컨디션', conditionChipLabel],
       ['간식', snack.trim()],
       ['배변', NOTICE_WRITE_STOOL_OPTIONS.find((option) => option.id === selectedStoolStatus)?.label ?? ''],
     ] as const
@@ -1075,14 +1178,14 @@ function OwnerNoticeEditor() {
     : attendanceRecord?.sentAt
       ? `${ownerDailyNoticeWriteContent.sentBadgeLabel}: ${attendanceRecord.sentAt}`
       : ownerDailyNoticeWriteContent.sentBadgeLabel;
-  const hasScheduleBanner = scheduledMinutes != null && !hasSentRecord;
+  const hasScheduleBanner = scheduleClock != null && !hasSentRecord;
   const managedBody = (
     <>
       {hasScheduleBanner ? (
         <div className='px-4 py-5'>
           <div className='bg-info-light radius-r3 flex flex-col gap-3 px-4 py-3.5'>
             <div className='flex flex-col gap-0.5'>
-              <p className='body1-bold text-info'>오늘 {formatScheduleClock(scheduledMinutes)}에 보낼 예정이에요</p>
+              <p className='body1-bold text-info'>오늘 {scheduleClock}에 보낼 예정이에요</p>
               <p className='body2-regular text-text-secondary'>{ownerDailyNoticeWriteContent.scheduleBannerHelp}</p>
             </div>
             <div className='flex gap-2'>
@@ -1266,7 +1369,7 @@ function OwnerNoticeEditor() {
                     </p>
                   ) : (
                     otherDogs.map((item) => {
-                      const guardian = findOwnerMemberByPetId(members, item.petId)?.guardianName;
+                      const guardian = item.guardianName || findOwnerMemberByPetId(members, item.petId)?.guardianName;
                       return (
                         <button
                           key={item.petId}
@@ -1408,24 +1511,30 @@ function OwnerNoticeEditor() {
                       >
                         {ownerDailyNoticeWriteContent.snackCustomLabel}
                       </button>
-                      {snackOptions.map((option) => (
-                        <div key={option} className='border-line-100 flex items-center border-b last:border-b-0'>
+                      {snackItems.map((option) => (
+                        <div key={option.id} className='border-line-100 flex items-center border-b last:border-b-0'>
                           <button
                             type='button'
                             className='body1-regular text-text-primary min-w-0 flex-1 px-4 py-3.5 text-left'
                             onClick={() => {
                               setIsCustomSnack(false);
-                              setSnack(option);
+                              setSnack(option.name);
                               setIsSnackMenuOpen(false);
                             }}
                           >
-                            {option}
+                            {option.name}
                           </button>
                           <button
                             type='button'
-                            aria-label={`${option} 삭제`}
+                            aria-label={`${option.name} 삭제`}
                             className='text-text-tertiary px-4 py-3.5'
-                            onClick={() => setSnackOptions(removeNoticeSnackOption(option))}
+                            onClick={() => {
+                              deleteSnackMutation.mutate(option.id);
+                              if (snack === option.name) {
+                                setSnack('');
+                                setIsCustomSnack(false);
+                              }
+                            }}
                           >
                             <Icon icon='Close' className='size-4' />
                           </button>
@@ -1444,10 +1553,6 @@ function OwnerNoticeEditor() {
                       onChange={(value) => {
                         setIsCustomSnack(true);
                         setSnack(value);
-                      }}
-                      onBlur={() => {
-                        if (!snack.trim()) return;
-                        setSnackOptions(saveNoticeSnackOption(snack));
                       }}
                     />
                   ) : null}

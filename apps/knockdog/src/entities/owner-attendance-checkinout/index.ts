@@ -41,6 +41,7 @@ export type {
   AttendanceCheckinoutTodayDto,
   AttendanceCheckinoutTodayItem,
   AttendanceCheckinoutTodayItemDto,
+  AttendanceRecordListStatus,
   CheckinoutStatus,
   TodayAttendanceFilter,
 } from './model/attendanceCheckinout';

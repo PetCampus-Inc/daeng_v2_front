@@ -23,6 +23,8 @@ export type PushDestination =
   | { kind: 'ownerMembers'; dedupeKey: string }
   | { kind: 'ownerExpiringMembers'; dedupeKey: string }
   | { kind: 'inquiryDetail'; inquiryId: string; dedupeKey: string }
+  | { kind: 'ownerDailyAttendanceList'; date?: string; dedupeKey: string }
+  | { kind: 'ownerNoticeWrite'; petId: string; date?: string; dedupeKey: string }
   | { kind: 'fallback' };
 
 type UnknownRecord = Record<string, unknown>;
@@ -278,6 +280,23 @@ export function resolvePushDestination(value: unknown): PushDestination {
     const inquiryId = toPositiveId(payload.inquiryId);
     return inquiryId
       ? { kind: 'inquiryDetail', inquiryId, dedupeKey: `${payload.type}:${inquiryId}` }
+      : { kind: 'fallback' };
+  }
+
+  if (payload.type === 'ATTENDANCE_RECORD_UNSENT_REMINDER') {
+    const date = toDateKey(payload.date);
+    return {
+      kind: 'ownerDailyAttendanceList',
+      date: date ?? undefined,
+      dedupeKey: `${payload.type}:${date ?? 'today'}`,
+    };
+  }
+
+  if (payload.type === 'ATTENDANCE_RECORD_SCHEDULE_FAILED') {
+    const petId = toPositiveId(payload.petId);
+    const date = toDateKey(payload.date);
+    return petId
+      ? { kind: 'ownerNoticeWrite', petId, date: date ?? undefined, dedupeKey: `${payload.type}:${petId}:${date ?? ''}` }
       : { kind: 'fallback' };
   }
 
