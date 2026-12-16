@@ -414,7 +414,8 @@ export function registerImagePickerHandlers(options: ImagePickerOptions) {
         requestId,
         cancelled: false,
         assets: [],
-        failure: 'network',
+        failure: skipUpload ? 'none_valid' : 'network',
+        skipped: skipUpload ? { invalidSpecCount: 0, unreadableCount: 1 } : undefined,
       });
     } finally {
       await Promise.allSettled(documentUris.map((uri) => FileSystem.deleteAsync(uri, { idempotent: true })));
