@@ -168,6 +168,8 @@ const OwnerDailyTodayAttendanceCard = ({
               size='large'
               className='flex-1 font-bold'
               disabled={isPending}
+              data-tour={button.kind === 'writeRecord' ? 'write-record' : undefined}
+              data-demo-allowed={button.kind === 'writeRecord' || button.kind === 'viewRecord' ? '' : undefined}
               onClick={() => handleButtonClick(button.kind)}
             >
               {button.kind === 'writeRecord' && scheduleClock ? BUTTON_LABEL.viewRecord : BUTTON_LABEL[button.kind]}

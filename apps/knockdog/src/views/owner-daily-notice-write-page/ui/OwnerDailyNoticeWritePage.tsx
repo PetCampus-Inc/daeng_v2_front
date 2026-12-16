@@ -59,6 +59,7 @@ import {
   toScheduleMinutes,
   toScheduleTime,
 } from '@shared/lib/owner-notice-schedule/noticeSchedule';
+import { isDemoModeActive } from '@shared/lib/demo-mode';
 import { route } from '@shared/constants/route';
 import { STORAGE_KEYS } from '@shared/constants/storage';
 import {
@@ -488,7 +489,8 @@ function OwnerNoticeEditor() {
   }, [reset]);
 
   const openFollowUp = (kind: 'sent' | 'scheduled', timeLabel?: string) => {
-    if (!noticeId) return;
+    // 체험 중에는 이어쓰기 안내 대신 체험의 `다음` 안내가 뜬다.
+    if (!noticeId || isDemoModeActive()) return;
     const items = todayAttendance?.items ?? [];
     const remaining = items.filter((item) => isOpenNoticeTarget(item) && item.petId !== noticeId);
     const currentIndex = items.findIndex((item) => item.petId === noticeId);
@@ -1279,7 +1281,7 @@ function OwnerNoticeEditor() {
   );
 
   return (
-    <div className='bg-bg-0 relative flex min-h-0 flex-1 flex-col'>
+    <div data-demo-allowed className='bg-bg-0 relative flex min-h-0 flex-1 flex-col'>
       <ActionLoadingOverlay isPending={isSubmitting} />
       <Header>
         <Header.LeftSection>
@@ -1289,7 +1291,12 @@ function OwnerNoticeEditor() {
         <Header.RightSection>
           {showManagedView ? (
             isExpired ? null : (
-              <button type='button' className='body1-bold text-primitive-neutral-500' onClick={handleEditClick}>
+              <button
+                type='button'
+                className='body1-bold text-primitive-neutral-500'
+                data-demo-blocked
+                onClick={handleEditClick}
+              >
                 {ownerDailyNoticeWriteContent.editButtonLabel}
               </button>
             )
@@ -1436,6 +1443,7 @@ function OwnerNoticeEditor() {
                     variant='secondaryLine'
                     size='small'
                     className='caption2-semibold h-auto w-auto shrink-0 px-3 py-2'
+                    data-demo-blocked
                     onClick={handleLoadTemplateClick}
                   >
                     {ownerDailyNoticeWriteContent.loadTemplateLabel}
@@ -1664,6 +1672,7 @@ function OwnerNoticeEditor() {
                 size='large'
                 className='min-w-0 flex-1'
                 disabled={isSubmitting}
+                data-demo-blocked
                 onClick={handleScheduleClick}
               >
                 <img src='/images/notice-schedule-send.svg' alt='' width={20} height={20} />
@@ -1674,8 +1683,9 @@ function OwnerNoticeEditor() {
               type='button'
               variant='primaryFill'
               size='large'
-              className='min-w-0 flex-1'
+              className='min-w-0 flex-1 font-bold'
               disabled={isSubmitting}
+              data-tour='send-notice'
               onClick={handleSendClick}
             >
               {ownerDailyNoticeWriteContent.sendButtonLabel}
