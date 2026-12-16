@@ -7,6 +7,7 @@ import { useUserStore } from '@entities/user';
 import { route } from '@shared/constants/route';
 import { useStackNavigation, useTabNavigation } from '@shared/lib/bridge';
 import type { Query } from '@shared/lib/bridge/queryUtils';
+import { isDemoModeActive } from '@shared/lib/demo-mode';
 import { isNativeWebView } from '@shared/lib/device';
 
 const HOME_DATE_FORMATTER = new Intl.DateTimeFormat('ko-KR', {
@@ -58,8 +59,11 @@ const useOwnerHomePage = () => {
       tab: 'attendance-list',
       focusStatus: (ownerHome?.operationStatus.checkedOutCount ?? 0) > 0 ? 'checkedOut' : undefined,
     });
+  /** 알림장을 안 쓴 원생 목록을 연다. 둘러보기는 등원 처리부터 따라 하므로 `등원처리` 탭을 연다. */
   const handleNoticebookStatusClick = () =>
-    navigateToOwnerDaily({ tab: 'attendance-list', todayFilter: 'UNSENT_RECORD' });
+    navigateToOwnerDaily(
+      isDemoModeActive() ? { tab: 'attendance-check' } : { tab: 'attendance-list', todayFilter: 'UNSENT_RECORD' }
+    );
   const handleConnectionClick = () =>
     push({ pathname: route.owner.members.root, query: { [OWNER_MEMBERS_TAB_QUERY_KEY]: OWNER_MEMBERS_TAB.pending } });
   const handleTicketsClick = () =>

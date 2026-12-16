@@ -184,6 +184,8 @@ const OwnerDailyAttendanceCard = ({
               size='large'
               className='flex-1 font-bold'
               disabled={isPending}
+              data-tour='check-in'
+              data-demo-allowed
               onClick={() => onCheckIn(item)}
             >
               등원처리

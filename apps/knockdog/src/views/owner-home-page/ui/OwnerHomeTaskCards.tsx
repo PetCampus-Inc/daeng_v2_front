@@ -20,12 +20,14 @@ const OwnerHomeTaskCards = ({
   onNewsClick,
   onTicketsClick,
 }: OwnerHomeTaskCardsProps) => (
-  <section aria-label='유치원 업무' className='gap-x2 grid grid-cols-2'>
+  <section aria-label='유치원 업무' className='gap-x2 grid grid-cols-[180px_minmax(0,1fr)]'>
     {noticebookState ?? (
       <button
         type='button'
         onClick={onNoticebookClick}
-        className='bg-fill-primary-50 radius-r5 p-x5 relative flex min-h-[180px] min-w-0 flex-col justify-between overflow-hidden text-left'
+        data-tour='home-notice'
+        data-demo-allowed
+        className='bg-fill-primary-50 radius-r5 p-x5 relative flex aspect-square min-w-0 flex-col justify-between self-start overflow-hidden text-left'
       >
         <Image
           src='/images/owner_home_paw.svg'
@@ -45,6 +47,8 @@ const OwnerHomeTaskCards = ({
       <button
         type='button'
         onClick={onNewsClick}
+        data-tour='home-news'
+        data-demo-allowed
         className='bg-bg-0 radius-r5 gap-x1 py-x2 pl-x5 pr-x2 flex min-h-[86px] flex-1 flex-col justify-center text-left'
       >
         <span className='h3-semibold text-text-primary'>소식 관리</span>

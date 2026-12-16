@@ -21,6 +21,7 @@ const OwnerMemberProfileDisconnectButton = ({
   return (
     <DisconnectButton
       type='button'
+      data-demo-blocked
       disabled={isDisconnecting}
       onClick={() => {
         handleDisconnectClick().catch(() => undefined);

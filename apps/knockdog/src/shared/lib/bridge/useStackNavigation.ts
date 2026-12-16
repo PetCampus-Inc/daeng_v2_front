@@ -3,6 +3,7 @@
 import { useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useBridge } from './BridgeProvider';
+import { blockDemoNavigation } from '@shared/lib/demo-mode';
 import { isNativeWebView } from '@shared/lib/device';
 import { METHODS, makeId, BridgeEventMap } from '@knockdog/bridge-core';
 import { buildHref, buildNativeFullPath, type Query } from './queryUtils';
@@ -71,6 +72,7 @@ function useStackNavigation() {
       forcedTxId?: string | null
     ) => {
       const { pathname, query, params, replace, scroll } = options;
+      if (blockDemoNavigation(pathname)) return;
 
       const isExternalUrl = pathname.startsWith('http://') || pathname.startsWith('https://');
       const fullPath = isExternalUrl ? pathname : buildNativeFullPath(pathname);
@@ -155,6 +157,8 @@ function useStackNavigation() {
 
   const reset = useCallback(
     async (pathname: string = '/', query?: Query, params?: Params) => {
+      if (blockDemoNavigation(pathname)) return;
+
       const isExternalUrl = pathname.startsWith('http://') || pathname.startsWith('https://');
       const fullPath = isExternalUrl ? pathname : buildNativeFullPath(pathname);
 
@@ -256,6 +260,9 @@ function useStackNavigation() {
    */
   const pushForResult = useCallback(
     async <T>(options: Omit<PushOptions, 'replace'>, timeoutMs = 30_000): Promise<T | undefined> => {
+      // 체험에서 막은 화면은 열리지 않아 결과가 오지 않으므로 바로 끝낸다.
+      if (blockDemoNavigation(options.pathname)) return undefined;
+
       const txId = makeId();
 
       return new Promise<T | undefined>((resolve, reject) => {

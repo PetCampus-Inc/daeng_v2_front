@@ -11,6 +11,7 @@ import { useShowOwnerBottomNav } from '@features/role-conversion';
 import { useRequiredTermsConsentOverlayStore } from '@features/required-terms-consent';
 import { BOTTOM_NAV_ATTRIBUTE } from '@shared/constants';
 import { isNativeWebView } from '@shared/lib';
+import { blockDemoNavigation, isDemoAllowedPath } from '@shared/lib/demo-mode';
 import { useWebBottomNavStore } from '@shared/store';
 
 function navItemTestId(href: string) {
@@ -29,7 +30,9 @@ function isActiveNavItem(pathname: string, href: string) {
 function BottomNavBarLinks() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const isSearchResult = pathname === '/' && searchParams.get('saved') !== 'true' &&
+  const isSearchResult =
+    pathname === '/' &&
+    searchParams.get('saved') !== 'true' &&
     (searchParams.get('searchResult') === '1' || !!searchParams.get('query'));
   const showOwnerBottomNav = useShowOwnerBottomNav();
   const isTermsOverlayOpen = useRequiredTermsConsentOverlayStore((state) => state.isBlockingOverlayOpen);
@@ -39,7 +42,13 @@ function BottomNavBarLinks() {
   const navItems = showOwnerBottomNav ? OWNER_NAV_ITEMS : GUARDIAN_NAV_ITEMS;
   const bottomNavMarkerProps = { [BOTTOM_NAV_ATTRIBUTE]: '' };
 
-  if (isTermsOverlayOpen || isFilterBottomSheetOpen || isMapDetailSheetOpen || isSearchResult || (pathname === '/save' && isSaveOverlayOpen)) {
+  if (
+    isTermsOverlayOpen ||
+    isFilterBottomSheetOpen ||
+    isMapDetailSheetOpen ||
+    isSearchResult ||
+    (pathname === '/save' && isSaveOverlayOpen)
+  ) {
     return null;
   }
 
@@ -61,6 +70,10 @@ function BottomNavBarLinks() {
               key={item.href}
               href={item.href}
               data-testid={navItemTestId(item.href)}
+              data-demo-allowed={isDemoAllowedPath(item.href) ? '' : undefined}
+              onClick={(event) => {
+                if (blockDemoNavigation(item.href)) event.preventDefault();
+              }}
               className={cn(
                 'flex flex-1 flex-col items-center justify-center gap-y-1 transition-colors duration-100 motion-reduce:transition-none',
                 labelColorClassName
@@ -85,7 +98,12 @@ function BottomNavBarLinks() {
                   />
                 )}
               </div>
-              <span className={cn('caption1-semibold leading-[18px] tracking-normal', showOwnerBottomNav && 'tracking-[-0.02em]')}>
+              <span
+                className={cn(
+                  'caption1-semibold leading-[18px] tracking-normal',
+                  showOwnerBottomNav && 'tracking-[-0.02em]'
+                )}
+              >
                 {item.label}
               </span>
             </Link>

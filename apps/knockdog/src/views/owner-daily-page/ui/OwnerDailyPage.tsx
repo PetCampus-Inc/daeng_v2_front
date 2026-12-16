@@ -34,6 +34,7 @@ import { Header } from '@widgets/Header';
 import { useHasUnreadNotificationQuery } from '@entities/notification';
 import { useUserStore } from '@entities/user';
 
+import { isDemoModeActive } from '@shared/lib/demo-mode';
 import { REQUEST_FAILED_MESSAGE } from '@shared/api';
 import { route } from '@shared/constants/route';
 import { useStackNavigation } from '@shared/lib/bridge';
@@ -102,6 +103,11 @@ const OwnerDailyPage = () => {
     handleCancelAbsent,
     handleCancelCheckOut,
   } = useOwnerDailyActions({ userId, dateKey: selectedDateKey });
+  /** 둘러보기는 등원 처리 다음에 알림장을 쓰므로, 처리하면 `등원목록` 탭으로 옮긴다. */
+  const handleCheckInAndContinue = async (member: Parameters<typeof handleCheckIn>[0]) => {
+    await handleCheckIn(member);
+    if (isDemoModeActive()) handleTabChange('attendance-list');
+  };
   const { openCancelDialog } = useOwnerDailyCancelDialog({
     onCancelCheckIn: handleCancelCheckIn,
     onCancelAbsent: handleCancelAbsent,
@@ -240,6 +246,7 @@ const OwnerDailyPage = () => {
             <TabsList className='bg-bg-0 h-x12 sticky top-0 z-10 shrink-0 border-b-0 shadow-[inset_0_-1px_0_0_var(--color-line-200)]'>
               <TabsTrigger
                 value='attendance-check'
+                data-demo-allowed
                 data-testid='owner-daily-tab-attendance-check'
                 className={TAB_TRIGGER_CLASS_NAME}
               >
@@ -247,6 +254,7 @@ const OwnerDailyPage = () => {
               </TabsTrigger>
               <TabsTrigger
                 value='attendance-list'
+                data-demo-allowed
                 data-testid='owner-daily-tab-today-attendance'
                 className={TAB_TRIGGER_CLASS_NAME}
               >
@@ -265,7 +273,7 @@ const OwnerDailyPage = () => {
                   onLateOnlyChange={setLateOnly}
                   pendingPetIds={pendingPetIds}
                   onMemberClick={handleMemberClick}
-                  onCheckIn={handleCheckIn}
+                  onCheckIn={handleCheckInAndContinue}
                   onAbsent={handleAbsent}
                   onCancelCheckIn={(item) => openCancelDialog('checkIn', item)}
                   onCancelAbsent={(item) => openCancelDialog('absent', item)}

@@ -223,6 +223,7 @@ function OwnerKindergartenNewsImageViewer({
                 }}
                 disabled={isSaving}
                 aria-label={imageViewer.saveAriaLabel}
+                data-demo-blocked
                 className='inline-flex size-6 items-center justify-center disabled:opacity-50'
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- Figma 사진 저장 아이콘 */}

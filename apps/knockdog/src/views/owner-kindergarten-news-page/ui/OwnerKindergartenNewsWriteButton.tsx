@@ -33,6 +33,8 @@ function OwnerKindergartenNewsWriteButton({ onClick }: OwnerKindergartenNewsWrit
       extended={false}
       aria-label={ownerKindergartenNewsContent.writeButtonLabel}
       className='absolute right-4 bottom-5 z-10'
+      data-tour='news-write'
+      data-demo-allowed
       onClick={handleClick}
     />
   );

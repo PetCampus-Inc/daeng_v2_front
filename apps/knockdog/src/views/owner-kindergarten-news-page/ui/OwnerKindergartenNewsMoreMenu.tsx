@@ -96,6 +96,7 @@ function OwnerKindergartenNewsMoreMenu({
         })}
         type='button'
         aria-label={list.moreAriaLabel}
+        data-demo-blocked
         aria-expanded={isOpen}
         className='inline-flex size-6 shrink-0 items-center justify-center'
       >
