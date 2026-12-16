@@ -16,6 +16,7 @@ import { RecordingConsentSync } from '@features/recording-consent';
 import { ForcedUpdateGate } from '@features/forced-update';
 import { SentryUserSync, SyncNativeMainTabModeEffect } from '@features/role-conversion';
 import { PushDeviceSyncEffect } from '@features/push';
+import { OwnerTourLayer } from '@widgets/owner-tour';
 import { RequireAuthGate } from '@shared/ui/private-access';
 
 const WEB_URL = process.env.NEXT_PUBLIC_WEB_URL ?? '';
@@ -114,6 +115,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                       {/* @TODO HeaderWrapper 추후 삭제 필요 */}
                       <HeaderWrapper />
                       {children}
+                      <OwnerTourLayer />
                     </OverlayProvider>
                   </RequireAuthGate>
                 </div>

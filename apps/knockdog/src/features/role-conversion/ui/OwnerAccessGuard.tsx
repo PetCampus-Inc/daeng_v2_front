@@ -6,6 +6,7 @@ import { useUserStore } from '@entities/user';
 import { useOwnerRole } from '@features/role-conversion/model/useOwnerRole';
 import { route } from '@shared/constants/route';
 import { useStackNavigation } from '@shared/lib/bridge';
+import { isDemoModeActive } from '@shared/lib/demo-mode';
 import { PageError } from '@shared/ui/page-error';
 import { useRequireAuth } from '@shared/ui/private-access';
 
@@ -28,6 +29,7 @@ function OwnerAccessGuard({ children }: OwnerAccessGuardProps) {
   } = useOwnerRole();
   const { replace } = useStackNavigation();
   const isRedirectingRef = useRef(false);
+  const wasDemoScreenRef = useRef(false);
   const [isMounted, setIsMounted] = useState(false);
   const [isUserStoreHydrated, setIsUserStoreHydrated] = useState(hasUserStoreHydrated);
 
@@ -48,7 +50,11 @@ function OwnerAccessGuard({ children }: OwnerAccessGuardProps) {
   }, []);
 
   useEffect(() => {
+    // 체험이 끝난 화면은 체험이 직접 마이 탭으로 보낸다. 여기서 또 보내면 앱이 탭을 새로 만들어 '내 주변'에 떨어진다.
+    if (isDemoModeActive()) wasDemoScreenRef.current = true;
+
     if (
+      wasDemoScreenRef.current ||
       !isMounted ||
       !isUserStoreHydrated ||
       !hasAuth ||

@@ -15,6 +15,7 @@ import { OwnerPassTemplateManagementSection } from '@views/mypage/ui/OwnerPassTe
 import { Header } from '@widgets/Header';
 
 import { DogSelectSheet, NoDogPrompt } from '@features/dog-profile';
+import { OwnerTourBanner } from '@widgets/owner-tour';
 import {
   ownerMypageContent,
   OwnerKindergartenCard,
@@ -70,7 +71,7 @@ function MypageContent() {
   const { navigateToTab } = useTabNavigation();
   const [isSwitchingRole, setIsSwitchingRole] = useState(false);
   const user = useUserStore((state) => state.user);
-  const { data: userInfoResponse } = useUserInfoQuery(user?.userId);
+  const { data: userInfoResponse, isPending: isUserInfoPending } = useUserInfoQuery(user?.userId);
   const userInfo = userInfoResponse?.userId === user?.userId ? userInfoResponse : undefined;
   const { isOwner: isOwnerVerified, isResolved: isOwnerRoleResolved } = useOwnerRole();
   const { isOwnerView, isGuardianView, canToggleRoleView, setRoleView } = useMypageRoleView();
@@ -331,7 +332,12 @@ function MypageContent() {
 
         {!isOwnerView && shouldShowOwnerVerification ? (
           <div className='bg-bg-0 -mt-2 px-4 pb-5'>
-            <OwnerVerificationEntry requiresLogin={false} variant='banner' />
+            {!user?.userId || userInfo?.ownerTourCompleted ? (
+              <OwnerVerificationEntry requiresLogin={false} variant='banner' />
+            ) : isUserInfoPending ? null : (
+              // 완료 여부를 받기 전에는 배너를 그리지 않는다. 문구가 바뀌며 깜빡인다.
+              <OwnerTourBanner userId={user.userId} />
+            )}
           </div>
         ) : null}
 
