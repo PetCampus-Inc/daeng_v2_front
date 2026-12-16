@@ -53,17 +53,34 @@ interface ToastProps extends Omit<ToastPrimitive.ToastProps, 'title' | 'type'> {
   className?: string;
   variant?: VariantProps<typeof toastVariants>['variant'];
   toastType?: ToastType;
+  icon?: 'info';
+  iconAccent?: boolean;
   title?: ReactNode;
   description?: string;
 }
 
 function Toast(props: ToastProps) {
-  const { className, variant, toastType = 'default', title, description, duration = 2000, ...restProps } = props;
+  const { className, variant, toastType = 'default', icon, iconAccent, title, description, duration = 2000, ...restProps } = props;
 
   return (
-    <ToastPrimitive.Root className={cn(toastVariants({ variant }), className)} duration={duration} {...restProps}>
+    <ToastPrimitive.Root
+      className={cn(
+        toastVariants({ variant }),
+        variant === 'rounded' && icon === 'info' && 'mx-4 w-[calc(100%-2rem)]',
+        className
+      )}
+      duration={duration}
+      {...restProps}
+    >
       <div className='flex items-center gap-2'>
         {toastType === 'success' && <Icon icon='Check' className='text-text-primary-inverse size-6 shrink-0' />}
+        {icon === 'info' && (
+          <Icon
+            icon='InfoLine'
+            className={cn('size-5 shrink-0', iconAccent ? 'text-text-accent' : 'text-text-primary-inverse')}
+            aria-hidden
+          />
+        )}
         <div className='min-w-0 flex-1'>
           {title && <ToastPrimitive.Title className='flex items-center'>{title}</ToastPrimitive.Title>}
           {description && (
