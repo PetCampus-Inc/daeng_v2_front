@@ -54,19 +54,18 @@ function NoticeScheduleSheet({
     initialMinutes == null ? null : clampScheduleMinutes(initialMinutes, getKstNowMinutes())
   );
   const [isWheelOpen, setIsWheelOpen] = useState(false);
-  const clock = toClockParts(selectedMinutes ?? clampScheduleMinutes(nowMinutes, nowMinutes));
+  const [wheelParts, setWheelParts] = useState(() => toClockParts(clampScheduleMinutes(nowMinutes, nowMinutes)));
+  const wheelMinutes = fromClockParts(wheelParts.meridiem, wheelParts.hour, wheelParts.minute);
+  const isWheelTimeValid = clampScheduleMinutes(wheelMinutes, nowMinutes) === wheelMinutes;
+  const confirmMinutes = isWheelOpen ? (isWheelTimeValid ? wheelMinutes : null) : selectedMinutes;
   const isCustom = selectedMinutes != null && !chips.includes(selectedMinutes);
-
-  const applyWheel = (meridiem: string, hour: string, minute: string) => {
-    setSelectedMinutes(clampScheduleMinutes(fromClockParts(meridiem, hour, minute), nowMinutes));
-  };
 
   const handleCustomClick = () => {
     if (isWheelOpen) {
       setIsWheelOpen(false);
       return;
     }
-    setSelectedMinutes((current) => current ?? clampScheduleMinutes(nowMinutes, nowMinutes));
+    setWheelParts(toClockParts(selectedMinutes ?? clampScheduleMinutes(nowMinutes, nowMinutes)));
     setIsWheelOpen(true);
   };
 
@@ -126,20 +125,20 @@ function NoticeScheduleSheet({
                   {
                     id: 'meridiem',
                     options: MERIDIEM_OPTIONS,
-                    value: clock.meridiem,
-                    onValueChange: (meridiem) => applyWheel(meridiem, clock.hour, clock.minute),
+                    value: wheelParts.meridiem,
+                    onValueChange: (meridiem) => setWheelParts((current) => ({ ...current, meridiem })),
                   },
                   {
                     id: 'hour',
                     options: HOUR_OPTIONS,
-                    value: clock.hour,
-                    onValueChange: (hour) => applyWheel(clock.meridiem, hour, clock.minute),
+                    value: wheelParts.hour,
+                    onValueChange: (hour) => setWheelParts((current) => ({ ...current, hour })),
                   },
                   {
                     id: 'minute',
                     options: MINUTE_OPTIONS,
-                    value: clock.minute,
-                    onValueChange: (minute) => applyWheel(clock.meridiem, clock.hour, minute),
+                    value: wheelParts.minute,
+                    onValueChange: (minute) => setWheelParts((current) => ({ ...current, minute })),
                   },
                 ]}
               />
@@ -156,12 +155,12 @@ function NoticeScheduleSheet({
               variant='primaryFill'
               size='large'
               className='w-full font-bold'
-              disabled={selectedMinutes == null || isPending}
-              onClick={() => selectedMinutes != null && onConfirm(selectedMinutes)}
+              disabled={confirmMinutes == null || isPending}
+              onClick={() => confirmMinutes != null && onConfirm(confirmMinutes)}
             >
-              {selectedMinutes == null
+              {confirmMinutes == null
                 ? ownerDailyNoticeWriteContent.scheduleButtonLabel
-                : `${formatScheduleClock(selectedMinutes)}에 보내기 예약`}
+                : `${formatScheduleClock(confirmMinutes)}에 보내기 예약`}
             </ActionButton>
           </div>
         </BottomSheet.Body>

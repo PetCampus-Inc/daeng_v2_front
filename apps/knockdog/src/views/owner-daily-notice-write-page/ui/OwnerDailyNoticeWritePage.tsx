@@ -14,10 +14,12 @@ import {
   CONDITION_OPTIONS,
   NOTICE_WRITE_STOOL_OPTIONS,
   ownerDailyNoticeWriteContent,
-  type ConditionOptionId,
   type NoticeWriteStoolStatus,
 } from '@views/owner-daily-notice-write-page/config/ownerDailyNoticeWriteContent';
-import { createNoticeWriteDate } from '@views/owner-daily-notice-write-page/lib/formatNoticeWriteDate';
+import {
+  createNoticeWriteDateFromQuery,
+  isPastNoticeWriteDate,
+} from '@views/owner-daily-notice-write-page/lib/formatNoticeWriteDate';
 import { openExpiredNoticeDialog } from '@views/owner-daily-notice-write-page/lib/useExpiredNoticeDialog';
 import { NoticeMemoTextarea } from '@views/owner-daily-notice-write-page/ui/NoticeMemoTextarea';
 import { NoticeScheduleSheet } from '@views/owner-daily-notice-write-page/ui/NoticeScheduleSheet';
@@ -36,6 +38,7 @@ import {
   useAttendanceRecordQuery,
   useAttendanceSnackMutation,
   useAttendanceSnacksQuery,
+  type AttendanceRecordCondition,
 } from '@entities/owner-attendance-record';
 import {
   OWNER_ATTENDANCE_CHECKINOUT_TODAY_QUERY_KEY,
@@ -73,7 +76,7 @@ import { ActionLoadingOverlay } from '@shared/ui/loading-spinner';
 import { toast } from '@shared/ui/toast';
 
 interface NoticeDraft {
-  selectedConditionId: ConditionOptionId | null;
+  selectedConditionId: AttendanceRecordCondition | null;
   snack: string;
   selectedStoolStatus: NoticeWriteStoolStatus | null;
   stoolMemo: string;
@@ -125,13 +128,8 @@ function isOpenNoticeTarget(item: AttendanceCheckinoutTodayItem) {
   );
 }
 
-function isConditionOptionId(value: unknown): value is ConditionOptionId {
-  return CONDITION_OPTIONS.some((option) => option.id === value);
-}
-
-function normalizeConditionOptionId(value: unknown): ConditionOptionId | null {
-  const normalized = normalizeAttendanceRecordCondition(value);
-  return isConditionOptionId(normalized) ? normalized : null;
+function normalizeConditionOptionId(value: unknown): AttendanceRecordCondition | null {
+  return normalizeAttendanceRecordCondition(value);
 }
 
 function isNoticeWriteStoolStatus(value: unknown): value is NoticeWriteStoolStatus {
@@ -286,12 +284,12 @@ function OwnerNoticeEditor() {
   const searchParams = useSearchParams();
   const noticeId = params?.id;
   const isEditQuery = searchParams.get('mode') === 'edit';
-  const isExpired = searchParams.get('expired') === 'true';
+  const [noticeWriteDate] = useState(() => createNoticeWriteDateFromQuery(searchParams.get('date')));
+  const isExpired = searchParams.get('expired') === 'true' || isPastNoticeWriteDate(noticeWriteDate.dateKey);
   const { pushForResult, replace, reset } = useStackNavigation();
   const queryClient = useQueryClient();
   const userId = useUserStore((state) => state.user?.userId);
   const { draftMutation, sendMutation, reserveMutation, cancelScheduleMutation } = useAttendanceRecordMutation();
-  const [noticeWriteDate] = useState(() => createNoticeWriteDate());
   const { data: attendanceRecord } = useAttendanceRecordQuery({
     petId: noticeId,
     date: noticeWriteDate.dateKey,
@@ -312,7 +310,7 @@ function OwnerNoticeEditor() {
   const studentByPetId = findOwnerMemberByPetId(members, resolvedPetId);
   const studentByDogName = findOwnerMemberByDogName(members, pet?.name);
   const student = studentByPetId ?? studentByDogName;
-  const [selectedConditionId, setSelectedConditionId] = useState<ConditionOptionId | null>(null);
+  const [selectedConditionId, setSelectedConditionId] = useState<AttendanceRecordCondition | null>(null);
   const [snack, setSnack] = useState('');
   const [selectedStoolStatus, setSelectedStoolStatus] = useState<NoticeWriteStoolStatus | null>(null);
   const [stoolMemo, setStoolMemo] = useState('');
@@ -917,6 +915,39 @@ function OwnerNoticeEditor() {
         ownerDailyNoticeWriteContent.dogDraftSavedToast.replace('{name}', dogName)
       );
       if (saved && areNoticeDraftsEqual(snapshot, persistedDraftRef.current)) navigate();
+      return;
+    }
+    if (hasSentRecord && hasUnsavedChanges) {
+      if (isExitDialogOpenRef.current) return;
+      isExitDialogOpenRef.current = true;
+      const confirmCopy = {
+        title: ownerDailyNoticeWriteContent.unsavedExitTitle,
+        description: ownerDailyNoticeWriteContent.unsavedExitDescription,
+        cancelLabel: ownerDailyNoticeWriteContent.unsavedExitCancelLabel,
+        confirmLabel: ownerDailyNoticeWriteContent.unsavedExitConfirmLabel,
+      };
+      openConfirmDialog(confirmCopy).then((result) => {
+        if (result.status !== 'unavailable') {
+          isExitDialogOpenRef.current = false;
+          if (result.status === 'resolved' && result.action === 'confirm') navigate();
+          return;
+        }
+        overlay.open(({ isOpen, close }) => (
+          <ConfirmDialog
+            {...confirmCopy}
+            isOpen={isOpen}
+            onClose={() => {
+              isExitDialogOpenRef.current = false;
+              close();
+            }}
+            onConfirm={() => {
+              isExitDialogOpenRef.current = false;
+              close();
+              navigate();
+            }}
+          />
+        ));
+      });
       return;
     }
     navigate();
@@ -1528,11 +1559,13 @@ function OwnerNoticeEditor() {
                             aria-label={`${option.name} 삭제`}
                             className='text-text-tertiary px-4 py-3.5'
                             onClick={() => {
-                              deleteSnackMutation.mutate(option.id);
-                              if (snack === option.name) {
-                                setSnack('');
-                                setIsCustomSnack(false);
-                              }
+                              deleteSnackMutation.mutate(option.id, {
+                                onSuccess: () => {
+                                  if (snack !== option.name) return;
+                                  setSnack('');
+                                  setIsCustomSnack(false);
+                                },
+                              });
                             }}
                           >
                             <Icon icon='Close' className='size-4' />

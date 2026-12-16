@@ -53,9 +53,9 @@ function useReturnToOwnerDailyToday() {
   const { reset } = useStackNavigation();
 
   return useCallback(() => {
-    safeLocalStorage.set(STORAGE_KEYS.OWNER_DAILY_TAB, 'today-attendance');
-    safeSessionStorage.set(STORAGE_KEYS.OWNER_DAILY_TAB, 'today-attendance');
-    void reset(route.owner.daily.root, { tab: 'today-attendance' });
+    safeLocalStorage.set(STORAGE_KEYS.OWNER_DAILY_TAB, 'attendance-list');
+    safeSessionStorage.set(STORAGE_KEYS.OWNER_DAILY_TAB, 'attendance-list');
+    void reset(route.owner.daily.root, { tab: 'attendance-list' });
   }, [reset]);
 }
 

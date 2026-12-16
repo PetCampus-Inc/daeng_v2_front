@@ -9,6 +9,15 @@ import type { TabName } from '@/bridges/lib/tabRoutes';
 import { API_URL } from '@/constants/apiUrl';
 import { resolvePushDestination, type PushDestination } from './pushPayload';
 
+function kstDateKey(date = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
 function toStackWebUrl(path: string) {
   const base = (API_URL ?? '').replace(/\/$/, '');
   const normalized = path.startsWith('/') ? path : `/${path}`;
@@ -249,14 +258,20 @@ class PushCoordinator {
       this.applyGuardianViewForDestination('OwnerDaily');
       this.replaceTabQuery('OwnerDaily', {
         tab: 'attendance-list',
-        ...(destination.date ? { date: destination.date } : {}),
+        date: destination.date ?? null,
         source: 'push',
       });
       return;
     }
 
     if (destination.kind === 'ownerNoticeWrite') {
-      const path = `/owner/daily/notice/${destination.petId}`;
+      const params = new URLSearchParams();
+      if (destination.date) {
+        params.set('date', destination.date);
+        if (destination.date < kstDateKey()) params.set('expired', 'true');
+      }
+      const query = params.toString();
+      const path = `/owner/daily/notice/${destination.petId}${query ? `?${query}` : ''}`;
       navigationRef.navigate('Tabs', { screen: 'OwnerDaily' });
       navigationRef.dispatch(StackActions.push('Stack', { path: toStackWebUrl(path) }));
       this.applyGuardianViewForDestination('OwnerDaily', path);
@@ -288,7 +303,7 @@ class PushCoordinator {
   }
 
   /** 알림함(useNotificationInboxDeepLink)과 같은 쿼리. filter=expiring. */
-  private replaceTabQuery(tabName: TabName, query: Record<string, string>, attempt = 0) {
+  private replaceTabQuery(tabName: TabName, query: Record<string, string | null>, attempt = 0) {
     const webView = tabWebViewStore.get(tabName)?.current;
     if (webView) {
       const serializedQuery = serializeForJS(query);
@@ -297,7 +312,8 @@ class PushCoordinator {
           var query = ${serializedQuery};
           var url = new URL(window.location.href);
           Object.keys(query).forEach(function(key) {
-            url.searchParams.set(key, query[key]);
+            if (query[key] == null || query[key] === '') url.searchParams.delete(key);
+            else url.searchParams.set(key, query[key]);
           });
           history.replaceState(null, '', url.pathname + url.search + url.hash);
           window.dispatchEvent(new PopStateEvent('popstate', { state: null }));

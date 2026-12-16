@@ -49,13 +49,14 @@ function WheelColumn({ options, value, onValueChange }: WheelPickerColumn) {
     velocity: number;
   } | null>(null);
   const [activeIndex, setActiveIndex] = useState(() => optionIndex(options, value));
+  const [alignTick, setAlignTick] = useState(0);
 
   useEffect(() => {
     if (isDraggingRef.current) return;
     const scroller = scrollerRef.current;
     if (!scroller) return;
     scroller.scrollTo({ top: optionIndex(options, value) * ROW_HEIGHT });
-  }, [options, value]);
+  }, [alignTick, options, value]);
 
   useEffect(
     () => () => {
@@ -72,6 +73,7 @@ function WheelColumn({ options, value, onValueChange }: WheelPickerColumn) {
     scroller.scrollTo({ top: index * ROW_HEIGHT });
     const next = options[index];
     if (next && next.value !== value) onValueChange(next.value);
+    setAlignTick((tick) => tick + 1);
   };
 
   const handleScroll = () => {
@@ -165,6 +167,7 @@ function WheelColumn({ options, value, onValueChange }: WheelPickerColumn) {
                 return;
               }
               onValueChange(option.value);
+              setAlignTick((tick) => tick + 1);
             }}
           >
             {option.label}
