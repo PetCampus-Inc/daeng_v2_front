@@ -4,12 +4,8 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { overlay } from 'overlay-kit';
 
-import {
-  ActionButton,
-  Icon,
-  TextField,
-  TextFieldInput,
-} from '@knockdog/ui';
+import { ActionButton, Icon, TextField, TextFieldInput } from '@knockdog/ui';
+import { cn } from '@knockdog/ui/lib';
 
 import {
   useOwnerNoticeTemplateDetailQuery,
@@ -79,6 +75,7 @@ function OwnerDailyNoticeTemplateCreatePage() {
 
   const { title, content, initialTitle, initialContent } = formState;
   const isSaving = createMutation.isPending || updateMutation.isPending;
+  const isEditing = Boolean(editingTemplateId);
 
   useExpiredNoticeDialog(isExpired, back);
 
@@ -197,13 +194,33 @@ function OwnerDailyNoticeTemplateCreatePage() {
   };
 
   return (
-    <div className='bg-bg-50 flex min-h-0 flex-1 flex-col overflow-hidden'>
-      <div className='bg-bg-50 shrink-0'>
-        <Header className='bg-bg-50'>
+    <div className='bg-bg-0 flex min-h-0 flex-1 flex-col overflow-hidden'>
+      <div className='bg-bg-0 shrink-0'>
+        <Header className='bg-bg-0'>
           <Header.LeftSection>
-            <Header.BackButton onClick={handleBackClick} />
+            {isEditing ? (
+              <Header.CloseButton aria-label='닫기' onClick={handleBackClick} />
+            ) : (
+              <Header.BackButton onClick={handleBackClick} />
+            )}
           </Header.LeftSection>
-          <Header.Title>{ownerDailyNoticeTemplateCreateContent.pageTitle}</Header.Title>
+          <Header.Title>
+            {isEditing
+              ? ownerDailyNoticeTemplateCreateContent.editPageTitle
+              : ownerDailyNoticeTemplateCreateContent.pageTitle}
+          </Header.Title>
+          {isEditing ? (
+            <Header.RightSection>
+              <button
+                type='button'
+                className={cn('body1-bold', isSaveEnabled ? 'text-primitive-neutral-500' : 'text-text-caption')}
+                disabled={!isSaveEnabled}
+                onClick={handleSaveClick}
+              >
+                {ownerDailyNoticeTemplateCreateContent.doneLabel}
+              </button>
+            </Header.RightSection>
+          ) : null}
         </Header>
       </div>
 
@@ -243,20 +260,22 @@ function OwnerDailyNoticeTemplateCreatePage() {
           />
         </section>
 
-        <BottomCta className='bg-bg-50 shrink-0'>
-          <div className='pt-5'>
-            <ActionButton
-              type='button'
-              variant='secondaryFill'
-              size='large'
-              className='w-full'
-              disabled={!isSaveEnabled}
-              onClick={handleSaveClick}
-            >
-              {ownerDailyNoticeTemplateCreateContent.createButtonLabel}
-            </ActionButton>
-          </div>
-        </BottomCta>
+        {isEditing ? null : (
+          <BottomCta className='bg-bg-0 shrink-0'>
+            <div className='pt-5'>
+              <ActionButton
+                type='button'
+                variant='primaryFill'
+                size='large'
+                className='w-full'
+                disabled={!isSaveEnabled}
+                onClick={handleSaveClick}
+              >
+                {ownerDailyNoticeTemplateCreateContent.createButtonLabel}
+              </ActionButton>
+            </div>
+          </BottomCta>
+        )}
       </div>
     </div>
   );

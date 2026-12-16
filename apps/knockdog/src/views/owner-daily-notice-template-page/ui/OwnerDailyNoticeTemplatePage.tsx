@@ -1,6 +1,7 @@
 'use client';
 
 import { useParams, useSearchParams } from 'next/navigation';
+import { useState } from 'react';
 
 import {
   ActionButton,
@@ -48,6 +49,8 @@ function OwnerDailyNoticeTemplatePage() {
 
   const hasSelection = Boolean(selectedTemplateId);
   const isLoadTemplateEnabled = hasTemplates && hasSelection;
+  const [blockedTemplateCount, setBlockedTemplateCount] = useState<number | null>(null);
+  const isAddBlocked = templates.length >= MAX_TEMPLATE_COUNT && blockedTemplateCount === templates.length;
 
   useExpiredNoticeDialog(isExpired, back);
 
@@ -55,16 +58,21 @@ function OwnerDailyNoticeTemplatePage() {
     if (isExpired) return;
     if (!noticeId) return;
     if (templates.length >= MAX_TEMPLATE_COUNT) {
-      toast({
-        nativeTitle: '템플릿은 최대 10개까지 저장할 수 있어요',
-        icon: 'info',
-        title: (
-          <div className='flex items-center gap-1'>
-            <Icon icon='InfoLine' className='text-text-primary-inverse size-6 shrink-0' />
-            <span className='body1-medium text-text-primary-inverse'>템플릿은 최대 10개까지 저장할 수 있어요</span>
-          </div>
-        ),
-      });
+      if (!isAddBlocked) {
+        toast({
+          nativeTitle: ownerDailyNoticeTemplateContent.templateLimitToast,
+          icon: 'info',
+          title: (
+            <div className='flex items-center gap-1'>
+              <Icon icon='InfoLine' className='text-text-primary-inverse size-6 shrink-0' />
+              <span className='body1-medium text-text-primary-inverse'>
+                {ownerDailyNoticeTemplateContent.templateLimitToast}
+              </span>
+            </div>
+          ),
+        });
+        setBlockedTemplateCount(templates.length);
+      }
       return;
     }
 
@@ -105,9 +113,9 @@ function OwnerDailyNoticeTemplatePage() {
   return (
     // `(stack)/layout` SafeArea가 이미 top/bottom inset + h-dvh 적용.
     // 여기서 h-dvh / safe-area를 또 넣으면 iOS에서 빈 상태가 아래로 쏠림.
-    <div className='bg-bg-50 flex min-h-0 flex-1 flex-col'>
-      <div className='bg-bg-50 shrink-0'>
-        <Header className='bg-bg-50'>
+    <div className='bg-bg-0 flex min-h-0 flex-1 flex-col'>
+      <div className='bg-bg-0 shrink-0'>
+        <Header className='bg-bg-0'>
           <Header.LeftSection>
             <Header.BackButton />
           </Header.LeftSection>
@@ -118,7 +126,7 @@ function OwnerDailyNoticeTemplatePage() {
       {isLoading ? (
         <DelayedLoadingSpinner isLoading={isLoading} layout='content' />
       ) : hasTemplates ? (
-        <div className='flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4'>
+        <div className='bg-bg-0 flex min-h-0 flex-1 flex-col overflow-y-auto'>
           <RadioGroup
             key={templateIds || 'empty'}
             value={selectedTemplateId ?? ''}
@@ -126,13 +134,12 @@ function OwnerDailyNoticeTemplatePage() {
               if (!value) return;
               setSelectedTemplateId(value);
             }}
-            className='gap-4'
+            className='gap-0'
           >
             {templates.map((template) => (
               <OwnerNoticeTemplateRadioCard
                 key={template.id}
                 template={template}
-                isSelected={selectedTemplateId === template.id}
                 onPreview={handlePreviewTemplate}
               />
             ))}
@@ -141,43 +148,44 @@ function OwnerDailyNoticeTemplatePage() {
       ) : (
         <div className='flex min-h-0 flex-1 flex-col items-center justify-center px-4 py-4'>
           <div className='flex w-full flex-col items-center gap-1 text-center'>
-            <p className='h2-extrabold text-text-primary'>
-              {ownerDailyNoticeTemplateContent.emptyTitle}
-            </p>
-            <p className='body1-regular text-text-primary whitespace-pre-line'>
+            <p className='h2-extrabold text-text-primary'>{ownerDailyNoticeTemplateContent.emptyTitle}</p>
+            <p className='body1-regular text-primitive-neutral-500 whitespace-pre-line'>
               {ownerDailyNoticeTemplateContent.emptyDescription}
             </p>
           </div>
         </div>
       )}
 
-      <BottomCta className='bg-bg-50 shrink-0'>
+      <BottomCta className='bg-bg-0 shrink-0'>
         <div className='flex gap-2 px-4 pt-5'>
           <ActionButton
             type='button'
             variant='secondaryLine'
             size='large'
-            className='flex-1'
+            className={hasTemplates ? 'flex-1' : 'w-full'}
+            disabled={isAddBlocked}
             onClick={handleCreateTemplateClick}
           >
             <Icon icon='Plus' className='size-5' />
-            {ownerDailyNoticeTemplateContent.createTemplateLabel}
+            {hasTemplates
+              ? ownerDailyNoticeTemplateContent.addTemplateLabel
+              : ownerDailyNoticeTemplateContent.createTemplateLabel}
           </ActionButton>
-          <ActionButton
-            type='button'
-            variant={isLoadTemplateEnabled ? 'secondaryFill' : 'tertiaryFill'}
-            size='large'
-            className={cn(
-              'flex-1',
-              hasTemplates &&
-                !hasSelection &&
-                'disabled:!text-text-secondary-inverse data-[disabled]:!text-text-secondary-inverse'
-            )}
-            disabled={!isLoadTemplateEnabled}
-            onClick={handleLoadTemplateClick}
-          >
-            {ownerDailyNoticeTemplateContent.loadTemplateLabel}
-          </ActionButton>
+          {hasTemplates ? (
+            <ActionButton
+              type='button'
+              variant={isLoadTemplateEnabled ? 'primaryFill' : 'tertiaryFill'}
+              size='large'
+              className={cn(
+                'flex-1',
+                !hasSelection && 'disabled:!text-text-secondary-inverse data-[disabled]:!text-text-secondary-inverse'
+              )}
+              disabled={!isLoadTemplateEnabled}
+              onClick={handleLoadTemplateClick}
+            >
+              {ownerDailyNoticeTemplateContent.loadTemplateLabel}
+            </ActionButton>
+          ) : null}
         </div>
       </BottomCta>
     </div>
