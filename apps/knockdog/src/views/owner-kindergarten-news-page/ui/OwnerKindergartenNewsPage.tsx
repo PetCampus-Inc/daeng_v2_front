@@ -23,7 +23,6 @@ const SEARCH_MAX_LENGTH = 30;
 /**
  * 원장 유치원 소식 페이지
  * - GET /schools/{schoolId}/news (공지 최상단 + 신규순, cursor 무한스크롤)
- * - empty: `/owner/news?empty=1`
  * - 헤더/시스템 뒤로가기 → 원장 홈 탭
  *
  * useHistoryBackTrap 미사용: Strict Mode remount 시 trap pop이
@@ -117,7 +116,7 @@ function OwnerKindergartenNewsPageContent() {
         ) : (
           <OwnerKindergartenNewsEmptyState />
         )}
-        {!isPending && !isError ? <OwnerKindergartenNewsWriteButton openAsEmpty={!hasNews} /> : null}
+        {!isPending && !isError ? <OwnerKindergartenNewsWriteButton /> : null}
       </main>
     </div>
   );

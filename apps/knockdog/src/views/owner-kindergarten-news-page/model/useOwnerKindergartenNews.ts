@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useMemo } from 'react';
-import { useSearchParams } from 'next/navigation';
 
 import {
   formatOwnerKindergartenNewsDetailPublishedAt,
@@ -54,11 +53,8 @@ function toListItemView(
  * 원장 유치원 소식 목록.
  * - GET /schools/{schoolId}/news
  * - 서버 정렬(공지 우선 + 최신순) 유지, cursor 무한스크롤
- * - empty: `/owner/news?empty=1`
  */
 function useOwnerKindergartenNews() {
-  const searchParams = useSearchParams();
-  const forceEmpty = searchParams.get('empty') === '1';
   const userId = useUserStore((state) => state.user?.userId);
   const { data: ownerHome, isPending: isHomePending, isFetching: isHomeFetching } = useOwnerHomeQuery({
     userId,
@@ -67,7 +63,6 @@ function useOwnerKindergartenNews() {
   const newsQuery = useSchoolNewsInfiniteQuery({
     schoolId,
     size: OWNER_KINDERGARTEN_NEWS_PAGE_SIZE,
-    enabled: !forceEmpty,
   });
   const deleteNews = useDeleteSchoolNews(schoolId);
   const now = useClientNow(newsQuery.dataUpdatedAt);
@@ -77,10 +72,7 @@ function useOwnerKindergartenNews() {
     [newsQuery.data]
   );
 
-  const items = useMemo(() => {
-    if (forceEmpty) return [];
-    return sourceItems.map((item) => toListItemView(item, now));
-  }, [forceEmpty, now, sourceItems]);
+  const items = useMemo(() => sourceItems.map((item) => toListItemView(item, now)), [now, sourceItems]);
 
   const refresh = useCallback(async () => {
     await newsQuery.refetch();
@@ -89,7 +81,7 @@ function useOwnerKindergartenNews() {
   return {
     items,
     hasNews: items.length > 0,
-    hasNextPage: Boolean(newsQuery.hasNextPage) && !forceEmpty,
+    hasNextPage: Boolean(newsQuery.hasNextPage),
     isFetchingNextPage: newsQuery.isFetchingNextPage,
     isPending: isHomePending || newsQuery.isLoading,
     isFetching: isHomeFetching || newsQuery.isFetching,

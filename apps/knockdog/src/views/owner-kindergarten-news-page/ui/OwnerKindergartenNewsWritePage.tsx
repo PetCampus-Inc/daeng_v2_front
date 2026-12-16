@@ -1,7 +1,6 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { overlay } from 'overlay-kit';
 import {
@@ -136,8 +135,6 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
   const { send: sendEditResult } = useNavigationResult<boolean>();
   const { pickImage } = useImagePicker();
   const queryClient = useQueryClient();
-  const searchParams = useSearchParams();
-  const forceEmpty = searchParams.get('empty') === '1';
   const userId = useUserStore((state) => state.user?.userId);
   const { data: ownerHome, isPending: isHomePending } = useOwnerHomeQuery({ userId });
   const schoolId = ownerHome?.school.schoolId ?? null;
@@ -147,7 +144,7 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
   const newsQuery = useSchoolNewsInfiniteQuery({
     schoolId,
     size: OWNER_KINDERGARTEN_NEWS_PAGE_SIZE,
-    enabled: !isEditMode && !forceEmpty,
+    enabled: !isEditMode,
   });
   const hasServerNews = (newsQuery.data?.pages ?? []).some((page) => page.items.length > 0);
   const { data: existingNews, isLoading: isExistingNewsResolving } = useSchoolNewsDetailQuery({
@@ -327,13 +324,8 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
       setShowBanner(!dismissed);
       return;
     }
-    if (forceEmpty) {
-      setShowBanner(!dismissed);
-      return;
-    }
-    if (newsQuery.isLoading) return;
-    setShowBanner(!hasServerNews && !dismissed);
-  }, [forceEmpty, hasServerNews, isEditMode, kindergartenKey, newsQuery.isLoading]);
+    setShowBanner(newsQuery.isSuccess && !hasServerNews && !dismissed);
+  }, [hasServerNews, isEditMode, kindergartenKey, newsQuery.isSuccess]);
 
   useEffect(() => {
     titleRef.current?.focus();
