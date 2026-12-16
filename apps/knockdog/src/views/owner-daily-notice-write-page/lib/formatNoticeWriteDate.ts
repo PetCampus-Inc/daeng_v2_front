@@ -43,12 +43,24 @@ function formatNoticeWriteTitle(date: Date = new Date()) {
   return `${month}월 ${day}일 알림장 작성`;
 }
 
+function formatNoticeViewTitle(date: Date = new Date()) {
+  const { month, day } = getKstDateParts(date);
+  return `${month}월 ${day}일 알림장`;
+}
+
 function createNoticeWriteDate(date: Date = new Date()) {
   return {
     dateKey: getNoticeWriteDateKey(date),
     label: formatNoticeWriteDate(date),
     title: formatNoticeWriteTitle(date),
+    viewTitle: formatNoticeViewTitle(date),
   };
 }
 
-export { createNoticeWriteDate, formatNoticeWriteDate, formatNoticeWriteTitle, getNoticeWriteDateKey };
+export {
+  createNoticeWriteDate,
+  formatNoticeViewTitle,
+  formatNoticeWriteDate,
+  formatNoticeWriteTitle,
+  getNoticeWriteDateKey,
+};

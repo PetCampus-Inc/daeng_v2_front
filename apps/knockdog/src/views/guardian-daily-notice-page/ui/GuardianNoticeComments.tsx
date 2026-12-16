@@ -30,6 +30,7 @@ interface GuardianNoticeCommentsProps {
   recordId: string;
   userId: string;
   owner?: boolean;
+  pinInput?: boolean;
   commentId?: string | null;
   children?: ReactNode;
 }
@@ -39,6 +40,7 @@ export const GuardianNoticeComments = ({
   userId,
   children,
   owner = false,
+  pinInput = false,
   commentId,
 }: GuardianNoticeCommentsProps) => {
   const { query, create, remove } = useGuardianNoticeComments({ recordId, userId, owner });
@@ -91,11 +93,11 @@ export const GuardianNoticeComments = ({
     setDeleteId(null);
   };
   return (
-    <>
-      <div className={owner ? '' : 'min-h-0 flex-1 overflow-y-auto'}>
+    <div className={pinInput ? 'flex min-h-0 flex-1 flex-col' : undefined}>
+      <div className={pinInput ? 'min-h-0 flex-1 overflow-y-auto' : owner ? '' : 'min-h-0 flex-1 overflow-y-auto'}>
         {children}
-        <section aria-label='댓글' className='border-line-100 flex flex-col gap-[18px] border-t-8 px-4 pt-5'>
-          <h2 className='body2-bold text-text-primary'>댓글 {query.data && comments.length}</h2>
+        <section aria-label='댓글' className='border-line-100 flex flex-col gap-[18px] border-t-8 px-4 py-5'>
+          <h2 className='body2-bold text-text-primary'>댓글{comments.length > 0 ? ` ${comments.length}` : ''}</h2>
           {query.isError ? (
             <>
               <p className='body2-regular text-text-secondary text-center'>
@@ -105,10 +107,17 @@ export const GuardianNoticeComments = ({
                 댓글 다시 불러오기
               </button>
             </>
-          ) : query.isPending ? (
+          ) : query.isPending && !pinInput ? (
             <p role='status'>댓글을 불러오는 중이에요.</p>
           ) : !comments.length ? (
-            <p className='body2-regular text-text-tertiary py-5 text-center'>아직 댓글이 없어요.</p>
+            owner ? (
+              <div className='flex flex-col items-center gap-1 px-4 text-center'>
+                <p className='body1-bold text-text-primary'>아직 남긴 댓글이 없어요</p>
+                <p className='body2-regular text-primitive-neutral-500'>첫 댓글을 남겨보세요.</p>
+              </div>
+            ) : (
+              <p className='body2-regular text-text-tertiary py-5 text-center'>아직 댓글이 없어요.</p>
+            )
           ) : null}
           {comments.map((comment) => (
             <article
@@ -116,11 +125,11 @@ export const GuardianNoticeComments = ({
               ref={String(comment.id) === commentId ? targetRef : undefined}
               className={cn(
                 'flex items-start gap-2.5',
-                comment.parentId != null && 'ml-8',
+                !pinInput && comment.parentId != null && 'ml-8',
                 String(comment.id) === commentId && 'bg-bg-50'
               )}
             >
-              {comment.parentId != null && (
+              {comment.parentId != null && (!pinInput || !comments.some((item) => item.id === comment.parentId)) && (
                 <span className='caption1-regular text-text-tertiary'>
                   {comments.some((item) => item.id === comment.parentId) ? '↳' : '삭제된 댓글의 답글'}
                 </span>
@@ -130,7 +139,7 @@ export const GuardianNoticeComments = ({
                 className={cn(
                   'caption1-semibold flex size-8 shrink-0 items-center justify-center rounded-full',
                   comment.isOwner
-                    ? 'bg-primitive-orange-100 text-text-accent'
+                    ? 'bg-primitive-orange-100 text-primitive-orange-400'
                     : 'bg-primitive-neutral-150 text-text-tertiary'
                 )}
               >
@@ -148,7 +157,12 @@ export const GuardianNoticeComments = ({
                     </time>
                   )}
                 </div>
-                <p className='body2-regular text-text-primary [overflow-wrap:anywhere] whitespace-pre-wrap'>
+                <p
+                  className={cn(
+                    'body2-regular [overflow-wrap:anywhere] whitespace-pre-wrap',
+                    owner ? 'text-primitive-neutral-800' : 'text-text-primary'
+                  )}
+                >
                   {comment.content}
                 </p>
                 {owner && canWrite && comment.parentId == null && (
@@ -184,10 +198,15 @@ export const GuardianNoticeComments = ({
           {reply.authorName}님에게 답글 · 취소
         </button>
       )}
-      {query.data && (
+      {(query.data || pinInput) && (
         <form
           onSubmit={handleSubmit}
-          className='border-line-200 bg-bg-0 flex shrink-0 items-end gap-2 border-t px-4 pt-5 pb-5'
+          className={cn(
+            'border-line-150 bg-bg-0 flex shrink-0 gap-2 border-t px-4 pt-5',
+            pinInput
+              ? 'items-center pb-[calc(1.25rem+max(var(--safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px)))]'
+              : 'items-end pb-5'
+          )}
         >
           <textarea
             ref={inputRef}
@@ -205,7 +224,7 @@ export const GuardianNoticeComments = ({
             type='submit'
             disabled={!canWrite || create.isPending || !draft.trim()}
             aria-label='댓글 보내기'
-            className='bg-fill-primary-500 flex size-11 shrink-0 items-center justify-center rounded-full'
+            className='bg-fill-primary-500 flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-100'
           >
             <Image src='/images/notice-comment-up.svg' width={22} height={22} alt='' unoptimized />
           </button>
@@ -220,6 +239,6 @@ export const GuardianNoticeComments = ({
         onClose={() => setDeleteId(null)}
         onConfirm={handleDeleteConfirm}
       />
-    </>
+    </div>
   );
 };

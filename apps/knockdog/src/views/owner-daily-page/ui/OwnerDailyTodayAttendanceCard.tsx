@@ -171,7 +171,9 @@ const OwnerDailyTodayAttendanceCard = ({
               disabled={isPending}
               onClick={() => handleButtonClick(button.kind)}
             >
-              {BUTTON_LABEL[button.kind]}
+              {button.kind === 'writeRecord' && scheduleMinutes != null
+                ? BUTTON_LABEL.viewRecord
+                : BUTTON_LABEL[button.kind]}
             </ActionButton>
           ))}
         </div>

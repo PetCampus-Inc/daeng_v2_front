@@ -3,7 +3,7 @@
 import { GuardianNoticeComments } from '@views/guardian-daily-notice-page/ui/GuardianNoticeComments';
 import { AttendanceDayCard } from '@views/owner/member-profile/ui/AttendanceRecordSection';
 import { useParams, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { overlay } from 'overlay-kit';
 import { ActionButton, Icon } from '@knockdog/ui';
@@ -40,7 +40,7 @@ import {
 } from '@entities/owner-attendance-record';
 import { useAttendanceCheckinoutTodayQuery } from '@entities/owner-attendance-checkinout';
 import { findOwnerMemberByDogName, findOwnerMemberByPetId, useOwnerMembersQuery } from '@entities/owner-member';
-import { useOwnerPetQuery } from '@entities/owner-pet';
+import { useOwnerPetGuardianQuery, useOwnerPetQuery } from '@entities/owner-pet';
 import { formatAge } from '@entities/pet';
 import { useUserStore } from '@entities/user';
 
@@ -243,16 +243,24 @@ function OwnerComments({
   recordId,
   read,
   commentId,
+  pinInput = false,
+  children,
 }: {
   userId: string;
   recordId: string;
   read: boolean;
   commentId?: string | null;
+  pinInput?: boolean;
+  children?: ReactNode;
 }) {
   return (
     <>
-      <p className='caption1-regular text-text-tertiary px-4 pb-4'>{read ? '보호자 읽음' : '보호자 안 읽음'}</p>
-      <GuardianNoticeComments owner userId={userId} recordId={recordId} commentId={commentId} />
+      {pinInput ? null : (
+        <p className='caption1-regular text-text-tertiary px-4 pb-4'>{read ? '보호자 읽음' : '보호자 안 읽음'}</p>
+      )}
+      <GuardianNoticeComments owner pinInput={pinInput} userId={userId} recordId={recordId} commentId={commentId}>
+        {children}
+      </GuardianNoticeComments>
     </>
   );
 }
@@ -279,6 +287,10 @@ function OwnerNoticeEditor() {
   });
   const resolvedPetId = attendanceRecord ? String(attendanceRecord.petId) : noticeId;
   const { data: pet } = useOwnerPetQuery({ petId: resolvedPetId });
+  const { data: petGuardian } = useOwnerPetGuardianQuery({
+    petId: resolvedPetId,
+    enabled: Boolean(resolvedPetId),
+  });
   const members = membersData?.members ?? [];
   const studentByPetId = findOwnerMemberByPetId(members, resolvedPetId);
   const studentByDogName = findOwnerMemberByDogName(members, pet?.name);
@@ -296,6 +308,7 @@ function OwnerNoticeEditor() {
   const [isNoticeMissing, setIsNoticeMissing] = useState(false);
   const [isConditionMissing, setIsConditionMissing] = useState(false);
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
+  const [scheduleMode, setScheduleMode] = useState<'create' | 'change'>('create');
   const [followUp, setFollowUp] = useState<{
     kind: 'sent' | 'scheduled';
     timeLabel?: string;
@@ -397,7 +410,7 @@ function OwnerNoticeEditor() {
   }
 
   const dogName = pet?.name ?? student?.dogName ?? '';
-  const guardianName = student?.guardianName ?? '';
+  const guardianName = student?.guardianName?.trim() || petGuardian?.name?.trim() || '';
   const profileImageUrl = pet?.profileImageUrl ?? student?.profileImageUrl ?? undefined;
   const genderIcon = pet?.gender === 'MALE' ? 'Male' : 'Female';
   const petSummary = [
@@ -514,7 +527,8 @@ function OwnerNoticeEditor() {
   const handleBackClick = useCallback(() => {
     if (isSubmitting) return;
 
-    if (isReadOnly) {
+    const hasSchedule = Boolean(noticeId && readNoticeSchedules(noticeWriteDate.dateKey)[noticeId] != null);
+    if (isReadOnly || (hasSchedule && !isEditingSent)) {
       returnToOwnerDailyTodayAttendance();
       return;
     }
@@ -559,7 +573,7 @@ function OwnerNoticeEditor() {
         />
       ));
     });
-  }, [isReadOnly, isSubmitting, returnToOwnerDailyTodayAttendance]);
+  }, [isEditingSent, isReadOnly, isSubmitting, noticeId, noticeWriteDate.dateKey, returnToOwnerDailyTodayAttendance]);
 
   useNativeBackHandler(handleBackClick);
 
@@ -853,12 +867,18 @@ function OwnerNoticeEditor() {
       return;
     }
     if (hasSentRecord || reportMissingFields()) return;
+    setScheduleMode('create');
     setScheduleSession((session) => session + 1);
     setIsScheduleOpen(true);
   };
 
   const handleScheduleConfirm = async (minutes: number) => {
     if (!noticeId || isSubmitting) return;
+    if (scheduleMode === 'change') {
+      saveNoticeSchedule(noticeWriteDate.dateKey, noticeId, minutes);
+      setIsScheduleOpen(false);
+      return;
+    }
     try {
       const payload = buildPayload();
       const saved = await draftMutation.mutateAsync(payload);
@@ -882,6 +902,44 @@ function OwnerNoticeEditor() {
     }
     setIsScheduleOpen(false);
     openFollowUp('scheduled', formatScheduleClock(minutes));
+  };
+
+  const handleChangeScheduleClick = () => {
+    setScheduleMode('change');
+    setScheduleSession((session) => session + 1);
+    setIsScheduleOpen(true);
+  };
+
+  const handleCancelScheduleClick = () => {
+    if (!noticeId || isSubmitting) return;
+    const confirmCopy = {
+      title: ownerDailyNoticeWriteContent.scheduleCancelTitle,
+      description: ownerDailyNoticeWriteContent.scheduleCancelDescription,
+      cancelLabel: ownerDailyNoticeWriteContent.sendConfirmCloseLabel,
+      confirmLabel: ownerDailyNoticeWriteContent.scheduleCancelLabel,
+    };
+    const cancelSchedule = () => {
+      removeNoticeSchedule(noticeWriteDate.dateKey, noticeId);
+      setIsEditingSent(true);
+    };
+    openConfirmDialog(confirmCopy).then((result) => {
+      if (result.status === 'resolved') {
+        if (result.action === 'confirm') cancelSchedule();
+        return;
+      }
+      if (result.status === 'pending') return;
+      overlay.open(({ isOpen, close }) => (
+        <ConfirmDialog
+          {...confirmCopy}
+          isOpen={isOpen}
+          onClose={close}
+          onConfirm={() => {
+            close();
+            cancelSchedule();
+          }}
+        />
+      ));
+    });
   };
 
   const handleSendClick = () => {
@@ -974,6 +1032,89 @@ function OwnerNoticeEditor() {
       item.petId !== noticeId && !item.disconnected && (item.status === 'CHECKED_IN' || item.status === 'CHECKED_OUT')
   );
   const showCustomSnack = isCustomSnack || (snack.trim().length > 0 && !snackOptions.includes(snack));
+  const scheduledMinutes = noticeId == null ? null : (readNoticeSchedules(noticeWriteDate.dateKey)[noticeId] ?? null);
+  const showManagedView = (hasSentRecord || scheduledMinutes != null) && !isEditingSent;
+  const summaryChips = (
+    [
+      ['컨디션', CONDITION_OPTIONS.find((option) => option.id === selectedConditionId)?.label ?? ''],
+      ['간식', snack.trim()],
+      ['배변', NOTICE_WRITE_STOOL_OPTIONS.find((option) => option.id === selectedStoolStatus)?.label ?? ''],
+    ] as const
+  ).filter((chip) => chip[1]);
+  const sentBadge = attendanceRecord?.guardianReadAt
+    ? ownerDailyNoticeWriteContent.readBadgeLabel
+    : attendanceRecord?.sentAt
+      ? `${ownerDailyNoticeWriteContent.sentBadgeLabel}: ${attendanceRecord.sentAt}`
+      : ownerDailyNoticeWriteContent.sentBadgeLabel;
+  const hasScheduleBanner = scheduledMinutes != null && !hasSentRecord;
+  const managedBody = (
+    <>
+      {hasScheduleBanner ? (
+        <div className='px-4 py-5'>
+          <div className='bg-info-light radius-r3 flex flex-col gap-3 px-4 py-3.5'>
+            <div className='flex flex-col gap-0.5'>
+              <p className='body1-bold text-info'>오늘 {formatScheduleClock(scheduledMinutes)}에 보낼 예정이에요</p>
+              <p className='body2-regular text-text-secondary'>{ownerDailyNoticeWriteContent.scheduleBannerHelp}</p>
+            </div>
+            <div className='flex gap-2'>
+              <button
+                type='button'
+                className='caption1-semibold border-line-400 bg-fill-secondary-0 text-text-secondary radius-r2 active:bg-fill-secondary-100 flex h-[34px] min-w-0 flex-1 items-center justify-center border px-3'
+                onClick={handleChangeScheduleClick}
+              >
+                {ownerDailyNoticeWriteContent.scheduleChangeLabel}
+              </button>
+              <button
+                type='button'
+                className='caption1-semibold border-line-400 bg-fill-secondary-0 text-text-secondary radius-r2 active:bg-fill-secondary-100 flex h-[34px] min-w-0 flex-1 items-center justify-center border px-3'
+                onClick={handleCancelScheduleClick}
+              >
+                {ownerDailyNoticeWriteContent.scheduleCancelLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      <div className={`flex flex-col pb-5 ${hasScheduleBanner ? '' : 'pt-5'}`}>
+        <div className='flex items-start gap-3 px-4 py-3'>
+          <DogProfileAvatar name={dogName || '강아지'} imageUrl={profileImageUrl} className='size-[52px] border-0' />
+          <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+            <p className='text-text-primary h-7 text-[18px] leading-[26px] font-semibold tracking-[-0.18px]'>
+              {dogName || '강아지'}
+            </p>
+            {guardianName ? (
+              <p className='caption1-semibold text-primitive-neutral-500'>
+                {guardianName} {ownerDailyNoticeWriteContent.guardianLabel}
+              </p>
+            ) : null}
+          </div>
+          {hasSentRecord ? (
+            <p className='caption1-regular text-text-secondary shrink-0 px-1 py-[3px]'>{sentBadge}</p>
+          ) : null}
+        </div>
+        <div className='flex flex-col gap-2 px-4'>
+          {notice.trim() ? (
+            <div className='bg-bg-100 radius-r2 w-full px-4 py-4'>
+              <p className='body2-regular text-text-primary [overflow-wrap:anywhere] whitespace-pre-wrap'>{notice}</p>
+            </div>
+          ) : null}
+          {summaryChips.length > 0 ? (
+            <div className='flex flex-wrap gap-2'>
+              {summaryChips.map(([label, value]) => (
+                <span
+                  key={label}
+                  className='border-line-200 bg-bg-0 radius-r2 caption1-semibold flex h-6 max-w-full items-center gap-1 border px-2'
+                >
+                  <span className='text-text-caption shrink-0'>{label}</span>
+                  <span className='text-text-secondary [overflow-wrap:anywhere]'>{value}</span>
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </>
+  );
 
   return (
     <div className='bg-bg-0 relative flex h-dvh flex-col'>
@@ -982,14 +1123,14 @@ function OwnerNoticeEditor() {
         <Header.LeftSection>
           <Header.BackButton onClick={handleBackClick} />
         </Header.LeftSection>
-        <Header.Title>
-          {isReadOnly ? ownerDailyNoticeWriteContent.pageTitleReadOnly : noticeWriteDate.title}
-        </Header.Title>
+        <Header.Title>{showManagedView ? noticeWriteDate.viewTitle : noticeWriteDate.title}</Header.Title>
         <Header.RightSection>
-          {isReadOnly ? (
-            <button type='button' className='body1-bold text-text-accent' onClick={handleEditClick}>
-              {ownerDailyNoticeWriteContent.editButtonLabel}
-            </button>
+          {showManagedView ? (
+            isExpired ? null : (
+              <button type='button' className='body1-bold text-primitive-neutral-500' onClick={handleEditClick}>
+                {ownerDailyNoticeWriteContent.editButtonLabel}
+              </button>
+            )
           ) : canDraftSave ? (
             <button
               type='button'
@@ -1004,303 +1145,351 @@ function OwnerNoticeEditor() {
       </Header>
 
       <div className='relative flex min-h-0 flex-1 flex-col overflow-hidden'>
-        <div className='flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto px-4 py-5'>
-          <div className='flex flex-col gap-2'>
-            <p className='body2-bold text-text-primary'>{noticeWriteDate.label}</p>
-            {isReadOnly ? (
-              <div className='flex items-start gap-2'>
-                <DogProfileAvatar name={dogName || '강아지'} imageUrl={profileImageUrl} />
-                <div className='flex min-w-0 flex-1 flex-col gap-1'>
-                  <div className='flex items-center gap-1'>
-                    <p className='body1-extrabold text-text-primary'>{dogName}</p>
-                    {pet?.gender ? <Icon icon={genderIcon} className='text-text-primary size-4' /> : null}
+        {showManagedView ? (
+          attendanceRecord?.id && userId ? (
+            <OwnerComments
+              pinInput
+              userId={userId}
+              recordId={attendanceRecord.id}
+              read={!!attendanceRecord.guardianReadAt}
+            >
+              {managedBody}
+            </OwnerComments>
+          ) : (
+            <div className='flex min-h-0 flex-1 flex-col'>
+              <div className='min-h-0 flex-1 overflow-y-auto'>
+                {managedBody}
+                <section aria-label='댓글' className='border-line-100 flex flex-col gap-[18px] border-t-8 px-4 py-5'>
+                  <h2 className='body2-bold text-text-primary'>댓글</h2>
+                  <div className='flex flex-col items-center gap-1 px-4 text-center'>
+                    <p className='body1-bold text-text-primary'>아직 남긴 댓글이 없어요</p>
+                    <p className='body2-regular text-primitive-neutral-500'>첫 댓글을 남겨보세요.</p>
                   </div>
-                  {petSummary ? <p className='body1-medium text-text-secondary'>{petSummary}</p> : null}
-                  {guardianName ? (
-                    <p className='body1-medium text-text-secondary'>
-                      {guardianName} {ownerDailyNoticeWriteContent.guardianLabel}
-                    </p>
-                  ) : null}
-                </div>
+                </section>
               </div>
-            ) : (
-              <button
-                type='button'
-                className={`radius-r3 flex w-full items-center gap-2 border bg-white p-4 text-left ${
-                  isDogMenuOpen ? 'border-line-700' : 'border-line-200'
-                }`}
-                aria-expanded={isDogMenuOpen}
-                onClick={() => {
-                  setIsDogMenuOpen((open) => !open);
-                  setIsSnackMenuOpen(false);
-                }}
-              >
-                <span className='body1-bold text-text-primary shrink-0'>{dogName || '강아지'}</span>
-                <span className='body1-regular text-text-tertiary min-w-0 flex-1 truncate'>
-                  {guardianName ? `${guardianName} ${ownerDailyNoticeWriteContent.guardianLabel}` : ''}
-                </span>
-                <Icon
-                  icon='ChevronBottom'
-                  className={`text-text-tertiary size-5 ${isDogMenuOpen ? 'rotate-180' : ''}`}
+              <form className='border-line-150 bg-bg-0 flex shrink-0 items-center gap-2 border-t px-4 pt-5 pb-[calc(1.25rem+max(var(--safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px)))]'>
+                <textarea
+                  disabled
+                  aria-label='댓글 달기'
+                  placeholder='댓글 달기...'
+                  rows={1}
+                  className='body2-semibold placeholder:text-text-tertiary h-11 min-w-0 flex-1 resize-none rounded-[22px] bg-[#f7f7f8] px-4 py-3'
                 />
-              </button>
-            )}
-            {isDogMenuOpen && !isReadOnly ? (
-              <div className='border-line-700 radius-r3 overflow-hidden border bg-white shadow-[0px_0px_20px_0px_#0000001f]'>
-                {otherDogs.length === 0 ? (
-                  <p className='body1-regular text-text-tertiary px-4 py-3.5'>
-                    {ownerDailyNoticeWriteContent.emptyDogOption}
-                  </p>
-                ) : (
-                  otherDogs.map((item) => {
-                    const guardian = findOwnerMemberByPetId(members, item.petId)?.guardianName;
-                    return (
-                      <button
-                        key={item.petId}
-                        type='button'
-                        className='border-line-100 flex w-full items-center gap-1.5 border-b px-4 py-3.5 text-left last:border-b-0'
-                        onClick={() => handleDogSelect(item.petId)}
-                      >
-                        <span className='body1-regular text-text-primary'>{item.name}</span>
-                        {guardian ? <span className='body2-regular text-text-tertiary'>{guardian} 보호자</span> : null}
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            ) : null}
-          </div>
-
-          <section ref={noticeSectionRef} className='flex flex-col gap-2'>
-            <div className='flex items-center justify-between gap-2'>
-              <h2 className='body2-bold text-text-primary flex items-center gap-0.5'>
-                {ownerDailyNoticeWriteContent.noticeSectionLabel}
-                <span className='text-text-accent'>*</span>
-                {isNoticeMissing ? (
-                  <span className='body2-regular text-error ml-1'>
-                    {ownerDailyNoticeWriteContent.requiredFieldHint}
-                  </span>
-                ) : null}
-              </h2>
-              {!isReadOnly ? (
-                <ActionButton
-                  type='button'
-                  variant='secondaryLine'
-                  size='small'
-                  className='caption2-semibold h-auto w-auto shrink-0 px-3 py-2'
-                  onClick={handleLoadTemplateClick}
-                >
-                  {ownerDailyNoticeWriteContent.loadTemplateLabel}
-                </ActionButton>
-              ) : null}
-            </div>
-            <NoticeMemoTextarea
-              value={notice}
-              maxLength={ownerDailyNoticeWriteContent.noticeMaxLength}
-              placeholder={isReadOnly ? '' : ownerDailyNoticeWriteContent.noticePlaceholder}
-              onChange={(value) => {
-                setNotice(value);
-                if (value.trim()) setIsNoticeMissing(false);
-              }}
-              readOnly={isReadOnly}
-            />
-            {!isReadOnly && (
-              <p className='caption1-regular text-text-caption'>{ownerDailyNoticeWriteContent.noticeAiDisclosure}</p>
-            )}
-          </section>
-
-          <section ref={conditionSectionRef} className='flex flex-col gap-2'>
-            <h2 className='body2-bold text-text-primary flex items-center gap-0.5'>
-              {ownerDailyNoticeWriteContent.conditionSectionLabel}
-              <span className='text-text-accent'>*</span>
-              {isConditionMissing ? (
-                <span className='body2-regular text-error ml-1'>{ownerDailyNoticeWriteContent.requiredSelectHint}</span>
-              ) : null}
-            </h2>
-            <div className='flex flex-wrap gap-2'>
-              {CONDITION_OPTIONS.map((option) => {
-                const isSelected = selectedConditionId === option.id;
-
-                return (
-                  <button
-                    key={option.id}
-                    type='button'
-                    aria-pressed={isSelected}
-                    disabled={isReadOnly}
-                    onClick={() => {
-                      setSelectedConditionId((current) => (current === option.id ? null : option.id));
-                      setIsConditionMissing(false);
-                    }}
-                    className={`body2-regular rounded-full border px-3.5 py-2 ${
-                      isSelected
-                        ? 'border-line-accent bg-fill-primary-50 text-text-accent'
-                        : 'border-line-200 text-text-tertiary bg-white'
-                    } ${isReadOnly ? 'pointer-events-none' : ''}`}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className='flex flex-col gap-2'>
-            <h2 className='body2-bold text-text-primary flex items-center gap-0.5'>
-              {ownerDailyNoticeWriteContent.snackSectionLabel}
-              <span className='caption1-semibold text-text-tertiary'>(선택)</span>
-            </h2>
-            {isReadOnly ? (
-              snack ? (
-                <p className='body1-regular text-text-primary'>{snack}</p>
-              ) : null
-            ) : (
-              <>
                 <button
                   type='button'
-                  className={`radius-r3 flex w-full items-center border bg-white p-4 text-left ${
-                    isSnackMenuOpen ? 'border-line-700' : 'border-line-200'
+                  disabled
+                  aria-label='댓글 보내기'
+                  className='bg-fill-primary-500 flex size-11 shrink-0 items-center justify-center rounded-full'
+                >
+                  <Image src='/images/notice-comment-up.svg' width={22} height={22} alt='' unoptimized />
+                </button>
+              </form>
+            </div>
+          )
+        ) : null}
+        {showManagedView ? null : (
+          <div className='flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto px-4 py-5'>
+            <div className='flex flex-col gap-2'>
+              <p className='body2-bold text-text-primary'>{noticeWriteDate.label}</p>
+              {isReadOnly ? (
+                <div className='flex items-start gap-2'>
+                  <DogProfileAvatar name={dogName || '강아지'} imageUrl={profileImageUrl} />
+                  <div className='flex min-w-0 flex-1 flex-col gap-1'>
+                    <div className='flex items-center gap-1'>
+                      <p className='body1-extrabold text-text-primary'>{dogName}</p>
+                      {pet?.gender ? <Icon icon={genderIcon} className='text-text-primary size-4' /> : null}
+                    </div>
+                    {petSummary ? <p className='body1-medium text-text-secondary'>{petSummary}</p> : null}
+                    {guardianName ? (
+                      <p className='body1-medium text-text-secondary'>
+                        {guardianName} {ownerDailyNoticeWriteContent.guardianLabel}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type='button'
+                  className={`radius-r3 flex w-full items-center gap-2 border bg-white p-4 text-left ${
+                    isDogMenuOpen ? 'border-line-700' : 'border-line-200'
                   }`}
-                  aria-expanded={isSnackMenuOpen}
+                  aria-expanded={isDogMenuOpen}
                   onClick={() => {
-                    setIsSnackMenuOpen((open) => !open);
-                    setIsDogMenuOpen(false);
+                    setIsDogMenuOpen((open) => !open);
+                    setIsSnackMenuOpen(false);
                   }}
                 >
-                  <span
-                    className={`body1-medium flex-1 ${snack || isCustomSnack ? 'text-text-primary' : 'text-text-tertiary'}`}
-                  >
-                    {isCustomSnack
-                      ? ownerDailyNoticeWriteContent.snackCustomLabel
-                      : snack || ownerDailyNoticeWriteContent.snackPlaceholder}
+                  <span className='body1-bold text-text-primary shrink-0'>{dogName || '강아지'}</span>
+                  <span className='body1-regular text-text-tertiary min-w-0 flex-1 truncate'>
+                    {guardianName ? `${guardianName} ${ownerDailyNoticeWriteContent.guardianLabel}` : ''}
                   </span>
                   <Icon
                     icon='ChevronBottom'
-                    className={`text-text-tertiary size-5 ${isSnackMenuOpen ? 'rotate-180' : ''}`}
+                    className={`text-text-tertiary size-5 ${isDogMenuOpen ? 'rotate-180' : ''}`}
                   />
                 </button>
-                {isSnackMenuOpen ? (
-                  <div className='border-line-700 radius-r3 overflow-hidden border bg-white shadow-[0px_0px_20px_0px_#0000001f]'>
-                    <button
-                      type='button'
-                      className='border-line-100 body1-regular text-text-primary w-full border-b px-4 py-3.5 text-left'
-                      onClick={() => {
-                        setIsCustomSnack(true);
-                        setSnack('');
-                        setIsSnackMenuOpen(false);
-                      }}
-                    >
-                      {ownerDailyNoticeWriteContent.snackCustomLabel}
-                    </button>
-                    {snackOptions.map((option) => (
-                      <div key={option} className='border-line-100 flex items-center border-b last:border-b-0'>
+              )}
+              {isDogMenuOpen && !isReadOnly ? (
+                <div className='border-line-700 radius-r3 overflow-hidden border bg-white shadow-[0px_0px_20px_0px_#0000001f]'>
+                  {otherDogs.length === 0 ? (
+                    <p className='body1-regular text-text-tertiary px-4 py-3.5'>
+                      {ownerDailyNoticeWriteContent.emptyDogOption}
+                    </p>
+                  ) : (
+                    otherDogs.map((item) => {
+                      const guardian = findOwnerMemberByPetId(members, item.petId)?.guardianName;
+                      return (
                         <button
+                          key={item.petId}
                           type='button'
-                          className='body1-regular text-text-primary min-w-0 flex-1 px-4 py-3.5 text-left'
-                          onClick={() => {
-                            setIsCustomSnack(false);
-                            setSnack(option);
-                            setIsSnackMenuOpen(false);
-                          }}
+                          className='border-line-100 flex w-full items-center gap-1.5 border-b px-4 py-3.5 text-left last:border-b-0'
+                          onClick={() => handleDogSelect(item.petId)}
                         >
-                          {option}
+                          <span className='body1-regular text-text-primary'>{item.name}</span>
+                          {guardian ? (
+                            <span className='body2-regular text-text-tertiary'>{guardian} 보호자</span>
+                          ) : null}
                         </button>
-                        <button
-                          type='button'
-                          aria-label={`${option} 삭제`}
-                          className='text-text-tertiary px-4 py-3.5'
-                          onClick={() => setSnackOptions(removeNoticeSnackOption(option))}
-                        >
-                          <Icon icon='Close' className='size-4' />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-                {showCustomSnack ? (
-                  <ShortMemoTextarea
-                    value={snack}
-                    maxLength={ownerDailyNoticeWriteContent.snackMaxLength}
-                    maxLines={4}
-                    showCounter
-                    variant='secondary'
-                    placeholder={ownerDailyNoticeWriteContent.snackCustomPlaceholder}
-                    onChange={(value) => {
-                      setIsCustomSnack(true);
-                      setSnack(value);
-                    }}
-                    onBlur={() => {
-                      if (!snack.trim()) return;
-                      setSnackOptions(saveNoticeSnackOption(snack));
-                    }}
-                  />
-                ) : null}
-              </>
-            )}
-          </section>
+                      );
+                    })
+                  )}
+                </div>
+              ) : null}
+            </div>
 
-          <section className='flex flex-col gap-4'>
-            <div className='flex flex-col gap-2'>
+            <section ref={noticeSectionRef} className='flex flex-col gap-2'>
+              <div className='flex items-center justify-between gap-2'>
+                <h2 className='body2-bold text-text-primary flex items-center gap-0.5'>
+                  {ownerDailyNoticeWriteContent.noticeSectionLabel}
+                  <span className='text-text-accent'>*</span>
+                  {isNoticeMissing ? (
+                    <span className='body2-regular text-error ml-1'>
+                      {ownerDailyNoticeWriteContent.requiredFieldHint}
+                    </span>
+                  ) : null}
+                </h2>
+                {!isReadOnly ? (
+                  <ActionButton
+                    type='button'
+                    variant='secondaryLine'
+                    size='small'
+                    className='caption2-semibold h-auto w-auto shrink-0 px-3 py-2'
+                    onClick={handleLoadTemplateClick}
+                  >
+                    {ownerDailyNoticeWriteContent.loadTemplateLabel}
+                  </ActionButton>
+                ) : null}
+              </div>
+              <NoticeMemoTextarea
+                value={notice}
+                maxLength={ownerDailyNoticeWriteContent.noticeMaxLength}
+                placeholder={isReadOnly ? '' : ownerDailyNoticeWriteContent.noticePlaceholder}
+                onChange={(value) => {
+                  setNotice(value);
+                  if (value.trim()) setIsNoticeMissing(false);
+                }}
+                readOnly={isReadOnly}
+              />
+              {!isReadOnly && (
+                <p className='caption1-regular text-text-caption'>{ownerDailyNoticeWriteContent.noticeAiDisclosure}</p>
+              )}
+            </section>
+
+            <section ref={conditionSectionRef} className='flex flex-col gap-2'>
               <h2 className='body2-bold text-text-primary flex items-center gap-0.5'>
-                {ownerDailyNoticeWriteContent.stoolSectionLabel}
-                <span className='caption1-semibold text-text-tertiary'>(선택)</span>
+                {ownerDailyNoticeWriteContent.conditionSectionLabel}
+                <span className='text-text-accent'>*</span>
+                {isConditionMissing ? (
+                  <span className='body2-regular text-error ml-1'>
+                    {ownerDailyNoticeWriteContent.requiredSelectHint}
+                  </span>
+                ) : null}
               </h2>
-              <div className='flex items-center justify-between'>
-                {NOTICE_WRITE_STOOL_OPTIONS.map((option) => {
-                  const isSelected = selectedStoolStatus === option.id;
+              <div className='flex flex-wrap gap-2'>
+                {CONDITION_OPTIONS.map((option) => {
+                  const isSelected = selectedConditionId === option.id;
 
                   return (
                     <button
                       key={option.id}
                       type='button'
                       aria-pressed={isSelected}
-                      aria-label={option.label}
                       disabled={isReadOnly}
-                      onClick={() => setSelectedStoolStatus((current) => (current === option.id ? null : option.id))}
-                      className={`flex flex-col items-center gap-2 ${isReadOnly ? 'pointer-events-none' : ''}`}
+                      onClick={() => {
+                        setSelectedConditionId((current) => (current === option.id ? null : option.id));
+                        setIsConditionMissing(false);
+                      }}
+                      className={`body2-regular rounded-full border px-3.5 py-2 ${
+                        isSelected
+                          ? 'border-line-accent bg-fill-primary-50 text-text-accent'
+                          : 'border-line-200 text-text-tertiary bg-white'
+                      } ${isReadOnly ? 'pointer-events-none' : ''}`}
                     >
-                      <div className='relative size-[58px] shrink-0 overflow-hidden rounded-lg'>
-                        <Image
-                          src={isSelected ? option.image : option.defaultImage}
-                          alt=''
-                          fill
-                          className='object-contain'
-                          sizes='58px'
-                        />
-                      </div>
-                      <span
-                        className={`caption1-semibold text-center whitespace-nowrap ${
-                          isSelected ? 'text-text-accent' : 'text-text-tertiary'
-                        }`}
-                      >
-                        {option.label}
-                      </span>
+                      {option.label}
                     </button>
                   );
                 })}
               </div>
-            </div>
+            </section>
 
-            {isReadOnly && stoolMemo.trim() ? (
-              <ShortMemoTextarea
-                value={stoolMemo}
-                maxLength={ownerDailyNoticeWriteContent.stoolMemoMaxLength}
-                placeholder=''
-                onChange={setStoolMemo}
-                readOnly
+            <section className='flex flex-col gap-2'>
+              <h2 className='body2-bold text-text-primary flex items-center gap-0.5'>
+                {ownerDailyNoticeWriteContent.snackSectionLabel}
+                <span className='caption1-semibold text-text-tertiary'>(선택)</span>
+              </h2>
+              {isReadOnly ? (
+                snack ? (
+                  <p className='body1-regular text-text-primary'>{snack}</p>
+                ) : null
+              ) : (
+                <>
+                  <button
+                    type='button'
+                    className={`radius-r3 flex w-full items-center border bg-white p-4 text-left ${
+                      isSnackMenuOpen ? 'border-line-700' : 'border-line-200'
+                    }`}
+                    aria-expanded={isSnackMenuOpen}
+                    onClick={() => {
+                      setIsSnackMenuOpen((open) => !open);
+                      setIsDogMenuOpen(false);
+                    }}
+                  >
+                    <span
+                      className={`body1-medium flex-1 ${snack || isCustomSnack ? 'text-text-primary' : 'text-text-tertiary'}`}
+                    >
+                      {isCustomSnack
+                        ? ownerDailyNoticeWriteContent.snackCustomLabel
+                        : snack || ownerDailyNoticeWriteContent.snackPlaceholder}
+                    </span>
+                    <Icon
+                      icon='ChevronBottom'
+                      className={`text-text-tertiary size-5 ${isSnackMenuOpen ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                  {isSnackMenuOpen ? (
+                    <div className='border-line-700 radius-r3 overflow-hidden border bg-white shadow-[0px_0px_20px_0px_#0000001f]'>
+                      <button
+                        type='button'
+                        className='border-line-100 body1-regular text-text-primary w-full border-b px-4 py-3.5 text-left'
+                        onClick={() => {
+                          setIsCustomSnack(true);
+                          setSnack('');
+                          setIsSnackMenuOpen(false);
+                        }}
+                      >
+                        {ownerDailyNoticeWriteContent.snackCustomLabel}
+                      </button>
+                      {snackOptions.map((option) => (
+                        <div key={option} className='border-line-100 flex items-center border-b last:border-b-0'>
+                          <button
+                            type='button'
+                            className='body1-regular text-text-primary min-w-0 flex-1 px-4 py-3.5 text-left'
+                            onClick={() => {
+                              setIsCustomSnack(false);
+                              setSnack(option);
+                              setIsSnackMenuOpen(false);
+                            }}
+                          >
+                            {option}
+                          </button>
+                          <button
+                            type='button'
+                            aria-label={`${option} 삭제`}
+                            className='text-text-tertiary px-4 py-3.5'
+                            onClick={() => setSnackOptions(removeNoticeSnackOption(option))}
+                          >
+                            <Icon icon='Close' className='size-4' />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                  {showCustomSnack ? (
+                    <ShortMemoTextarea
+                      value={snack}
+                      maxLength={ownerDailyNoticeWriteContent.snackMaxLength}
+                      maxLines={4}
+                      showCounter
+                      variant='secondary'
+                      placeholder={ownerDailyNoticeWriteContent.snackCustomPlaceholder}
+                      onChange={(value) => {
+                        setIsCustomSnack(true);
+                        setSnack(value);
+                      }}
+                      onBlur={() => {
+                        if (!snack.trim()) return;
+                        setSnackOptions(saveNoticeSnackOption(snack));
+                      }}
+                    />
+                  ) : null}
+                </>
+              )}
+            </section>
+
+            <section className='flex flex-col gap-4'>
+              <div className='flex flex-col gap-2'>
+                <h2 className='body2-bold text-text-primary flex items-center gap-0.5'>
+                  {ownerDailyNoticeWriteContent.stoolSectionLabel}
+                  <span className='caption1-semibold text-text-tertiary'>(선택)</span>
+                </h2>
+                <div className='flex items-center justify-between'>
+                  {NOTICE_WRITE_STOOL_OPTIONS.map((option) => {
+                    const isSelected = selectedStoolStatus === option.id;
+
+                    return (
+                      <button
+                        key={option.id}
+                        type='button'
+                        aria-pressed={isSelected}
+                        aria-label={option.label}
+                        disabled={isReadOnly}
+                        onClick={() => setSelectedStoolStatus((current) => (current === option.id ? null : option.id))}
+                        className={`flex flex-col items-center gap-2 ${isReadOnly ? 'pointer-events-none' : ''}`}
+                      >
+                        <div className='relative size-[58px] shrink-0 overflow-hidden rounded-lg'>
+                          <Image
+                            src={isSelected ? option.image : option.defaultImage}
+                            alt=''
+                            fill
+                            className='object-contain'
+                            sizes='58px'
+                          />
+                        </div>
+                        <span
+                          className={`caption1-semibold text-center whitespace-nowrap ${
+                            isSelected ? 'text-text-accent' : 'text-text-tertiary'
+                          }`}
+                        >
+                          {option.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {isReadOnly && stoolMemo.trim() ? (
+                <ShortMemoTextarea
+                  value={stoolMemo}
+                  maxLength={ownerDailyNoticeWriteContent.stoolMemoMaxLength}
+                  placeholder=''
+                  onChange={setStoolMemo}
+                  readOnly
+                />
+              ) : null}
+            </section>
+            {isReadOnly && attendanceRecord?.id && userId && (
+              <OwnerComments
+                key={attendanceRecord.id}
+                recordId={attendanceRecord.id}
+                userId={userId}
+                read={!!attendanceRecord.guardianReadAt}
               />
-            ) : null}
-          </section>
-          {isReadOnly && attendanceRecord?.id && userId && (
-            <OwnerComments
-              key={attendanceRecord.id}
-              recordId={attendanceRecord.id}
-              userId={userId}
-              read={!!attendanceRecord.guardianReadAt}
-            />
-          )}
-        </div>
+            )}
+          </div>
+        )}
 
-        {!isReadOnly ? (
+        {!isReadOnly && !showManagedView ? (
           <SafeArea edges={['bottom']} className='bg-bg-0 shrink-0'>
             <BottomCta className='flex gap-2 px-4 pt-5'>
               {!hasSentRecord ? (
@@ -1336,6 +1525,8 @@ function OwnerNoticeEditor() {
         key={scheduleSession}
         isOpen={isScheduleOpen}
         isPending={isSubmitting}
+        title={scheduleMode === 'change' ? ownerDailyNoticeWriteContent.scheduleChangeTitle : undefined}
+        initialMinutes={scheduleMode === 'change' ? scheduledMinutes : null}
         onClose={() => setIsScheduleOpen(false)}
         onConfirm={handleScheduleConfirm}
       />

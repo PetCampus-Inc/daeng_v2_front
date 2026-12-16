@@ -21,6 +21,8 @@ import { WheelPicker } from '@shared/ui/wheel-picker';
 interface NoticeScheduleSheetProps {
   isOpen: boolean;
   isPending: boolean;
+  title?: string;
+  initialMinutes?: number | null;
   onClose: () => void;
   onConfirm: (minutes: number) => void;
 }
@@ -38,10 +40,19 @@ const MINUTE_OPTIONS = Array.from({ length: 60 }, (_, index) => ({
   label: String(index).padStart(2, '0'),
 }));
 
-function NoticeScheduleSheet({ isOpen, isPending, onClose, onConfirm }: NoticeScheduleSheetProps) {
+function NoticeScheduleSheet({
+  isOpen,
+  isPending,
+  title = ownerDailyNoticeWriteContent.scheduleSheetTitle,
+  initialMinutes = null,
+  onClose,
+  onConfirm,
+}: NoticeScheduleSheetProps) {
   const [nowMinutes] = useState(getKstNowMinutes);
   const chips = useMemo(() => getScheduleChipMinutes(nowMinutes), [nowMinutes]);
-  const [selectedMinutes, setSelectedMinutes] = useState<number | null>(null);
+  const [selectedMinutes, setSelectedMinutes] = useState<number | null>(() =>
+    initialMinutes == null ? null : clampScheduleMinutes(initialMinutes, getKstNowMinutes())
+  );
   const [isWheelOpen, setIsWheelOpen] = useState(false);
   const clock = toClockParts(selectedMinutes ?? clampScheduleMinutes(nowMinutes, nowMinutes));
   const isCustom = selectedMinutes != null && !chips.includes(selectedMinutes);
@@ -66,9 +77,7 @@ function NoticeScheduleSheet({ isOpen, isPending, onClose, onConfirm }: NoticeSc
         <BottomSheet.Body className='gap-4 px-0 pb-[max(var(--safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px))]'>
           <BottomSheet.Handle />
           <div className='flex items-center justify-between px-4 pb-6'>
-            <BottomSheet.Title className='h2-extrabold text-text-primary'>
-              {ownerDailyNoticeWriteContent.scheduleSheetTitle}
-            </BottomSheet.Title>
+            <BottomSheet.Title className='h2-extrabold text-text-primary'>{title}</BottomSheet.Title>
             <button type='button' aria-label='닫기' className='text-text-primary' onClick={onClose}>
               <Icon icon='Close' className='size-6' />
             </button>

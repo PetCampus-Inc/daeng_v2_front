@@ -48,6 +48,8 @@ interface AttendanceRecord {
   poopMemo: string;
   note: string;
   status: AttendanceRecordStatus;
+  /** 보낸 시각. 응답에 시각이 있을 때만 채운다. */
+  sentAt: string | null;
 }
 
 interface BuildAttendanceRecordPayloadInput {
@@ -198,6 +200,8 @@ function toAttendanceRecord(dto: unknown, lookup?: { petId?: string; date?: stri
 
   if (petId === null || date === null) return null;
 
+  const status = normalizeAttendanceRecordStatus(record.status ?? record.recordStatus ?? record.sendStatus);
+
   return {
     id: record.id == null ? undefined : String(record.id),
     guardianReadAt:
@@ -211,7 +215,8 @@ function toAttendanceRecord(dto: unknown, lookup?: { petId?: string; date?: stri
     poop: normalizeAttendanceRecordPoop(record.poop),
     poopMemo: typeof record.poopMemo === 'string' ? record.poopMemo : '',
     note: typeof record.note === 'string' ? record.note : '',
-    status: normalizeAttendanceRecordStatus(record.status ?? record.recordStatus ?? record.sendStatus),
+    status,
+    sentAt: status === 'SENT' ? toAttendanceTimeLabel(record.sentAt ?? record.updatedAt) : null,
   };
 }
 
