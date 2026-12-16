@@ -33,6 +33,7 @@ import { openConfirmDialog, useStackNavigation } from '@shared/lib/bridge';
 import { useShare } from '@shared/lib/device';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
+import { PageError } from '@shared/ui/page-error';
 import { toast } from '@shared/ui/toast';
 import { Header } from '@widgets/Header';
 function showOwnerKindergartenNewsShareSuccessToast() {
@@ -58,13 +59,15 @@ function OwnerKindergartenNewsDetailPage() {
   const share = useShare();
   const { detailPageTitle, detail } = ownerKindergartenNewsContent;
   const userId = useUserStore((state) => state.user?.userId);
-  const { data: ownerHome, isPending: isHomePending } = useOwnerHomeQuery({ userId });
+  const homeQuery = useOwnerHomeQuery({ userId });
+  const { data: ownerHome, isPending: isHomePending } = homeQuery;
   const schoolId = ownerHome?.school.schoolId ?? null;
-  const { data: item, isLoading: isResolving, refetch: refetchNews } = useSchoolNewsDetailQuery({
+  const detailQuery = useSchoolNewsDetailQuery({
     schoolId,
     newsId,
     enabled: !isHomePending,
   });
+  const { data: item, isLoading: isResolving, refetch: refetchNews } = detailQuery;
   const { data: readers } = useSchoolNewsReadersQuery({
     schoolId,
     newsId,
@@ -110,12 +113,18 @@ function OwnerKindergartenNewsDetailPage() {
   useEffect(() => {
     if (!news || hasShownSubmitToast.current) return;
 
-    const mode = getParams<{ newsSubmitMode?: unknown }>()?.newsSubmitMode;
+    const submit = getParams<{ newsSubmitMode?: unknown; draftCleanupFailed?: boolean }>();
+    const mode = submit?.newsSubmitMode;
     if (mode !== 'write' && mode !== 'edit') return;
 
     hasShownSubmitToast.current = true;
     const message = ownerKindergartenNewsContent[mode].submitSuccessToast.nativeTitle;
-    toast({ type: 'success', title: message, nativeTitle: message });
+    toast({
+      type: 'success',
+      title: message,
+      nativeTitle: message,
+      description: submit?.draftCleanupFailed ? ownerKindergartenNewsContent.write.draftCleanupFailed : undefined,
+    });
   }, [getParams, news]);
 
   useEffect(() => {
@@ -220,6 +229,7 @@ function OwnerKindergartenNewsDetailPage() {
   }
 
   if (!news) {
+    const failedQuery = homeQuery.isError && !ownerHome ? homeQuery : detailQuery.isError ? detailQuery : null;
     return (
       <div data-testid='owner-kindergarten-news-detail-root' className='bg-bg-0 flex h-full flex-col'>
         <Header>
@@ -228,9 +238,13 @@ function OwnerKindergartenNewsDetailPage() {
           </Header.LeftSection>
           <Header.Title>{detailPageTitle}</Header.Title>
         </Header>
-        <main className='flex min-h-0 flex-1 items-center justify-center px-4'>
-          <p className='body1-regular text-text-secondary'>{detail.notFound}</p>
-        </main>
+        {failedQuery ? (
+          <PageError onRetry={() => void failedQuery.refetch()} isRetrying={failedQuery.isFetching} />
+        ) : (
+          <main className='flex min-h-0 flex-1 items-center justify-center px-4'>
+            <p className='body1-regular text-text-secondary'>{detail.notFound}</p>
+          </main>
+        )}
       </div>
     );
   }

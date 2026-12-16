@@ -16,6 +16,7 @@ const ownerKindergartenNewsContent = {
   editPageTitle: '유치원 소식 수정',
   write: {
     draftSaveLabel: '임시저장',
+    draftCleanupFailed: '기존 임시저장본을 정리하지 못했어요.',
     resumeDraftTitle: '작성하던 소식이 있어요',
     resumeDraftDescription: '임시저장한 내용을 이어서 쓸까요?',
     resumeDraftNewLabel: '새로 쓰기',

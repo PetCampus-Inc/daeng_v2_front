@@ -31,7 +31,8 @@ function useOwnerKindergartenNewsSearch(query: string) {
   const userId = useUserStore((state) => state.user?.userId);
   const { data: ownerHome, isPending: isHomePending } = useOwnerHomeQuery({ userId });
   const schoolId = ownerHome?.school.schoolId ?? null;
-  const { items, isSearching } = useSchoolNewsSearchSource(schoolId, trimmedQuery ? debouncedQuery : '');
+  const searchQuery = useSchoolNewsSearchSource(schoolId, isDebouncing ? '' : debouncedQuery);
+  const { items, isSearching } = searchQuery;
 
   const results = useMemo((): OwnerKindergartenNewsSearchResultView[] => {
     if (!trimmedQuery || isDebouncing) return [];
@@ -50,6 +51,11 @@ function useOwnerKindergartenNewsSearch(query: string) {
     results,
     hasQuery: trimmedQuery.length > 0,
     hasResults: results.length > 0,
+    isError: !isDebouncing && searchQuery.isError,
+    isFetching: searchQuery.isFetching,
+    isFetchNextPageError: searchQuery.isFetchNextPageError,
+    refetch: searchQuery.refetch,
+    fetchNextPage: searchQuery.fetchNextPage,
     isSearching: trimmedQuery.length > 0 && (isDebouncing || isHomePending || isSearching),
   };
 }

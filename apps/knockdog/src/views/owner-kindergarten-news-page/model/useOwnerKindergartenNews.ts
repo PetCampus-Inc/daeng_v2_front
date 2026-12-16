@@ -56,9 +56,8 @@ function toListItemView(
  */
 function useOwnerKindergartenNews() {
   const userId = useUserStore((state) => state.user?.userId);
-  const { data: ownerHome, isPending: isHomePending, isFetching: isHomeFetching } = useOwnerHomeQuery({
-    userId,
-  });
+  const homeQuery = useOwnerHomeQuery({ userId });
+  const { data: ownerHome, isPending: isHomePending, isFetching: isHomeFetching } = homeQuery;
   const schoolId = ownerHome?.school.schoolId ?? null;
   const newsQuery = useSchoolNewsInfiniteQuery({
     schoolId,
@@ -85,11 +84,12 @@ function useOwnerKindergartenNews() {
     isFetchingNextPage: newsQuery.isFetchingNextPage,
     isPending: isHomePending || newsQuery.isLoading,
     isFetching: isHomeFetching || newsQuery.isFetching,
-    isError: newsQuery.isError,
+    isHomeError: homeQuery.isError && !ownerHome,
+    isError: newsQuery.isError && !newsQuery.data,
     fetchNextPage: newsQuery.fetchNextPage,
     refresh,
     deleteNews,
-    refetch: newsQuery.refetch,
+    refetch: homeQuery.isError && !ownerHome ? homeQuery.refetch : newsQuery.refetch,
   };
 }
 

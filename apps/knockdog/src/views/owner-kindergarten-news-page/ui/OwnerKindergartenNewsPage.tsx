@@ -32,7 +32,8 @@ function OwnerKindergartenNewsPageContent() {
   const { search } = ownerKindergartenNewsContent;
   const [urlQuery, setQuery] = useQueryState('q', { defaultValue: '' });
   const query = urlQuery.slice(0, SEARCH_MAX_LENGTH);
-  const { results, hasQuery, hasResults, isSearching } = useOwnerKindergartenNewsSearch(query);
+  const searchQuery = useOwnerKindergartenNewsSearch(query);
+  const { results, hasQuery, hasResults, isSearching } = searchQuery;
   const { navigateToTab } = useTabNavigation();
   const { push } = useStackNavigation();
   const {
@@ -43,6 +44,7 @@ function OwnerKindergartenNewsPageContent() {
     isPending,
     isFetching,
     isError,
+    isHomeError,
     fetchNextPage,
     refresh,
     refetch,
@@ -65,7 +67,7 @@ function OwnerKindergartenNewsPageContent() {
         </Header>
       </div>
 
-      {(hasNews || hasQuery) && !isError ? (
+      {(hasNews || hasQuery) && !isHomeError ? (
         <div className='border-line-100 border-t px-4 py-5'>
           <Header.SearchField
             variant='outlined'
@@ -78,13 +80,18 @@ function OwnerKindergartenNewsPageContent() {
         </div>
       ) : null}
       <main className='relative flex min-h-0 flex-1 flex-col'>
-        {isPending ? (
+        {isPending && !hasQuery ? (
           <DelayedLoadingSpinner isLoading layout='content' />
-        ) : isError ? (
+        ) : isHomeError || (!hasQuery && isError) ? (
           <PageError layout='inline' onRetry={() => void refetch()} isRetrying={isFetching} />
         ) : hasQuery ? (
           <div className='flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain'>
-            {isSearching && !hasResults ? (
+            {searchQuery.isError && !hasResults ? (
+              <PageError
+                onRetry={() => void searchQuery.refetch()}
+                isRetrying={searchQuery.isFetching}
+              />
+            ) : isSearching && !hasResults ? (
               <DelayedLoadingSpinner isLoading layout='content' />
             ) : hasResults ? (
               <div className='pb-[68px]'>
@@ -99,6 +106,15 @@ function OwnerKindergartenNewsPageContent() {
                     onClick={() => void push({ pathname: route.owner.news.detail.root.replace('[id]', item.id) })}
                   />
                 ))}
+                {searchQuery.isFetchNextPageError && (
+                  <button
+                    type='button'
+                    className='body2-semibold text-text-accent block w-full py-4'
+                    onClick={() => void searchQuery.fetchNextPage()}
+                  >
+                    다시 시도하기
+                  </button>
+                )}
               </div>
             ) : (
               <KindergartenNewsSearchEmptyResult {...search.emptyResult} />

@@ -194,18 +194,26 @@ function useSchoolNewsSearchSource(schoolId: string | number | null | undefined,
 
   useEffect(() => {
     if (!active || reachedPageCap) return;
-    if (!hasNextPage || isFetching || isFetchingNextPage) return;
+    if (!hasNextPage || isFetching || isFetchingNextPage || query.isFetchNextPageError) return;
     fetchNextPage().catch(() => undefined);
-  }, [active, fetchNextPage, hasNextPage, isFetching, isFetchingNextPage, reachedPageCap]);
+  }, [active, fetchNextPage, hasNextPage, isFetching, isFetchingNextPage, query.isFetchNextPageError, reachedPageCap]);
 
   const items = useMemo(() => (active ? flattenSchoolNewsItems(data) : []), [active, data]);
   const isSearching =
     active &&
     (query.isLoading ||
       query.isFetchingNextPage ||
-      (Boolean(query.hasNextPage) && !reachedPageCap));
+      (Boolean(query.hasNextPage) && !reachedPageCap && !query.isFetchNextPageError));
 
-  return { items, isSearching };
+  return {
+    items,
+    isSearching,
+    isError: query.isError,
+    isFetching,
+    isFetchNextPageError: query.isFetchNextPageError,
+    refetch: query.refetch,
+    fetchNextPage,
+  };
 }
 
 export {

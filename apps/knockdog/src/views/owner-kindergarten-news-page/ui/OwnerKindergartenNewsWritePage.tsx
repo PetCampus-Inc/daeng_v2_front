@@ -47,6 +47,7 @@ import { route } from '@shared/constants/route';
 import { getCurrentTxId, openConfirmDialog, useNavigationResult, useNativeBackHandler, useStackNavigation } from '@shared/lib/bridge';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
+import { PageError } from '@shared/ui/page-error';
 import { BottomCta } from '@shared/ui/bottom-cta';
 import { MiniPhotoBox } from '@shared/ui/photo-uploader';
 import { useImagePicker } from '@shared/lib/media';
@@ -136,7 +137,8 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
   const { pickImage } = useImagePicker();
   const queryClient = useQueryClient();
   const userId = useUserStore((state) => state.user?.userId);
-  const { data: ownerHome, isPending: isHomePending } = useOwnerHomeQuery({ userId });
+  const homeQuery = useOwnerHomeQuery({ userId });
+  const { data: ownerHome, isPending: isHomePending } = homeQuery;
   const schoolId = ownerHome?.school.schoolId ?? null;
   const parsedSchoolId = parseSchoolId(schoolId);
   const parsedNewsId = parseSchoolId(newsId);
@@ -147,11 +149,12 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
     enabled: !isEditMode,
   });
   const hasServerNews = (newsQuery.data?.pages ?? []).some((page) => page.items.length > 0);
-  const { data: existingNews, isLoading: isExistingNewsResolving } = useSchoolNewsDetailQuery({
+  const existingNewsQuery = useSchoolNewsDetailQuery({
     schoolId,
     newsId,
     enabled: isEditMode && !isHomePending && Boolean(newsId),
   });
+  const { data: existingNews, isLoading: isExistingNewsResolving } = existingNewsQuery;
   const draftQuery = useSchoolNewsDraftQuery({
     schoolId,
     enabled: !isEditMode && !isHomePending,
@@ -253,7 +256,7 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
       return;
     }
 
-    if (isHomePending || draftQuery.isLoading) return;
+    if (isHomePending || draftQuery.isLoading || draftQuery.isError) return;
 
     hydratedKeyRef.current = hydrateKey;
     const draft = draftQuery.data;
@@ -291,6 +294,7 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
     applyDraft,
     draftQuery.data,
     draftQuery.isLoading,
+    draftQuery.isError,
     existingNews,
     isEditMode,
     isHomePending,
@@ -336,10 +340,10 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
   }, [back]);
 
   const goToDetailAfterSubmit = useCallback(
-    (targetNewsId: string) => {
+    (targetNewsId: string, draftCleanupFailed = false) => {
       void replace({
         pathname: route.owner.news.detail.root.replace('[id]', targetNewsId),
-        params: { newsSubmitMode: mode },
+        params: { newsSubmitMode: mode, draftCleanupFailed },
       });
     },
     [mode, replace]
@@ -623,9 +627,12 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
           queryClient.invalidateQueries({ queryKey: [SCHOOL_NEWS_SEARCH_QUERY_KEY, parsedSchoolId] }),
         ]);
         clearOwnerKindergartenNewsDraft(kindergartenKey);
-        await deleteSchoolNewsDraft(parsedSchoolId).catch(() => undefined);
+        const draftCleanupFailed = await deleteSchoolNewsDraft(parsedSchoolId).then(
+          () => false,
+          () => true
+        );
         await queryClient.invalidateQueries({ queryKey: schoolNewsDraftQueryKey(parsedSchoolId) });
-        goToDetailAfterSubmit(createdNewsId);
+        goToDetailAfterSubmit(createdNewsId, draftCleanupFailed);
       }
     } catch (error) {
       if (error instanceof NewsImageUploadError) {
@@ -689,6 +696,29 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
   }, [isTitleLimitVisible, write.titleMaxLengthGuide]);
 
   if (isEditMode && !newsId) return null;
+
+  const initialQuery = isEditMode ? existingNewsQuery : draftQuery;
+  const failedQuery = homeQuery.isError && !ownerHome
+    ? homeQuery
+    : initialQuery.isError && initialQuery.data === undefined
+      ? initialQuery
+      : null;
+
+  if (failedQuery) {
+    return (
+      <div className='bg-bg-0 flex h-full flex-col'>
+        <Header>
+          <Header.LeftSection>
+            <Header.BackButton onClick={leaveToList} />
+          </Header.LeftSection>
+          <Header.Title>
+            {isEditMode ? ownerKindergartenNewsContent.editPageTitle : ownerKindergartenNewsContent.writePageTitle}
+          </Header.Title>
+        </Header>
+        <PageError onRetry={() => void failedQuery.refetch()} isRetrying={failedQuery.isFetching} />
+      </div>
+    );
+  }
 
   if (!isEditMode && (isHomePending || draftQuery.isLoading)) {
     return (

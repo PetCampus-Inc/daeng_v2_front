@@ -184,7 +184,8 @@ function putSchoolNewsDraft({
 /** `DELETE` - 소식 임시저장 삭제, 초안이 없으면 무시 */
 async function deleteSchoolNewsDraft(schoolId: number, newsId?: number) {
   try {
-    return await api.delete(schoolNewsDraftPath(schoolId, newsId)).json<ApiResponse<null>>();
+    const response = await api.delete(schoolNewsDraftPath(schoolId, newsId));
+    return response.status === 204 ? null : await response.json<ApiResponse<null>>();
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return null;
     throw error;
