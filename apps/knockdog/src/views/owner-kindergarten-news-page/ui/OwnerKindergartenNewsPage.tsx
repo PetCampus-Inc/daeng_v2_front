@@ -1,19 +1,24 @@
 'use client';
 
 import { useCallback, Suspense } from 'react';
-import { Icon } from '@knockdog/ui';
+import { useQueryState } from 'nuqs';
 
 import { ownerKindergartenNewsContent } from '@views/owner-kindergarten-news-page/config/ownerKindergartenNewsContent';
+import { useOwnerKindergartenNewsSearch } from '@views/owner-kindergarten-news-page/model/useOwnerKindergartenNewsSearch';
 import { useOwnerKindergartenNews } from '@views/owner-kindergarten-news-page/model/useOwnerKindergartenNews';
 import { OwnerKindergartenNewsWriteButton } from '@views/owner-kindergarten-news-page/ui/OwnerKindergartenNewsWriteButton';
 import { OwnerKindergartenNewsEmptyState } from '@views/owner-kindergarten-news-page/ui/OwnerKindergartenNewsEmptyState';
 import { OwnerKindergartenNewsList } from '@views/owner-kindergarten-news-page/ui/OwnerKindergartenNewsList';
 import { route } from '@shared/constants/route';
 import { useNativeBackHandler, useStackNavigation, useTabNavigation } from '@shared/lib/bridge';
+import { KindergartenNewsSearchEmptyResult } from '@shared/ui/kindergarten-news-search-empty-result';
+import { KindergartenNewsSearchResultItem } from '@shared/ui/kindergarten-news-search-result-item';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 import { PageError } from '@shared/ui/page-error';
 import { PullToRefresh } from '@shared/ui/pull-to-refresh';
 import { Header } from '@widgets/Header';
+
+const SEARCH_MAX_LENGTH = 30;
 
 /**
  * 원장 유치원 소식 페이지
@@ -25,6 +30,10 @@ import { Header } from '@widgets/Header';
  * navigateToTab('/owner')를 즉시 호출해 진입 직후 홈으로 튕김.
  */
 function OwnerKindergartenNewsPageContent() {
+  const { search } = ownerKindergartenNewsContent;
+  const [urlQuery, setQuery] = useQueryState('q', { defaultValue: '' });
+  const query = urlQuery.slice(0, SEARCH_MAX_LENGTH);
+  const { results, hasQuery, hasResults, isSearching } = useOwnerKindergartenNewsSearch(query);
   const { navigateToTab } = useTabNavigation();
   const { push } = useStackNavigation();
   const {
@@ -37,7 +46,6 @@ function OwnerKindergartenNewsPageContent() {
     isError,
     fetchNextPage,
     refresh,
-    deleteNews,
     refetch,
   } = useOwnerKindergartenNews();
 
@@ -45,40 +53,58 @@ function OwnerKindergartenNewsPageContent() {
     void navigateToTab('/owner');
   }, [navigateToTab]);
 
-  const handleSearchClick = useCallback(() => {
-    void push({ pathname: route.owner.news.search.root });
-  }, [push]);
-
   useNativeBackHandler(handleBack);
 
   return (
-    <div data-testid='owner-kindergarten-news-root' className='bg-bg-50 flex h-full flex-col'>
+    <div data-testid='owner-kindergarten-news-root' className='bg-bg-0 flex h-full flex-col'>
       <div className='bg-bg-0'>
         <Header>
           <Header.LeftSection>
             <Header.BackButton onClick={handleBack} />
           </Header.LeftSection>
           <Header.Title>{ownerKindergartenNewsContent.pageTitle}</Header.Title>
-          {hasNews ? (
-            <Header.RightSection>
-              <button
-                type='button'
-                aria-label={ownerKindergartenNewsContent.searchAriaLabel}
-                className='inline-flex size-6 items-center justify-center'
-                onClick={handleSearchClick}
-              >
-                <Icon icon='Search' className='text-text-primary size-6' />
-              </button>
-            </Header.RightSection>
-          ) : null}
         </Header>
       </div>
 
-      <main className={`${hasNews ? 'bg-bg-0' : 'bg-bg-50'} relative flex min-h-0 flex-1 flex-col`}>
+      {(hasNews || hasQuery) && !isError ? (
+        <div className='border-line-100 border-t px-4 py-5'>
+          <Header.SearchField
+            variant='outlined'
+            autoFocus={false}
+            value={query}
+            maxLength={SEARCH_MAX_LENGTH}
+            onChange={(value) => void setQuery(value.slice(0, SEARCH_MAX_LENGTH) || null)}
+            placeholder={search.placeholder}
+          />
+        </div>
+      ) : null}
+      <main className='relative flex min-h-0 flex-1 flex-col'>
         {isPending ? (
           <DelayedLoadingSpinner isLoading layout='content' />
         ) : isError ? (
           <PageError layout='inline' onRetry={() => void refetch()} isRetrying={isFetching} />
+        ) : hasQuery ? (
+          <div className='flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain'>
+            {isSearching && !hasResults ? (
+              <DelayedLoadingSpinner isLoading layout='content' />
+            ) : hasResults ? (
+              <div className='pb-[68px]'>
+                {results.map((item) => (
+                  <KindergartenNewsSearchResultItem
+                    key={item.id}
+                    publishedAtLabel={item.publishedAtLabel}
+                    title={item.title}
+                    body={item.body}
+                    thumbnailUrl={item.thumbnailUrl}
+                    highlightQuery={query}
+                    onClick={() => void push({ pathname: route.owner.news.detail.root.replace('[id]', item.id) })}
+                  />
+                ))}
+              </div>
+            ) : (
+              <KindergartenNewsSearchEmptyResult {...search.emptyResult} />
+            )}
+          </div>
         ) : hasNews ? (
           <PullToRefresh onRefresh={refresh}>
             <OwnerKindergartenNewsList
@@ -86,7 +112,6 @@ function OwnerKindergartenNewsPageContent() {
               hasNextPage={hasNextPage}
               isFetchingNextPage={isFetchingNextPage}
               fetchNextPage={fetchNextPage}
-              onDelete={deleteNews}
             />
           </PullToRefresh>
         ) : (

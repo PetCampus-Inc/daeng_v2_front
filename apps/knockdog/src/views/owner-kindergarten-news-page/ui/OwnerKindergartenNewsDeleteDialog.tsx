@@ -29,6 +29,7 @@ function OwnerKindergartenNewsDeleteDialog({
     <ConfirmDialog
       isOpen={isOpen}
       title={deleteDialog.title}
+      description={deleteDialog.description}
       cancelLabel={deleteDialog.cancelLabel}
       confirmLabel={deleteDialog.confirmLabel}
       onClose={close}
@@ -43,18 +44,7 @@ function showOwnerKindergartenNewsDeleteSuccessToast() {
   toast({
     type: 'success',
     nativeTitle: deleteSuccessToast.nativeTitle,
-    titleParts: [
-      { text: '유치원 소식을 ' },
-      { text: '삭제', bold: true },
-      { text: '했어요' },
-    ],
-    title: (
-      <>
-        <span className='text-text-primary-inverse'>유치원 소식을 </span>
-        <span className='body1-bold text-text-primary-inverse'>삭제</span>
-        <span className='text-text-primary-inverse'>했어요</span>
-      </>
-    ),
+    title: deleteSuccessToast.nativeTitle,
   });
 }
 
@@ -63,18 +53,7 @@ function showNewsDeleteFailedToast() {
 
   toast({
     nativeTitle: deleteFailedToast.nativeTitle,
-    titleParts: [
-      { text: '소식을 ' },
-      { text: '삭제', bold: true },
-      { text: '하지 못했어요' },
-    ],
-    title: (
-      <>
-        <span className='text-text-primary-inverse'>소식을 </span>
-        <span className='body1-bold text-text-primary-inverse'>삭제</span>
-        <span className='text-text-primary-inverse'>하지 못했어요</span>
-      </>
-    ),
+    title: deleteFailedToast.nativeTitle,
   });
 }
 
@@ -90,11 +69,7 @@ async function runDelete(onConfirm: () => void | Promise<void>) {
 /** 소식 삭제 확인창을 연다. 앱에서는 앱 확인창을 먼저 시도하고, 쓸 수 없으면 웹 확인창을 띄운다. */
 async function openOwnerKindergartenNewsDeleteDialog(onConfirm: () => void | Promise<void>) {
   const { deleteDialog } = ownerKindergartenNewsContent;
-  const result = await openConfirmDialog({
-    title: deleteDialog.title,
-    cancelLabel: deleteDialog.cancelLabel,
-    confirmLabel: deleteDialog.confirmLabel,
-  });
+  const result = await openConfirmDialog(deleteDialog);
   if (result.status === 'resolved') {
     if (result.action === 'confirm') void runDelete(onConfirm);
     return;

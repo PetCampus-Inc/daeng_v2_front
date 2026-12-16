@@ -1,18 +1,16 @@
 const ownerKindergartenNewsContent = {
   pageTitle: '유치원 소식',
+  detailPageTitle: '유치원 소식 상세',
   writeButtonLabel: '소식 올리기',
   searchAriaLabel: '소식 검색',
   search: {
-    placeholder: '제목 또는 내용을 검색하세요',
-    emptyRecent: '최근 검색 내역이 없어요.',
+    placeholder: '제목 또는 내용을 입력하세요',
     emptyResult: {
       imageSrc: '/images/image_search_none.png',
       imageAlt: '검색 결과 없음',
       title: '검색 결과가 없어요',
       description: '검색어를 다시 확인해 주세요.',
     },
-    recentTitle: '최근 검색어',
-    clearAllLabel: '전체 삭제',
   },
   editPageTitle: '소식 수정',
   writePageTitle: '소식 등록',
@@ -103,12 +101,15 @@ const ownerKindergartenNewsContent = {
     /** 업로드 후 KST 3일간 유지 */
     newBadgeAriaLabel: '새 소식',
     editLabel: '수정하기',
+    pinLabel: '공지 올리기',
+    unpinLabel: '공지 내리기',
     deleteLabel: '삭제하기',
   },
   deleteDialog: {
-    title: '소식을 삭제할까요?',
+    title: '해당 소식을 삭제할까요?',
+    description: '삭제한 소식은 다시 복구할 수 없어요.',
     cancelLabel: '닫기',
-    confirmLabel: '삭제하기',
+    confirmLabel: '삭제',
   },
   deleteSuccessToast: {
     nativeTitle: '유치원 소식을 삭제했어요',
@@ -118,16 +119,22 @@ const ownerKindergartenNewsContent = {
   },
   detail: {
     shareAriaLabel: '공유',
-    sendNotificationLabel: '알림 발송',
-    readStatusPrefix: '보호자',
+    sendNotificationLabel: '알림 전송',
+    noticeEnabledToast: '소식을 공지로 올렸어요',
+    noticeDisabledToast: '소식을 공지에서 내렸어요',
+    noticeFailedToast: '공지 상태를 변경하지 못했어요',
+    readStatusPrefix: '전체 보호자',
     readStatusMiddle: '명 중',
     readStatusSuffix: '명이 읽었어요',
     notFound: '소식을 찾을 수 없어요',
+    notFoundToast: '페이지를 찾을 수 없어요',
     imageAriaLabel: '소식 사진 {index}/{total} 보기',
     imageViewerAriaLabel: '소식 사진 보기',
   },
   readReactionSheet: {
-    title: '소식을 읽었어요',
+    title: '알림 전송',
+    readLabel: '읽음',
+    notifiedLabel: '전송 완료',
     closeAriaLabel: '닫기',
     summaryMiddle: '명 중',
     summarySuffix: '명 읽음',
@@ -143,6 +150,7 @@ const ownerKindergartenNewsContent = {
     },
   },
   imageViewer: {
+    title: '소식 사진',
     closeAriaLabel: '사진 보기 닫기',
     saveAriaLabel: '사진 저장',
     saveSuccessToast: {

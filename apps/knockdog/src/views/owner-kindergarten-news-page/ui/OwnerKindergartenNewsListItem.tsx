@@ -6,17 +6,15 @@ import { Icon } from '@knockdog/ui';
 
 import { ownerKindergartenNewsContent } from '@views/owner-kindergarten-news-page/config/ownerKindergartenNewsContent';
 import type { OwnerKindergartenNewsListItemView } from '@views/owner-kindergarten-news-page/model/ownerKindergartenNews';
-import { OwnerKindergartenNewsMoreMenu } from '@views/owner-kindergarten-news-page/ui/OwnerKindergartenNewsMoreMenu';
 import { route } from '@shared/constants/route';
 import { useStackNavigation } from '@shared/lib/bridge';
 import { Skeleton } from '@shared/ui/skeleton';
 
 interface OwnerKindergartenNewsListItemProps {
   item: OwnerKindergartenNewsListItemView;
-  onDelete: (newsId: string) => Promise<boolean>;
 }
 
-function OwnerKindergartenNewsListItem({ item, onDelete }: OwnerKindergartenNewsListItemProps) {
+function OwnerKindergartenNewsListItem({ item }: OwnerKindergartenNewsListItemProps) {
   const { list } = ownerKindergartenNewsContent;
   const { push } = useStackNavigation();
   const [isThumbnailLoaded, setIsThumbnailLoaded] = useState(false);
@@ -40,38 +38,20 @@ function OwnerKindergartenNewsListItem({ item, onDelete }: OwnerKindergartenNews
         }
       }}
     >
-      <div className='flex w-full items-center justify-between'>
-        <div className='flex min-w-0 items-center gap-1'>
-          {item.isAnnouncement ? (
-            // eslint-disable-next-line @next/next/no-img-element -- 정적 공지 아이콘
-            <img
-              src={list.announcementIconSrc}
-              alt=''
-              width={20}
-              height={20}
-              className='size-5 shrink-0 object-contain'
-              draggable={false}
-            />
-          ) : null}
-          <span className='body2-semibold text-text-secondary shrink-0 whitespace-nowrap'>
-            {item.publishedAtLabel}
-          </span>
-          <span className='body2-regular text-text-secondary shrink-0'>·</span>
-          <div className='flex shrink-0 items-center gap-1'>
-            <Icon icon='CheckFill' className='text-text-secondary size-4' aria-hidden />
-            <span className='caption1-semibold text-text-secondary'>
-              {list.readLabel} {item.readCount}
-            </span>
-          </div>
-        </div>
-        <OwnerKindergartenNewsMoreMenu newsId={item.id} onDelete={onDelete} />
-      </div>
-
+      <time className='body2-regular text-text-secondary'>{item.publishedAtLabel}</time>
       <div className='flex w-full items-start gap-2'>
         <div className='flex min-w-0 flex-1 flex-col gap-1'>
           <div className='flex w-full items-center gap-1'>
-            {item.showNewBadge ? (
-              <span className='bg-text-accent size-2 shrink-0 rounded' aria-label={list.newBadgeAriaLabel} />
+            {item.isAnnouncement ? (
+              // eslint-disable-next-line @next/next/no-img-element -- 정적 공지 아이콘
+              <img
+                src={list.announcementIconSrc}
+                alt=''
+                width={20}
+                height={20}
+                className='size-5 shrink-0 object-contain'
+                draggable={false}
+              />
             ) : null}
             <p className='body1-bold text-text-primary truncate'>{item.title}</p>
           </div>
@@ -90,6 +70,16 @@ function OwnerKindergartenNewsListItem({ item, onDelete }: OwnerKindergartenNews
             />
           </div>
         ) : null}
+      </div>
+      <div className='flex items-center justify-end gap-1'>
+        <Icon
+          icon='CheckFill'
+          className={`size-4 ${item.readCount > 0 ? 'text-text-accent' : 'text-text-caption'}`}
+          aria-hidden
+        />
+        <span className='caption1-semibold text-text-secondary'>
+          {list.readLabel} {item.readCount}
+        </span>
       </div>
     </article>
   );
