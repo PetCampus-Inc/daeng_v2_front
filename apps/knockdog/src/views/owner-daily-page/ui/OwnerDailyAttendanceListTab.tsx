@@ -19,6 +19,7 @@ interface OwnerDailyAttendanceListTabProps {
   onFilterChange: (filter: TodayAttendanceFilter | undefined) => void;
   /** 요청이 진행 중인 원생(petId). 이 원생의 하단 버튼은 잠긴다. */
   pendingPetIds: ReadonlySet<string>;
+  scheduleMinutesByPetId?: Readonly<Record<string, number>>;
   onMemberClick: (item: AttendanceCheckinoutTodayItem) => void;
   onWriteRecord: (item: AttendanceCheckinoutTodayItem) => void;
   onViewRecord: (item: AttendanceCheckinoutTodayItem) => void;
@@ -32,6 +33,7 @@ const OwnerDailyAttendanceListTab = ({
   filter,
   onFilterChange,
   pendingPetIds,
+  scheduleMinutesByPetId,
   onMemberClick,
   onWriteRecord,
   onViewRecord,
@@ -76,6 +78,7 @@ const OwnerDailyAttendanceListTab = ({
               key={item.petId}
               item={item}
               isPending={pendingPetIds.has(item.petId)}
+              scheduleMinutes={scheduleMinutesByPetId?.[item.petId]}
               onMemberClick={onMemberClick}
               onWriteRecord={onWriteRecord}
               onViewRecord={onViewRecord}

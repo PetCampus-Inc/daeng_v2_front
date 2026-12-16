@@ -24,6 +24,8 @@ import {
 } from '@views/owner-daily-notice-write-page/lib/noticeSnackOptions';
 import { openExpiredNoticeDialog } from '@views/owner-daily-notice-write-page/lib/useExpiredNoticeDialog';
 import { NoticeMemoTextarea } from '@views/owner-daily-notice-write-page/ui/NoticeMemoTextarea';
+import { NoticeScheduleSheet } from '@views/owner-daily-notice-write-page/ui/NoticeScheduleSheet';
+import { NoticeSentFollowUpSheet } from '@views/owner-daily-notice-write-page/ui/NoticeSentFollowUpSheet';
 import { ShortMemoTextarea } from '@views/owner-daily-notice-write-page/ui/ShortMemoTextarea';
 
 import { consumeLoadedNoticeTemplateContent, peekLoadedNoticeTemplateContent } from '@entities/owner-notice-template';
@@ -44,6 +46,12 @@ import { useUserStore } from '@entities/user';
 
 import { Header } from '@widgets/Header';
 
+import {
+  formatScheduleClock,
+  readNoticeSchedules,
+  removeNoticeSchedule,
+  saveNoticeSchedule,
+} from '@shared/lib/owner-notice-schedule/noticeSchedule';
 import { route } from '@shared/constants/route';
 import { STORAGE_KEYS } from '@shared/constants/storage';
 import {
@@ -287,6 +295,16 @@ function OwnerNoticeEditor() {
   const [snackOptions, setSnackOptions] = useState<string[]>([]);
   const [isNoticeMissing, setIsNoticeMissing] = useState(false);
   const [isConditionMissing, setIsConditionMissing] = useState(false);
+  const [isScheduleOpen, setIsScheduleOpen] = useState(false);
+  const [followUp, setFollowUp] = useState<{
+    kind: 'sent' | 'scheduled';
+    timeLabel?: string;
+    remainingCount: number;
+    nextPetId: string;
+    nextName: string;
+    nextImageUrl: string | null;
+  } | null>(null);
+  const [scheduleSession, setScheduleSession] = useState(0);
   const noticeSectionRef = useRef<HTMLElement>(null);
   const conditionSectionRef = useRef<HTMLElement>(null);
   const [hydratedRecordKey, setHydratedRecordKey] = useState<string | null>(null);
@@ -430,6 +448,50 @@ function OwnerNoticeEditor() {
     // reset으로 Tabs(OwnerDaily)+query를 명시함.
     await reset(route.owner.daily.root, query);
   }, [reset]);
+
+  const goToAttendanceList = useCallback(async () => {
+    safeLocalStorage.set(STORAGE_KEYS.OWNER_DAILY_TAB, 'attendance-list');
+    safeSessionStorage.set(STORAGE_KEYS.OWNER_DAILY_TAB, 'attendance-list');
+    await reset(route.owner.daily.root, { tab: 'attendance-list' });
+  }, [reset]);
+
+  const openFollowUp = (kind: 'sent' | 'scheduled', timeLabel?: string) => {
+    if (!noticeId) return;
+    const items = todayAttendance?.items ?? [];
+    const schedules = readNoticeSchedules(noticeWriteDate.dateKey);
+    const remaining = items.filter(
+      (item) =>
+        !item.disconnected &&
+        (item.status === 'CHECKED_IN' || item.status === 'CHECKED_OUT') &&
+        !item.attendanceRecordSent &&
+        item.petId !== noticeId &&
+        schedules[item.petId] == null
+    );
+    const currentIndex = items.findIndex((item) => item.petId === noticeId);
+    const nextDog =
+      remaining.find((item) => items.findIndex((candidate) => candidate.petId === item.petId) > currentIndex) ??
+      remaining[0];
+    if (!nextDog) {
+      void goToAttendanceList().then(() => {
+        toast({
+          type: 'success',
+          shape: 'rounded',
+          position: 'bottom',
+          nativeTitle: ownerDailyNoticeWriteContent.allSentToast,
+          title: ownerDailyNoticeWriteContent.allSentToast,
+        });
+      });
+      return;
+    }
+    setFollowUp({
+      kind,
+      timeLabel,
+      remainingCount: remaining.length,
+      nextPetId: nextDog.petId,
+      nextName: nextDog.name,
+      nextImageUrl: nextDog.profileImageUrl,
+    });
+  };
 
   const openExpiredDialog = useCallback(() => {
     openExpiredNoticeDialog(returnToOwnerDailyTodayAttendance);
@@ -739,40 +801,16 @@ function OwnerNoticeEditor() {
       });
     }
 
-    try {
-      clearNoticeDraft(noticeId, noticeWriteDate.dateKey);
-
-      queryClient.setQueryData(ownerAttendanceRecordQueryKey(noticeId, noticeWriteDate.dateKey), {
-        status: 200,
-        code: 'OK',
-        message: '',
-        data: sent?.data ?? toAttendanceRecordDtoFromPayload(payload, 'SENT'),
-      });
-      setIsEditingSent(false);
-      safeLocalStorage.set(STORAGE_KEYS.OWNER_DAILY_TAB, 'today-attendance');
-      safeSessionStorage.set(STORAGE_KEYS.OWNER_DAILY_TAB, 'today-attendance');
-      // replace만 하면 템플릿 push로 쌓인 중간 Stack이 남아 뒤로가기 시 템플릿으로 돌아감.
-      // reset으로 [OwnerDaily, 작성]만 남겨 뒤로가기가 /owner/daily로 가게 함.
-      await reset(route.owner.daily.notice.write.root.replace('[id]', noticeId), {
-        ...(isExpired ? { expired: 'true' } : {}),
-      });
-
-      toast({
-        type: 'success',
-        shape: 'rounded',
-        position: 'bottom',
-        nativeTitle: '알림장을 보냈어요. 오늘까지 수정할 수 있어요',
-        titleParts: [{ text: '알림장', bold: true }, { text: '을 보냈어요. 오늘까지 수정할 수 있어요' }],
-        title: (
-          <>
-            <span className='body1-bold text-text-primary-inverse'>알림장</span>
-            <span className='body1-medium text-text-primary-inverse'>을 보냈어요. 오늘까지 수정할 수 있어요</span>
-          </>
-        ),
-      });
-    } catch (postSuccessError) {
-      console.error('[owner-daily-notice] post-send handling failed', postSuccessError);
-    }
+    clearNoticeDraft(noticeId, noticeWriteDate.dateKey);
+    removeNoticeSchedule(noticeWriteDate.dateKey, noticeId);
+    queryClient.setQueryData(ownerAttendanceRecordQueryKey(noticeId, noticeWriteDate.dateKey), {
+      status: 200,
+      code: 'OK',
+      message: '',
+      data: sent?.data ?? toAttendanceRecordDtoFromPayload(payload, 'SENT'),
+    });
+    setIsEditingSent(false);
+    openFollowUp('sent');
   };
 
   const reportMissingFields = () => {
@@ -814,7 +852,36 @@ function OwnerNoticeEditor() {
       openExpiredDialog();
       return;
     }
-    reportMissingFields();
+    if (hasSentRecord || reportMissingFields()) return;
+    setScheduleSession((session) => session + 1);
+    setIsScheduleOpen(true);
+  };
+
+  const handleScheduleConfirm = async (minutes: number) => {
+    if (!noticeId || isSubmitting) return;
+    try {
+      const payload = buildPayload();
+      const saved = await draftMutation.mutateAsync(payload);
+      saveNoticeDraft(noticeId, noticeWriteDate.dateKey, currentDraft);
+      persistedDraftRef.current = currentDraft;
+      queryClient.setQueryData(ownerAttendanceRecordQueryKey(noticeId, noticeWriteDate.dateKey), {
+        status: 200,
+        code: 'OK',
+        message: '',
+        data: saved?.data ?? toAttendanceRecordDtoFromPayload(payload, 'DRAFT'),
+      });
+      saveNoticeSchedule(noticeWriteDate.dateKey, noticeId, minutes);
+    } catch {
+      toast({
+        shape: 'rounded',
+        position: 'bottom',
+        nativeTitle: '임시저장하지 못했어요. 다시 시도해 주세요',
+        title: '임시저장하지 못했어요. 다시 시도해 주세요',
+      });
+      return;
+    }
+    setIsScheduleOpen(false);
+    openFollowUp('scheduled', formatScheduleClock(minutes));
   };
 
   const handleSendClick = () => {
@@ -825,13 +892,16 @@ function OwnerNoticeEditor() {
     }
     if (reportMissingFields()) return;
 
+    const missingOptionLabels = [snack.trim() ? '' : '간식', selectedStoolStatus ? '' : '배변'].filter(Boolean);
     const confirmCopy = {
       title: isEditMode
         ? ownerDailyNoticeWriteContent.editSendConfirmTitle
         : ownerDailyNoticeWriteContent.sendConfirmTitle,
       description: isEditMode
         ? ownerDailyNoticeWriteContent.editSendConfirmDescription
-        : ownerDailyNoticeWriteContent.sendConfirmDescription,
+        : missingOptionLabels.length > 0
+          ? `${missingOptionLabels.join(', ')} 항목을 입력하지 않았어요.\n이대로 보낼까요?`
+          : ownerDailyNoticeWriteContent.sendConfirmDescription,
       cancelLabel: ownerDailyNoticeWriteContent.sendConfirmCloseLabel,
       confirmLabel: ownerDailyNoticeWriteContent.sendConfirmActionLabel,
     };
@@ -1233,17 +1303,19 @@ function OwnerNoticeEditor() {
         {!isReadOnly ? (
           <SafeArea edges={['bottom']} className='bg-bg-0 shrink-0'>
             <BottomCta className='flex gap-2 px-4 pt-5'>
-              <ActionButton
-                type='button'
-                variant='secondaryLine'
-                size='large'
-                className='min-w-0 flex-1'
-                disabled={isSubmitting}
-                onClick={handleScheduleClick}
-              >
-                <img src='/images/notice-schedule-send.svg' alt='' width={20} height={20} />
-                {ownerDailyNoticeWriteContent.scheduleButtonLabel}
-              </ActionButton>
+              {!hasSentRecord ? (
+                <ActionButton
+                  type='button'
+                  variant='secondaryLine'
+                  size='large'
+                  className='min-w-0 flex-1'
+                  disabled={isSubmitting}
+                  onClick={handleScheduleClick}
+                >
+                  <img src='/images/notice-schedule-send.svg' alt='' width={20} height={20} />
+                  {ownerDailyNoticeWriteContent.scheduleButtonLabel}
+                </ActionButton>
+              ) : null}
               <ActionButton
                 type='button'
                 variant='primaryFill'
@@ -1260,6 +1332,36 @@ function OwnerNoticeEditor() {
           <SafeArea edges={['bottom']} className='bg-bg-0 shrink-0' />
         )}
       </div>
+      <NoticeScheduleSheet
+        key={scheduleSession}
+        isOpen={isScheduleOpen}
+        isPending={isSubmitting}
+        onClose={() => setIsScheduleOpen(false)}
+        onConfirm={handleScheduleConfirm}
+      />
+      {followUp ? (
+        <NoticeSentFollowUpSheet
+          isOpen
+          kind={followUp.kind}
+          dogName={dogName || '강아지'}
+          timeLabel={followUp.timeLabel}
+          remainingCount={followUp.remainingCount}
+          nextDog={{ name: followUp.nextName, imageUrl: followUp.nextImageUrl }}
+          onLater={() => {
+            setFollowUp(null);
+            goToAttendanceList();
+          }}
+          onNext={() => {
+            const nextPetId = followUp.nextPetId;
+            setFollowUp(null);
+            replace({ pathname: route.owner.daily.notice.write.root.replace('[id]', nextPetId) });
+          }}
+          onClose={() => {
+            setFollowUp(null);
+            goToAttendanceList();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

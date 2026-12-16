@@ -12,12 +12,15 @@ import {
 import type { AttendanceCheckinoutTodayItem } from '@entities/owner-attendance-checkinout';
 
 import { formatKstTimeLabel } from '@shared/lib/calendar-date';
+import { formatScheduleClock } from '@shared/lib/owner-notice-schedule/noticeSchedule';
 import { DogMetaLine } from '@shared/ui/dog-meta-line';
 
 interface OwnerDailyTodayAttendanceCardProps {
   item: AttendanceCheckinoutTodayItem;
   /** 이 원생의 처리 요청이 진행 중이면 하단 버튼을 잠근다. */
   isPending: boolean;
+  /** 이 기기에 저장한 예약 발송 시각(분). 보낸 알림장이면 무시한다. */
+  scheduleMinutes?: number;
   onMemberClick: (item: AttendanceCheckinoutTodayItem) => void;
   onWriteRecord: (item: AttendanceCheckinoutTodayItem) => void;
   onViewRecord: (item: AttendanceCheckinoutTodayItem) => void;
@@ -64,6 +67,7 @@ const toTimeText = (label: '등원' | '하원', isoTime: string | null): string 
 const OwnerDailyTodayAttendanceCard = ({
   item,
   isPending,
+  scheduleMinutes,
   onMemberClick,
   onWriteRecord,
   onViewRecord,
@@ -125,10 +129,12 @@ const OwnerDailyTodayAttendanceCard = ({
               <span
                 className={cn(
                   'caption1-semibold radius-r2 px-x2 inline-flex h-[25px] shrink-0 items-center justify-center',
-                  tagView.className
+                  scheduleMinutes != null && !item.attendanceRecordSent ? 'bg-info-light text-info' : tagView.className
                 )}
               >
-                {tagView.label}
+                {scheduleMinutes != null && !item.attendanceRecordSent
+                  ? `${formatScheduleClock(scheduleMinutes)} 발송 예약`
+                  : tagView.label}
               </span>
             </div>
             <DogMetaLine
