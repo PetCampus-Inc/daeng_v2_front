@@ -77,7 +77,7 @@ it('연결 해제 후 원 댓글이 없더라도 삭제 가능한 답글은 남�
   render(<GuardianNoticeComments owner recordId='1' userId='2' />);
   expect(screen.getByText('삭제된 댓글의 답글')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '삭제' }));
-  fireEvent.click(screen.getByRole('button', { name: '삭제하기' }));
+  fireEvent.click(screen.getAllByRole('button', { name: '삭제' }).at(-1)!);
   expect(remove).toHaveBeenCalledWith(13, expect.any(Object));
 });
 

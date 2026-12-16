@@ -654,6 +654,40 @@ function OwnerNoticeEditor() {
     });
   };
 
+  const saveCurrentDraft = async (successMessage: string) => {
+    if (!noticeId || isSubmitting || !canDraftSave) return false;
+
+    try {
+      const payload = buildPayload();
+      const saved = await draftMutation.mutateAsync(payload);
+      saveNoticeDraft(noticeId, noticeWriteDate.dateKey, currentDraft);
+      persistedDraftRef.current = currentDraft;
+      queryClient.setQueryData(ownerAttendanceRecordQueryKey(noticeId, noticeWriteDate.dateKey), {
+        status: 200,
+        code: 'OK',
+        message: '',
+        data: saved?.data ?? toAttendanceRecordDtoFromPayload(payload, 'DRAFT'),
+      });
+      toast({
+        type: 'success',
+        shape: 'rounded',
+        position: 'bottom',
+        nativeTitle: successMessage,
+        title: successMessage,
+      });
+      return true;
+    } catch {
+      toast({
+        icon: 'info',
+        shape: 'rounded',
+        position: 'bottom',
+        nativeTitle: ownerDailyNoticeWriteContent.draftSaveFailedToast,
+        title: ownerDailyNoticeWriteContent.draftSaveFailedToast,
+      });
+      return false;
+    }
+  };
+
   const handleDraftSaveClick = async () => {
     if (!noticeId || isSubmitting || !canDraftSave) return;
     if (isExpired) {
@@ -688,44 +722,7 @@ function OwnerNoticeEditor() {
       return;
     }
 
-    try {
-      const payload = buildPayload();
-      const saved = await draftMutation.mutateAsync(payload);
-      saveNoticeDraft(noticeId, noticeWriteDate.dateKey, currentDraft);
-      persistedDraftRef.current = currentDraft;
-      queryClient.setQueryData(ownerAttendanceRecordQueryKey(noticeId, noticeWriteDate.dateKey), {
-        status: 200,
-        code: 'OK',
-        message: '',
-        data: saved?.data ?? toAttendanceRecordDtoFromPayload(payload, 'DRAFT'),
-      });
-      toast({
-        type: 'success',
-        shape: 'rounded',
-        position: 'bottom',
-        nativeTitle: '작성 중인 알림장을 임시저장했어요',
-        titleParts: [{ text: '작성 중인 알림장', bold: true }, { text: '을 임시저장했어요' }],
-        title: (
-          <>
-            <span className='body1-bold text-text-primary-inverse'>작성 중인 알림장</span>
-            <span className='body1-medium text-text-primary-inverse'>을 임시저장했어요</span>
-          </>
-        ),
-      });
-    } catch {
-      toast({
-        shape: 'rounded',
-        position: 'bottom',
-        nativeTitle: '임시저장하지 못했어요. 다시 시도해 주세요',
-        titleParts: [{ text: '임시저장', bold: true }, { text: '하지 못했어요. 다시 시도해 주세요' }],
-        title: (
-          <>
-            <span className='body1-bold text-text-primary-inverse'>임시저장</span>
-            <span className='body1-medium text-text-primary-inverse'>하지 못했어요. 다시 시도해 주세요</span>
-          </>
-        ),
-      });
-    }
+    await saveCurrentDraft(ownerDailyNoticeWriteContent.draftSavedToast);
   };
 
   const handleEditClick = () => {
@@ -824,6 +821,16 @@ function OwnerNoticeEditor() {
       data: sent?.data ?? toAttendanceRecordDtoFromPayload(payload, 'SENT'),
     });
     setIsEditingSent(false);
+    if (isEditMode) {
+      toast({
+        type: 'success',
+        shape: 'rounded',
+        position: 'bottom',
+        nativeTitle: ownerDailyNoticeWriteContent.editSentToast,
+        title: ownerDailyNoticeWriteContent.editSentToast,
+      });
+      return;
+    }
     openFollowUp('sent');
   };
 
@@ -834,7 +841,7 @@ function OwnerNoticeEditor() {
     setIsConditionMissing(conditionMissing);
     if (!noticeMissing && !conditionMissing) return false;
     toast({
-      type: 'default',
+      icon: 'info',
       shape: 'rounded',
       position: 'bottom',
       title: ownerDailyNoticeWriteContent.requiredToast,
@@ -853,8 +860,11 @@ function OwnerNoticeEditor() {
     };
     if (hasUnsavedChanges && hasAnyContent && canDraftSave) {
       const snapshot = currentDraft;
-      await handleDraftSaveClick();
-      if (areNoticeDraftsEqual(snapshot, persistedDraftRef.current)) navigate();
+      const dogName = pet?.name?.trim() || '강아지';
+      const saved = await saveCurrentDraft(
+        ownerDailyNoticeWriteContent.dogDraftSavedToast.replace('{name}', dogName)
+      );
+      if (saved && areNoticeDraftsEqual(snapshot, persistedDraftRef.current)) navigate();
       return;
     }
     navigate();
@@ -877,6 +887,17 @@ function OwnerNoticeEditor() {
     if (scheduleMode === 'change') {
       saveNoticeSchedule(noticeWriteDate.dateKey, noticeId, minutes);
       setIsScheduleOpen(false);
+      const changedToast = ownerDailyNoticeWriteContent.scheduleChangedToast.replace(
+        '{time}',
+        formatScheduleClock(minutes)
+      );
+      toast({
+        type: 'success',
+        shape: 'rounded',
+        position: 'bottom',
+        nativeTitle: changedToast,
+        title: changedToast,
+      });
       return;
     }
     try {
@@ -893,10 +914,11 @@ function OwnerNoticeEditor() {
       saveNoticeSchedule(noticeWriteDate.dateKey, noticeId, minutes);
     } catch {
       toast({
+        icon: 'info',
         shape: 'rounded',
         position: 'bottom',
-        nativeTitle: '임시저장하지 못했어요. 다시 시도해 주세요',
-        title: '임시저장하지 못했어요. 다시 시도해 주세요',
+        nativeTitle: ownerDailyNoticeWriteContent.draftSaveFailedToast,
+        title: ownerDailyNoticeWriteContent.draftSaveFailedToast,
       });
       return;
     }
@@ -921,6 +943,13 @@ function OwnerNoticeEditor() {
     const cancelSchedule = () => {
       removeNoticeSchedule(noticeWriteDate.dateKey, noticeId);
       setIsEditingSent(true);
+      toast({
+        type: 'success',
+        shape: 'rounded',
+        position: 'bottom',
+        nativeTitle: ownerDailyNoticeWriteContent.scheduleCanceledToast,
+        title: ownerDailyNoticeWriteContent.scheduleCanceledToast,
+      });
     };
     openConfirmDialog(confirmCopy).then((result) => {
       if (result.status === 'resolved') {

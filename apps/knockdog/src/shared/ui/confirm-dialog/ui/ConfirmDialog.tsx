@@ -30,6 +30,8 @@ interface ConfirmDialogBaseProps {
   buttonLayout?: 'horizontal' | 'vertical';
   /** true면 모달 바깥을 눌러 닫을 수 있다 */
   closeOnOutside?: boolean;
+  /** false면 바깥 탭과 Esc로 닫히지 않는다 */
+  dismissible?: boolean;
   overlayClassName?: string;
   onClose: () => void;
   onCancel?: () => void;
@@ -57,6 +59,7 @@ const ConfirmDialog = ({
   confirmVariant = 'accent',
   buttonLayout = 'horizontal',
   closeOnOutside = false,
+  dismissible = true,
   overlayClassName,
   onClose,
   onCancel,
@@ -80,7 +83,7 @@ const ConfirmDialog = ({
   }, [closeOnOutside, isOpen, onClose]);
 
   const handleOpenChange = (open: boolean) => {
-    if (!open) onClose();
+    if (!open && dismissible) onClose();
   };
 
   const handleConfirmClick = (event: MouseEvent<HTMLButtonElement>) => {
@@ -97,6 +100,12 @@ const ConfirmDialog = ({
         className='radius-r4 max-w-[326px]'
         // 열릴 때 첫 버튼이 눌린 것처럼 보이지 않게 자동 포커스를 막는다.
         onOpenAutoFocus={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => {
+          if (!dismissible) event.preventDefault();
+        }}
+        onPointerDownOutside={(event) => {
+          if (!dismissible) event.preventDefault();
+        }}
         // 제목·설명이 둘 다 있을 때만 설명을 연결한다. 하나만 있으면 그 글이 제목으로 읽힌다.
         {...(hasTitle && hasDescription ? {} : { 'aria-describedby': undefined })}
       >

@@ -17,7 +17,10 @@ import {
 } from '@entities/owner-notice-template';
 import { ownerDailyNoticeTemplateContent } from '@views/owner-daily-notice-template-page/config/ownerDailyNoticeTemplateContent';
 import { OwnerNoticeTemplateRadioCard } from '@views/owner-daily-notice-template-page/ui/OwnerNoticeTemplateRadioCard';
-import { useExpiredNoticeDialog } from '@views/owner-daily-notice-write-page/lib/useExpiredNoticeDialog';
+import {
+  useExpiredNoticeDialog,
+  useReturnToOwnerDailyToday,
+} from '@views/owner-daily-notice-write-page/lib/useExpiredNoticeDialog';
 
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 import { Header } from '@widgets/Header';
@@ -52,7 +55,8 @@ function OwnerDailyNoticeTemplatePage() {
   const [blockedTemplateCount, setBlockedTemplateCount] = useState<number | null>(null);
   const isAddBlocked = templates.length >= MAX_TEMPLATE_COUNT && blockedTemplateCount === templates.length;
 
-  useExpiredNoticeDialog(isExpired, back);
+  const returnToToday = useReturnToOwnerDailyToday();
+  useExpiredNoticeDialog(isExpired, returnToToday);
 
   const handleCreateTemplateClick = () => {
     if (isExpired) return;
@@ -62,14 +66,9 @@ function OwnerDailyNoticeTemplatePage() {
         toast({
           nativeTitle: ownerDailyNoticeTemplateContent.templateLimitToast,
           icon: 'info',
-          title: (
-            <div className='flex items-center gap-1'>
-              <Icon icon='InfoLine' className='text-text-primary-inverse size-6 shrink-0' />
-              <span className='body1-medium text-text-primary-inverse'>
-                {ownerDailyNoticeTemplateContent.templateLimitToast}
-              </span>
-            </div>
-          ),
+          shape: 'rounded',
+          position: 'bottom',
+          title: ownerDailyNoticeTemplateContent.templateLimitToast,
         });
         setBlockedTemplateCount(templates.length);
       }

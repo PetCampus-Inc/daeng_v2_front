@@ -7,4 +7,5 @@ export const ownerDailyNoticeTemplateDetailContent = Object.freeze({
   deleteDialogDescription: '삭제한 템플릿은 다시 복구할 수 없어요.',
   deleteDialogCloseLabel: '닫기',
   deleteDialogConfirmLabel: '삭제',
+  deletedToast: '템플릿을 삭제했어요',
 });

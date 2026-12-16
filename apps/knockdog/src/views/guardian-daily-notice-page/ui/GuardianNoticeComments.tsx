@@ -6,6 +6,7 @@ import { cn } from '@knockdog/ui/lib';
 import { useGuardianNoticeComments } from '@entities/guardian-home';
 import { formatKoreanAmPmTime } from '@views/guardian-kindergarten-page/lib/formatGuardianAttendance';
 import { ReservationAlertDialog } from '@views/guardian-reservation-page/ui/ReservationAlertDialog';
+import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { toast } from '@shared/ui/toast';
 
 type CommentAction = 'load' | 'create' | 'delete';
@@ -87,6 +88,16 @@ export const GuardianNoticeComments = ({
       return;
     }
     remove.mutate(deleteId, {
+      onSuccess: () => {
+        if (!owner) return;
+        toast({
+          type: 'success',
+          shape: 'rounded',
+          position: 'bottom',
+          nativeTitle: '댓글을 삭제했어요',
+          title: '댓글을 삭제했어요',
+        });
+      },
       onError: (error) =>
         toast({ title: commentErrorMessage(error, 'delete', '댓글을 삭제하지 못했어요. 다시 시도해 주세요.') }),
     });
@@ -230,15 +241,27 @@ export const GuardianNoticeComments = ({
           </button>
         </form>
       )}
-      <ReservationAlertDialog
-        isOpen={deleteId !== null}
-        title='댓글을 삭제할까요?'
-        body='삭제한 댓글은 복구할 수 없어요.'
-        cancelLabel='취소'
-        confirmLabel='삭제하기'
-        onClose={() => setDeleteId(null)}
-        onConfirm={handleDeleteConfirm}
-      />
+      {owner ? (
+        <ConfirmDialog
+          isOpen={deleteId !== null}
+          title='댓글을 삭제할까요?'
+          description='삭제한 댓글은 다시 복구할 수 없어요.'
+          cancelLabel='닫기'
+          confirmLabel='삭제'
+          onClose={() => setDeleteId(null)}
+          onConfirm={handleDeleteConfirm}
+        />
+      ) : (
+        <ReservationAlertDialog
+          isOpen={deleteId !== null}
+          title='댓글을 삭제할까요?'
+          body='삭제한 댓글은 복구할 수 없어요.'
+          cancelLabel='취소'
+          confirmLabel='삭제하기'
+          onClose={() => setDeleteId(null)}
+          onConfirm={handleDeleteConfirm}
+        />
+      )}
     </div>
   );
 };

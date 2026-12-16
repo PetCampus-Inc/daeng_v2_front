@@ -12,7 +12,10 @@ import {
 } from '@entities/owner-notice-template';
 import { useUserStore } from '@entities/user';
 import { ownerDailyNoticeTemplateDetailContent } from '@views/owner-daily-notice-template-detail-page/config/ownerDailyNoticeTemplateDetailContent';
-import { useExpiredNoticeDialog } from '@views/owner-daily-notice-write-page/lib/useExpiredNoticeDialog';
+import {
+  useExpiredNoticeDialog,
+  useReturnToOwnerDailyToday,
+} from '@views/owner-daily-notice-write-page/lib/useExpiredNoticeDialog';
 
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 import { Header } from '@widgets/Header';
@@ -54,7 +57,8 @@ function OwnerDailyNoticeTemplateDetailPage() {
     enabled: Boolean(templateId) && !isExpired,
   });
 
-  useExpiredNoticeDialog(isExpired, back);
+  const returnToToday = useReturnToOwnerDailyToday();
+  useExpiredNoticeDialog(isExpired, returnToToday);
 
   const handleDeleteClick = () => {
     setIsMenuOpen(false);
@@ -70,6 +74,13 @@ function OwnerDailyNoticeTemplateDetailPage() {
     const deleteTemplate = async () => {
       try {
         await deleteMutation.mutateAsync(templateId);
+        toast({
+          type: 'success',
+          shape: 'rounded',
+          position: 'bottom',
+          nativeTitle: ownerDailyNoticeTemplateDetailContent.deletedToast,
+          title: ownerDailyNoticeTemplateDetailContent.deletedToast,
+        });
         back();
       } catch {
         toast({
