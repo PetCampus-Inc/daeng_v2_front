@@ -78,6 +78,8 @@ const performLogout = async ({ notifyServer = true, cause }: LogoutOptions) => {
           auth_event: 'logout',
           feature: 'logout',
           stage: cause?.stage ?? (serverResult === 'failed' ? 'server_logout' : 'manual'),
+          user_outcome: cause ? 'blocked' : serverResult === 'failed' ? 'recovered' : 'cancelled',
+          workaround: 'unknown',
           user_impact: cause ? 'reauthentication_required' : 'local_session_ended',
           logout_reason: reason,
           logout_stage: cause?.stage ?? 'manual',

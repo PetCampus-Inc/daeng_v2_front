@@ -10,7 +10,14 @@ export default function GlobalError({
   error: Error & { digest?: string };
 }) {
   useEffect(() => {
-    Sentry.captureException(error);
+    Sentry.captureException(error, {
+      tags: {
+        feature: "app",
+        stage: "render",
+        user_outcome: "blocked",
+        workaround: "unknown",
+      },
+    });
   }, [error]);
 
   return (

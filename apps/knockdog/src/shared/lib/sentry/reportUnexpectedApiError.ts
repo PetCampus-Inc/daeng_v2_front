@@ -28,9 +28,11 @@ const STAGE_LABELS: Record<string, string> = {
 
 type Feature = keyof typeof FEATURES;
 
-const getFailureTags = (feature: Feature, stage: string) => ({
+const getFailureTags = (feature: Feature, stage: string, userOutcome: 'blocked' | 'recovered' = 'blocked') => ({
   feature,
   stage,
+  user_outcome: userOutcome,
+  workaround: 'unknown' as const,
   user_impact: FEATURES[feature].impact,
 });
 
@@ -52,7 +54,13 @@ function reportUnexpectedApiError(error: ApiError<string>, pathname: string) {
         : undefined;
   const tags = context
     ? getFailureTags(context.feature, context.stage)
-    : { feature: 'api', stage: 'response', user_impact: 'unknown' };
+    : {
+        feature: 'api',
+        stage: 'response',
+        user_outcome: 'unknown' as const,
+        workaround: 'unknown' as const,
+        user_impact: 'unknown',
+      };
   const reportedError = context
     ? new ApiError(error.status, error.code, getFailureTitle(context.feature, context.stage, error.status))
     : error;

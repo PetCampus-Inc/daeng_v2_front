@@ -69,6 +69,8 @@ it('토큰 갱신 실패의 서버 코드와 요청 경로를 자동 로그아�
         auth_event: 'logout',
         feature: 'logout',
         stage: 'refresh',
+        user_outcome: 'blocked',
+        workaround: 'unknown',
         user_impact: 'reauthentication_required',
         logout_reason: 'session_invalid',
         logout_stage: 'refresh',

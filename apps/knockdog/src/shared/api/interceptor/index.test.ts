@@ -61,7 +61,7 @@ describe('API and critical failure reporting', () => {
 
     expect(Sentry.captureException).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ message: '[로그인] 세션 생성 실패 (HTTP 503)' }),
-      { tags: { feature: 'login', stage: 'session', user_impact: 'login_attempt_failed', source: 'api', http_status: '503' } }
+      { tags: { feature: 'login', stage: 'session', user_outcome: 'blocked', workaround: 'unknown', user_impact: 'login_attempt_failed', source: 'api', http_status: '503' } }
     );
   });
 
@@ -72,7 +72,7 @@ describe('API and critical failure reporting', () => {
     await expect(transformErrorInterceptor(new HTTPError(response, request, {} as never))).rejects.toThrow('서버 오류');
     expect(Sentry.captureException).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ message: '[블로그 리뷰] 목록 조회 실패 (HTTP 500)' }),
-      { tags: { feature: 'blog_reviews', stage: 'fetch', user_impact: 'review_request_failed', source: 'api', http_status: '500' } }
+      { tags: { feature: 'blog_reviews', stage: 'fetch', user_outcome: 'blocked', workaround: 'unknown', user_impact: 'review_request_failed', source: 'api', http_status: '500' } }
     );
   });
 
@@ -81,7 +81,7 @@ describe('API and critical failure reporting', () => {
     reportCriticalFailure('album_upload', 'upload', new ApiError(429, 'RATE_LIMITED', 'rate limited'));
 
     expect(Sentry.captureException).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
-      tags: { feature: 'album_upload', stage: 'upload', user_impact: 'album_action_failed', source: 'critical_flow', http_status: '429' },
+      tags: { feature: 'album_upload', stage: 'upload', user_outcome: 'blocked', workaround: 'unknown', user_impact: 'album_action_failed', source: 'critical_flow', http_status: '429' },
     });
   });
 });
