@@ -7,7 +7,7 @@ import {
   getOwnerDailyDayKind,
 } from '@views/owner-daily-page/lib/ownerDailyDate';
 import { getDateWithPartChanged } from '@views/owner-daily-page/lib/ownerDailyDatePicker';
-import { OWNER_DAILY_QUERY_KEY } from '@views/owner-daily-page/lib/ownerDailyUrlState';
+import { OWNER_DAILY_QUERY_KEY, parseOwnerDailyTabParam } from '@views/owner-daily-page/lib/ownerDailyUrlState';
 import { useOwnerDailyUrlState } from '@views/owner-daily-page/model/useOwnerDailyUrlState';
 
 import {
@@ -94,6 +94,26 @@ const useOwnerDailyPage = () => {
   const isLoading = summaryQuery.isLoading || isCandidatesLoading || (hasTodayList && todayListQuery.isLoading);
   const isError =
     summaryQuery.isError || (hasCandidates && candidatesQuery.isError) || (hasTodayList && todayListQuery.isError);
+
+  useEffect(() => {
+    const syncTabFromLocation = () => {
+      const locationTab = parseOwnerDailyTabParam(
+        new URLSearchParams(window.location.search).get(OWNER_DAILY_QUERY_KEY.tab)
+      );
+      if (!locationTab || locationTab === tabParam) return;
+      replaceUrlQuery({ [OWNER_DAILY_QUERY_KEY.tab]: locationTab });
+    };
+
+    // 앱이 탭 query를 문서 로드보다 먼저 넣으면 Next 주소와 window 주소가 어긋난다.
+    const timer = window.setTimeout(syncTabFromLocation, 0);
+    window.addEventListener('popstate', syncTabFromLocation);
+    window.addEventListener('knockdog:owner-daily-tab-sync', syncTabFromLocation);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('popstate', syncTabFromLocation);
+      window.removeEventListener('knockdog:owner-daily-tab-sync', syncTabFromLocation);
+    };
+  }, [replaceUrlQuery, tabParam]);
 
   useEffect(() => {
     const refreshNow = () => setNow(new Date());

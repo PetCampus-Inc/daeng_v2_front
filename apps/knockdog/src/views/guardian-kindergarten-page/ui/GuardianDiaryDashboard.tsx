@@ -10,7 +10,7 @@ interface DiaryTileProps {
 
 const DiaryTile = ({ label, value, message }: DiaryTileProps) => (
   <div className='bg-bg-50 radius-r5 flex min-h-[94px] min-w-0 flex-1 flex-col gap-1 px-[18px] py-3'>
-    <dt className='text-text-tertiary text-sm leading-[18px] font-medium tracking-[-0.14px]'>{label}</dt>
+    <dt className='label-medium text-text-tertiary'>{label}</dt>
     <dd className='h2-extrabold text-text-primary'>{value ?? '—'}</dd>
     {message && <dd className='caption1-regular text-text-accent -mt-0.5 break-keep'>{message}</dd>}
   </div>
