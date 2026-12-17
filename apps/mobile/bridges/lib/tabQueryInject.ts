@@ -5,9 +5,13 @@ import { pathToTab, type TabName } from './tabRoutes';
 /** knockdog STORAGE_KEYS.OWNER_DAILY_TAB — Tab/Stack WebView sessionStorage 미공유, localStorage 사용 */
 const OWNER_DAILY_TAB_STORAGE_KEY = 'OWNER_DAILY_TAB';
 
+function isOwnerDailySyncTab(tab: unknown) {
+  return tab === 'today-attendance' || tab === 'attendance-check' || tab === 'attendance-list';
+}
+
 function buildOwnerDailyTabStorageScript(query: Record<string, unknown>) {
   const tab = query.tab;
-  if (tab !== 'today-attendance' && tab !== 'attendance-check') return '';
+  if (!isOwnerDailySyncTab(tab)) return '';
 
   const tabEscaped = JSON.stringify(String(tab));
   const keyEscaped = JSON.stringify(OWNER_DAILY_TAB_STORAGE_KEY);
@@ -37,14 +41,13 @@ function buildTabQueryScript(query: Record<string, unknown>) {
   const queryStringEscaped = JSON.stringify(searchParams.toString());
   const ownerDailyTabStorageScript = buildOwnerDailyTabStorageScript(query);
   const tabValue = query.tab;
-  const ownerDailyTabSyncScript =
-    tabValue === 'today-attendance' || tabValue === 'attendance-check'
-      ? `
+  const ownerDailyTabSyncScript = isOwnerDailySyncTab(tabValue)
+    ? `
         window.dispatchEvent(
           new CustomEvent('knockdog:owner-daily-tab-sync', { detail: { tab: ${JSON.stringify(String(tabValue))} } })
         );
       `
-      : '';
+    : '';
 
   return `
     (function() {

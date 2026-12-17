@@ -3,6 +3,7 @@ import type { WebViewMessageEvent } from 'react-native-webview';
 import { useMainTabModeStore } from '../model/mainTabModeStore';
 import { isExternalWebViewUrl } from './isFirstPartyWebViewUrl';
 import { navigationRef, isNavReady } from './navigationRef';
+import { pendingTabQueryStore } from './tabQueryInject';
 import { pathToBaseTab, resolveTabScreen } from './tabRoutes';
 import {
   clearExitArm,
@@ -56,6 +57,10 @@ function handleNativeBackUnhandledMessage(event: WebViewMessageEvent): boolean {
     clearExitArm();
 
     if (navigationRef.canGoBack()) {
+      const pathname = extractPathname(event.nativeEvent.url);
+      if (pathname === '/owner/daily/notice' || pathname.startsWith('/owner/daily/notice/')) {
+        pendingTabQueryStore.set('OwnerDaily', { tab: 'attendance-list' });
+      }
       navigationRef.goBack();
       return true;
     }

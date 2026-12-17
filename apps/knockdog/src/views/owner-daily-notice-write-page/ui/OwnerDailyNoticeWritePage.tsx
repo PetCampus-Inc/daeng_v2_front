@@ -539,7 +539,7 @@ function OwnerNoticeEditor() {
     if (isSubmitting) return;
 
     if (isReadOnly || (isScheduled && !isEditingSent)) {
-      returnToOwnerDailyTodayAttendance();
+      void goToAttendanceList();
       return;
     }
 
@@ -583,7 +583,7 @@ function OwnerNoticeEditor() {
         />
       ));
     });
-  }, [isEditingSent, isReadOnly, isScheduled, isSubmitting, returnToOwnerDailyTodayAttendance]);
+  }, [goToAttendanceList, isEditingSent, isReadOnly, isScheduled, isSubmitting, returnToOwnerDailyTodayAttendance]);
 
   useNativeBackHandler(handleBackClick);
 

@@ -8,7 +8,6 @@ import { ApiError } from '@shared/api';
 import { useNativeBackToClose, useStackNavigation } from '@shared/lib/bridge';
 import { useImagePicker, type WebImageAsset } from '@shared/lib/media';
 import { useUnsavedBrowserBackGuard } from '@shared/lib/useUnsavedBrowserBackGuard';
-import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 import { openPhotoPermissionDialog } from '@shared/ui/photo-uploader';
@@ -17,6 +16,12 @@ import { toast } from '@shared/ui/toast';
 import { getPhotoUploadParams, uploadWalkMissionPhoto, WALK_MISSION_PHOTO_MAX_BYTES } from '../lib/uploadWalkMissionPhoto';
 
 const CERTIFICATION_PROGRESS_MS = 2000;
+const CERTIFICATION_PREVIEW_MAX_EDGE = 4096;
+
+function certificationPhotoSrc(asset: WebImageAsset) {
+  if (/^(blob:|data:|https?:)/.test(asset.uri)) return asset.uri;
+  return asset.previewUrl || asset.uri;
+}
 
 const WalkMissionCertificationPage = () => {
   const mission = useDailyWalkMission();
@@ -26,7 +31,6 @@ const WalkMissionCertificationPage = () => {
   const [isPicking, setIsPicking] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isExitDialogOpen, setIsExitDialogOpen] = useState(false);
-  const [isPhotoSourceOpen, setIsPhotoSourceOpen] = useState(false);
   const isCertifyingRef = useRef(false);
   const uploadedPhotoRef = useRef<{ walkMissionId: number; photoKey: string } | null>(null);
   const isBusy = isPicking || isUploading;
@@ -45,8 +49,7 @@ const WalkMissionCertificationPage = () => {
   const { releaseAndLeave } = useUnsavedBrowserBackGuard(
     (Boolean(photo) || isUploading) && !isComplete,
     () => {
-      if (isPhotoSourceOpen) setIsPhotoSourceOpen(false);
-      else if (!isBusy) setIsExitDialogOpen((isOpen) => !isOpen);
+      if (!isBusy) setIsExitDialogOpen((isOpen) => !isOpen);
     },
     { immediate: true }
   );
@@ -56,7 +59,7 @@ const WalkMissionCertificationPage = () => {
     if (photo && !isComplete) setIsExitDialogOpen(true);
     else void back();
   };
-  useNativeBackToClose(!isPhotoSourceOpen && (isBusy || Boolean(photo && !isComplete)), () => {
+  useNativeBackToClose(isBusy || Boolean(photo && !isComplete), () => {
     if (isExitDialogOpen) setIsExitDialogOpen(false);
     else handleBack();
   });
@@ -84,16 +87,22 @@ const WalkMissionCertificationPage = () => {
     }).catch(() => toast({ title: '일기 쓰기 화면을 열지 못했어요.' }));
   };
 
+  const handleClearPhoto = () => {
+    if (isBusy) return;
+    uploadedPhotoRef.current = null;
+    setSelection(undefined);
+  };
+
   const handlePick = async (source: 'camera' | 'library') => {
     if (isBusy || !today?.walkMissionId || today.status !== 'IN_PROGRESS') return;
     const { walkMissionId } = today;
-    setIsPhotoSourceOpen(false);
     setIsPicking(true);
     try {
       const selected = await pickImage({
         source,
         skipUpload: true,
         includePreview: true,
+        previewMaxEdge: CERTIFICATION_PREVIEW_MAX_EDGE,
         selectionLimit: 1,
         resizeThresholdBytes: WALK_MISSION_PHOTO_MAX_BYTES,
         normalizeToJpeg: true,
@@ -224,12 +233,12 @@ const WalkMissionCertificationPage = () => {
                 </div>
                 {photo ? (
                   <div className='relative h-[220px] overflow-hidden rounded-2xl'>
-                    <img className='size-full object-cover' src={photo.previewUrl || photo.uri} alt='선택한 인증 사진' />
+                    <img className='size-full object-cover' src={certificationPhotoSrc(photo)} alt='선택한 인증 사진' />
                     <button
                       type='button'
                       className='bg-dim-70 text-text-primary-inverse caption1-semibold absolute top-3 right-3 cursor-pointer rounded-[14px] px-2.5 py-1.5'
                       disabled={isBusy}
-                      onClick={() => setIsPhotoSourceOpen(true)}
+                      onClick={handleClearPhoto}
                     >
                       다시 선택
                     </button>
@@ -270,16 +279,6 @@ const WalkMissionCertificationPage = () => {
           {mission.isError ? '오늘의 미션을 불러오지 못했어요.' : '오늘 확정한 산책 미션이 없어요.'}
         </p>
       )}
-      <BottomSheet.Root open={isPhotoSourceOpen && !isComplete} onOpenChange={setIsPhotoSourceOpen}>
-        <BottomSheet.Portal>
-          <BottomSheet.Overlay />
-          <BottomSheet.Body aria-describedby={undefined} className='space-y-4 px-4 pb-[calc(16px+var(--bottom-nav-inset,0px))]'>
-            <BottomSheet.Handle />
-            <BottomSheet.Title className='text-center'>인증 사진 다시 선택</BottomSheet.Title>
-            {photoActions}
-          </BottomSheet.Body>
-        </BottomSheet.Portal>
-      </BottomSheet.Root>
       <ConfirmDialog
         isOpen={isExitDialogOpen && !isComplete}
         title='미션 인증이 완료되지 않았어요'

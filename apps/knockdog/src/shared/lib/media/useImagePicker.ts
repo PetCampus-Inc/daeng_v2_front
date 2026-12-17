@@ -519,6 +519,7 @@ function useImagePicker() {
           selectionLimit: params?.selectionLimit,
           skipUpload: params?.skipUpload,
           includePreview: params?.includePreview,
+          previewMaxEdge: params?.previewMaxEdge,
         });
       });
     },

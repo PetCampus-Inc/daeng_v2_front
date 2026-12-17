@@ -62,8 +62,9 @@ function ShortMemoTextarea({
         style={{ maxHeight: LINE_HEIGHT_PX * maxLines }}
       />
       {showCounter && !readOnly ? (
-        <p className='body2-regular text-text-caption w-full shrink-0 text-right'>
-          {value.length}/{maxLength}
+        <p className='body2-regular w-full shrink-0 text-right'>
+          <span className='text-text-accent'>{value.length}</span>
+          <span className='text-text-caption'>/{maxLength}</span>
         </p>
       ) : null}
     </Textarea>
