@@ -139,7 +139,14 @@ const NeighborRoster = ({
               <div key={pin.neighborId} className='relative flex items-center gap-3 py-3'>
                 <NeighborPhoto src={pin.pet.profileImage} />
                 <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                  <p className='body1-bold break-words'>{pin.pet.name}</p>
+                  <p className='body1-bold flex items-center gap-1 break-words'>
+                    {pin.pet.name}
+                    {pin.virtual && (
+                      <span className='bg-fill-secondary-100 text-text-tertiary caption1-regular radius-r1 shrink-0 px-1 leading-[18px]!'>
+                        똑독 친구
+                      </span>
+                    )}
+                  </p>
                   {pin.pet.ageYears !== null && (
                     <p className='caption1-regular text-text-tertiary leading-[18px]!'>{pin.pet.ageYears}살</p>
                   )}
@@ -162,16 +169,18 @@ const NeighborRoster = ({
                       onClick={() => setMenuId(null)}
                     />
                     <div className='bg-bg-0 border-line-200 radius-r2 body2-semibold absolute top-1/2 right-0 z-20 grid w-[120px] gap-4 border p-3'>
-                      <button
-                        type='button'
-                        className='text-left'
-                        onClick={() => {
-                          setMenuId(null);
-                          onReport(pin);
-                        }}
-                      >
-                        신고하기
-                      </button>
+                      {!pin.virtual && (
+                        <button
+                          type='button'
+                          className='text-left'
+                          onClick={() => {
+                            setMenuId(null);
+                            onReport(pin);
+                          }}
+                        >
+                          신고하기
+                        </button>
+                      )}
                       <button
                         type='button'
                         className='text-error text-left'
