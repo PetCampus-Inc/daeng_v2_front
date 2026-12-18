@@ -99,7 +99,7 @@ const SearchPage = ({ inputRef }: { inputRef?: RefObject<HTMLInputElement | null
   };
 
   return (
-    <div className='bg-bg-0 flex h-dvh flex-col pt-(--safe-area-inset-top,0px)'>
+    <div className='bg-bg-0 flex h-dvh flex-col'>
       <div className='px-x4 shrink-0 pt-[18px]'>
         <NearbySearchBar
           inputRef={inputRef}
