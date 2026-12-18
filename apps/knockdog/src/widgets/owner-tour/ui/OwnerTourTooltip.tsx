@@ -62,10 +62,10 @@ function leaveFadingCopy(element: HTMLElement) {
  * 고정된 머리 부분을 덮지 않게 한다.
  * 위쪽은 스크롤한 만큼만 자른다. 첫 줄의 말풍선은 처음부터 영역 위에 걸쳐 보여야 한다.
  */
-const clipToScroller = (reference: Element | VirtualElement): Middleware => ({
+const clipToScroller = (): Middleware => ({
   name: 'clipToScroller',
-  options: reference,
   async fn(state) {
+    const reference = state.elements.reference;
     const scroller = reference instanceof Element ? findScroller(reference) : null;
     if (!scroller || scroller === document.scrollingElement) return {};
 
@@ -87,7 +87,7 @@ function OwnerTourTooltip({ reference, placement, message, isFadeIn = false }: O
   const { refs, floatingStyles, isPositioned, middlewareData } = useFloating({
     strategy: 'fixed',
     placement,
-    middleware: [offset(10), shift({ padding: 4 }), clipToScroller(reference)],
+    middleware: [offset(10), shift({ padding: 4 }), clipToScroller()],
     whileElementsMounted: autoUpdate,
   });
 
