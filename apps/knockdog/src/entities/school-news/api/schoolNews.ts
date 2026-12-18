@@ -112,11 +112,19 @@ const putSchoolNewsNotice = ({ schoolId, newsId, notice }: PutSchoolNewsNoticePa
     .put(`schools/${schoolId}/news/${newsId}/notice`, { json: { notice } })
     .json<ApiResponse<SchoolNewsItemDto>>();
 
-/** `GET` - 유치원 소식 상세. 보호자가 조회하면 읽음 처리됨. 없으면 null */
-async function getSchoolNewsDetail({ schoolId, newsId }: { schoolId: number; newsId: number }) {
+type SchoolNewsViewer = 'OWNER' | 'GUARDIAN';
+
+interface GetSchoolNewsDetailParams {
+  schoolId: number;
+  newsId: number;
+  viewer: SchoolNewsViewer;
+}
+
+/** `GET` - 유치원 소식 상세. 겸용 계정은 보호자 모드에서만 읽음 처리됨 */
+const getSchoolNewsDetail = async ({ schoolId, newsId, viewer }: GetSchoolNewsDetailParams) => {
   try {
     return await api
-      .get(`schools/${schoolId}/news/${newsId}`)
+      .get(`schools/${schoolId}/news/${newsId}`, { searchParams: { viewer } })
       .json<ApiResponse<SchoolNewsItemDto | null>>();
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
@@ -130,7 +138,7 @@ async function getSchoolNewsDetail({ schoolId, newsId }: { schoolId: number; new
 
     throw error;
   }
-}
+};
 
 /** `GET` - 원장용 소식 보호자 읽음 현황. readAt이 없으면 안 읽음 */
 async function getSchoolNewsReaders({ schoolId, newsId }: { schoolId: number; newsId: number }) {
@@ -220,4 +228,5 @@ export {
   putSchoolNews,
   putSchoolNewsDraft,
   putSchoolNewsNotice,
+  type SchoolNewsViewer,
 };

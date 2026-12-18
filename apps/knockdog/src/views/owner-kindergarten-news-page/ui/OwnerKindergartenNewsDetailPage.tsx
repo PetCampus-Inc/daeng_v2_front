@@ -66,6 +66,7 @@ function OwnerKindergartenNewsDetailPage() {
   const detailQuery = useSchoolNewsDetailQuery({
     schoolId,
     newsId,
+    viewer: 'OWNER',
     enabled: !isHomePending,
   });
   const { data: item, isLoading: isResolving, refetch: refetchNews } = detailQuery;
@@ -80,7 +81,7 @@ function OwnerKindergartenNewsDetailPage() {
   const { isPending: isNoticePending, mutateAsync: updateNotice } = useMutation({
     mutationFn: putSchoolNewsNotice,
     onSuccess: async (response, { schoolId, newsId, notice }) => {
-      queryClient.setQueryData(schoolNewsDetailQueryKey(schoolId, newsId), response);
+      queryClient.setQueriesData({ queryKey: schoolNewsDetailQueryKey(schoolId, newsId) }, response);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: [SCHOOL_NEWS_QUERY_KEY, schoolId] }),
         queryClient.invalidateQueries({

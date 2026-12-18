@@ -152,6 +152,7 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
   const existingNewsQuery = useSchoolNewsDetailQuery({
     schoolId,
     newsId,
+    viewer: 'OWNER',
     enabled: isEditMode && !isHomePending && Boolean(newsId),
   });
   const { data: existingNews, isLoading: isExistingNewsResolving } = existingNewsQuery;

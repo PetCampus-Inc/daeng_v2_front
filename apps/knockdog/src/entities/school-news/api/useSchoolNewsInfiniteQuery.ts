@@ -99,7 +99,7 @@ function useDeleteSchoolNews(schoolId?: string | number | null) {
     mutationFn: deleteSchoolNews,
     onSuccess: async (_data, { schoolId, newsId }) => {
       removeNewsItem(String(newsId));
-      queryClient.removeQueries({ queryKey: schoolNewsDetailQueryKey(schoolId, newsId), exact: true });
+      queryClient.removeQueries({ queryKey: schoolNewsDetailQueryKey(schoolId, newsId) });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: schoolNewsPreviewQueryKey(schoolId) }),
         queryClient.invalidateQueries({ queryKey: [SCHOOL_NEWS_SEARCH_QUERY_KEY, schoolId] }),
