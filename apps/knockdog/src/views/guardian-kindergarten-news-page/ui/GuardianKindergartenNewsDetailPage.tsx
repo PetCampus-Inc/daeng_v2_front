@@ -64,6 +64,7 @@ function GuardianKindergartenNewsDetailPageContent() {
   const detailQuery = useSchoolNewsDetailQuery({
     schoolId: resolvedSchoolId,
     newsId,
+    viewer: 'GUARDIAN',
     enabled: Boolean(schoolId) || isHomeReady,
   });
   const newsItem = detailQuery.data ?? null;
