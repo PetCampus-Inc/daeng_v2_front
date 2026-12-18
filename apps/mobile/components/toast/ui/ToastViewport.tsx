@@ -33,7 +33,7 @@ const tokens = {
 };
 
 const toastTextStyle = {
-  fontWeight: '500' as const,
+  fontFamily: 'SUIT-Medium',
   fontSize: 16,
   lineHeight: 24,
   letterSpacing: -0.16,
@@ -215,9 +215,9 @@ function ToastRow({ item, itemId, onDismiss }: { item: ToastItem; itemId: string
                             style={[
                               toastTextStyle,
                               part.accent
-                                ? { color: tokens.colors.accent, fontWeight: '700' as const }
+                                ? { color: tokens.colors.accent, fontFamily: 'SUIT-Bold' }
                                 : part.bold
-                                  ? { color: tokens.colors.fg, fontWeight: '700' as const }
+                                  ? { color: tokens.colors.fg, fontFamily: 'SUIT-Bold' }
                                   : { color: tokens.colors.fg },
                             ]}
                           >
