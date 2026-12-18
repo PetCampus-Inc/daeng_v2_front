@@ -39,7 +39,7 @@ const neighborMapSchema = z.object({
   neighborhoodName: z.string().nullable(),
   neighborCount: z.number().int(),
   myPin: pinSchema,
-  neighbors: z.array(pinSchema.extend({ knockedToday: z.boolean() })),
+  neighbors: z.array(pinSchema.extend({ knockedToday: z.boolean(), virtual: z.boolean().default(false) })),
 });
 
 const receivedSchema = z.object({
