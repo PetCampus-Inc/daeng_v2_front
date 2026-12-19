@@ -1,4 +1,4 @@
-import type { AttendanceCheckinoutTodayItem } from '@entities/owner-attendance-checkinout';
+import type { AttendanceCheckinoutTodayDto, AttendanceCheckinoutTodayItem } from '@entities/owner-attendance-checkinout';
 import type { AttendanceRecord } from '@entities/owner-attendance-record';
 import { toScheduleClockLabel } from '@shared/lib/owner-notice-schedule/noticeSchedule';
 
@@ -6,17 +6,25 @@ const resolveNoticeSchedule = (
   record: Pick<AttendanceRecord, 'status' | 'scheduledAt'> | null | undefined,
   item?: Pick<AttendanceCheckinoutTodayItem, 'attendanceRecordSent' | 'attendanceRecordStatus' | 'scheduledAt'>
 ) => {
-  if (record?.status === 'SENT') return { isScheduled: false, scheduledAt: null };
+  const hasSentRecord = record?.status === 'SENT' || item?.attendanceRecordSent || item?.attendanceRecordStatus === 'SENT';
+  if (hasSentRecord) return { hasSentRecord, isScheduled: false, scheduledAt: null };
 
-  const isListSent = item?.attendanceRecordSent || item?.attendanceRecordStatus === 'SENT';
-  const listTime = isListSent ? null : item?.scheduledAt;
-  const scheduledAt = record?.scheduledAt ?? listTime ?? null;
+  const scheduledAt = record?.scheduledAt ?? item?.scheduledAt ?? null;
   const isScheduled =
     record?.status === 'SCHEDULED' ||
-    (!isListSent && item?.attendanceRecordStatus === 'SCHEDULED') ||
+    item?.attendanceRecordStatus === 'SCHEDULED' ||
     toScheduleClockLabel(scheduledAt) !== null;
 
-  return { isScheduled, scheduledAt };
+  return { hasSentRecord, isScheduled, scheduledAt };
 };
 
-export { resolveNoticeSchedule };
+const clearCanceledSchedule = (data: AttendanceCheckinoutTodayDto, petId: string): AttendanceCheckinoutTodayDto => ({
+  ...data,
+  items: data.items?.map((item) =>
+    String(item.petId) === petId && !item.attendanceRecordSent && item.attendanceRecordStatus !== 'SENT'
+      ? { ...item, attendanceRecordStatus: 'DRAFT', scheduledAt: null }
+      : item
+  ),
+});
+
+export { clearCanceledSchedule, resolveNoticeSchedule };

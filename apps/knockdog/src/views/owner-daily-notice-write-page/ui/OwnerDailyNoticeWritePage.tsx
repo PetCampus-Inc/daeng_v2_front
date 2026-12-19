@@ -78,7 +78,7 @@ import { DogProfileAvatar } from '@shared/ui/dog-profile-avatar';
 import { ActionLoadingOverlay } from '@shared/ui/loading-spinner';
 import { toast } from '@shared/ui/toast';
 
-import { resolveNoticeSchedule } from '../lib/resolveNoticeSchedule';
+import { clearCanceledSchedule, resolveNoticeSchedule } from '../lib/resolveNoticeSchedule';
 
 interface NoticeDraft {
   selectedConditionId: AttendanceRecordCondition | null;
@@ -354,9 +354,8 @@ function OwnerNoticeEditor() {
     };
   }, [noticeId]);
 
-  const hasSentRecord = attendanceRecord?.status === 'SENT';
   const currentTodayItem = todayAttendance?.items.find((item) => item.petId === noticeId);
-  const { isScheduled, scheduledAt } = resolveNoticeSchedule(attendanceRecord, currentTodayItem);
+  const { hasSentRecord, isScheduled, scheduledAt } = resolveNoticeSchedule(attendanceRecord, currentTodayItem);
   const isReadOnly = hasSentRecord && !isEditingSent;
   const canDraftSave = !hasSentRecord && !isScheduled;
   const isEditMode = hasSentRecord && isEditingSent;
@@ -984,7 +983,7 @@ function OwnerNoticeEditor() {
   };
 
   const handleScheduleConfirm = async (minutes: number) => {
-    if (!noticeId || isSubmitting) return;
+    if (!noticeId || isSubmitting || hasSentRecord) return;
     const requestId = ++followUpRequestRef.current;
     const timeLabel = formatScheduleClock(minutes);
     const scheduledTime = toScheduleTime(minutes);
@@ -1066,6 +1065,10 @@ function OwnerNoticeEditor() {
           message: '',
           data: saved?.data ?? toAttendanceRecordDtoFromPayload(buildPayload(), 'DRAFT'),
         });
+        queryClient.setQueriesData<Awaited<ReturnType<typeof getAttendanceCheckinoutToday>>>(
+          { queryKey: [OWNER_ATTENDANCE_CHECKINOUT_TODAY_QUERY_KEY, userId, noticeWriteDate.dateKey] },
+          (cached) => (cached?.data ? { ...cached, data: clearCanceledSchedule(cached.data, noticeId) } : cached)
+        );
         void queryClient.invalidateQueries({ queryKey: [OWNER_ATTENDANCE_CHECKINOUT_TODAY_QUERY_KEY] });
         setIsEditingSent(true);
         toast({
@@ -1227,14 +1230,13 @@ function OwnerNoticeEditor() {
     : attendanceRecord?.sentAt
       ? `${ownerDailyNoticeWriteContent.sentBadgeLabel}: ${attendanceRecord.sentAt}`
       : ownerDailyNoticeWriteContent.sentBadgeLabel;
-  const hasScheduleBanner = scheduleClock != null && !hasSentRecord;
   const managedBody = (
     <>
-      {hasScheduleBanner ? (
+      {isScheduled ? (
         <div className='px-4 py-5'>
           <div className='bg-info-light radius-r3 flex flex-col gap-3 px-4 py-3.5'>
             <div className='flex flex-col gap-0.5'>
-              <p className='body1-bold text-info'>오늘 {scheduleClock}에 보낼 예정이에요</p>
+              {scheduleClock && <p className='body1-bold text-info'>오늘 {scheduleClock}에 보낼 예정이에요</p>}
               <p className='body2-regular text-text-secondary'>{ownerDailyNoticeWriteContent.scheduleBannerHelp}</p>
             </div>
             <div className='flex gap-2'>
@@ -1256,7 +1258,7 @@ function OwnerNoticeEditor() {
           </div>
         </div>
       ) : null}
-      <div className={`flex flex-col pb-5 ${hasScheduleBanner ? '' : 'pt-5'}`}>
+      <div className={`flex flex-col pb-5 ${isScheduled ? '' : 'pt-5'}`}>
         <div className='flex items-start gap-3 px-4 py-3'>
           <DogProfileAvatar name={dogName || '강아지'} imageUrl={profileImageUrl} className='size-[52px] border-0' />
           <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
@@ -1332,7 +1334,7 @@ function OwnerNoticeEditor() {
 
       <div className='relative flex min-h-0 flex-1 flex-col overflow-hidden'>
         {showManagedView ? (
-          attendanceRecord?.status === 'SENT' && attendanceRecord.id && userId ? (
+          hasSentRecord && attendanceRecord?.id && userId ? (
             <OwnerComments
               pinInput
               userId={userId}
