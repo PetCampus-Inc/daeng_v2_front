@@ -42,6 +42,8 @@ import {
 } from '@entities/owner-attendance-record';
 import {
   OWNER_ATTENDANCE_CHECKINOUT_TODAY_QUERY_KEY,
+  getAttendanceCheckinoutToday,
+  toAttendanceCheckinoutToday,
   useAttendanceCheckinoutTodayQuery,
   type AttendanceCheckinoutTodayItem,
 } from '@entities/owner-attendance-checkinout';
@@ -488,25 +490,27 @@ function OwnerNoticeEditor() {
     await reset(route.owner.daily.root, { tab: 'attendance-list' });
   }, [reset]);
 
-  const openFollowUp = (kind: 'sent' | 'scheduled', timeLabel?: string) => {
+  const openFollowUp = async (kind: 'sent' | 'scheduled', timeLabel?: string) => {
     // 체험 중에는 이어쓰기 안내 대신 체험의 `다음` 안내가 뜬다.
     if (!noticeId || isDemoModeActive()) return;
-    const items = todayAttendance?.items ?? [];
+
+    let items = todayAttendance?.items ?? [];
+    try {
+      const response = await getAttendanceCheckinoutToday({ date: noticeWriteDate.dateKey });
+      items = toAttendanceCheckinoutToday(response.data).items;
+    } catch {
+      // 목록을 다시 못 받으면 작성 화면에 있던 오늘 등원 목록으로 남은 원생을 판단한다.
+    }
+
     const remaining = items.filter((item) => isOpenNoticeTarget(item) && item.petId !== noticeId);
     const currentIndex = items.findIndex((item) => item.petId === noticeId);
     const nextDog =
       remaining.find((item) => items.findIndex((candidate) => candidate.petId === item.petId) > currentIndex) ??
       remaining[0];
     if (!nextDog) {
-      void goToAttendanceList().then(() => {
-        toast({
-          type: 'success',
-          shape: 'rounded',
-          position: 'bottom',
-          nativeTitle: ownerDailyNoticeWriteContent.allSentToast,
-          title: ownerDailyNoticeWriteContent.allSentToast,
-        });
-      });
+      // 앱은 reset으로 작성 WebView가 닫히므로, 토스트는 일과 등원목록이 이어서 띄운다.
+      safeLocalStorage.set(STORAGE_KEYS.OWNER_DAILY_ALL_SENT_TOAST, '1');
+      void goToAttendanceList();
       return;
     }
     setFollowUp({
@@ -865,7 +869,7 @@ function OwnerNoticeEditor() {
       });
       return;
     }
-    openFollowUp('sent');
+    void openFollowUp('sent');
   };
 
   const reportMissingFields = () => {
@@ -1020,7 +1024,7 @@ function OwnerNoticeEditor() {
       });
       return;
     }
-    openFollowUp('scheduled', timeLabel);
+    void openFollowUp('scheduled', timeLabel);
   };
 
   const handleChangeScheduleClick = () => {

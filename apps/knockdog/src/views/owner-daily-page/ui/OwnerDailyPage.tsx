@@ -9,6 +9,7 @@ import { formatOwnerDailyDateLabel } from '@views/owner-daily-page/lib/ownerDail
 import { scrollToFirstFocusCard } from '@views/owner-daily-page/lib/ownerDailyFocus';
 import { toOwnerDailySummaryView } from '@views/owner-daily-page/lib/ownerDailySummary';
 import { useOwnerDailyActions } from '@views/owner-daily-page/model/useOwnerDailyActions';
+import { useOwnerDailyAllSentToast } from '@views/owner-daily-page/model/useOwnerDailyAllSentToast';
 import { useOwnerDailyCancelDialog } from '@views/owner-daily-page/model/useOwnerDailyCancelDialog';
 import { useOwnerDailyPage } from '@views/owner-daily-page/model/useOwnerDailyPage';
 import { OwnerDailyAttendanceCheckTab } from '@views/owner-daily-page/ui/OwnerDailyAttendanceCheckTab';
@@ -54,6 +55,7 @@ const CHECK_TAB_CONTENT_CLASS_NAME = 'bg-bg-50 flex-1 pb-(--bottom-bar-height)';
 
 /** 원장 일과 화면. 날짜 이동·등원 현황·`등원처리`/`등원목록` 탭을 조합한다. */
 const OwnerDailyPage = () => {
+  useOwnerDailyAllSentToast();
   const { push } = useStackNavigation();
   const userId = useUserStore((state) => state.user?.userId);
   const { data: hasUnreadNotification = false } = useHasUnreadNotificationQuery({
