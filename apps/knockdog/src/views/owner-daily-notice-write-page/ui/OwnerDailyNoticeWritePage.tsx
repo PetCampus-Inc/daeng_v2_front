@@ -1347,7 +1347,7 @@ function OwnerNoticeEditor() {
                 {managedBody}
                 <section aria-label='댓글' className='border-line-100 flex flex-col gap-[18px] border-t-8 px-4 py-5'>
                   <h2 className='body2-bold text-text-primary'>댓글</h2>
-                  <div className='flex flex-col items-center gap-1 px-4 text-center'>
+                  <div className='flex flex-col items-center gap-1 px-4 py-5 text-center'>
                     <p className='body1-bold text-text-primary'>아직 남긴 댓글이 없어요</p>
                     <p className='body2-regular text-primitive-neutral-500'>첫 댓글을 남겨보세요.</p>
                   </div>
