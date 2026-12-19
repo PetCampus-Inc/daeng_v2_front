@@ -1593,7 +1593,7 @@ function OwnerNoticeEditor() {
                               });
                             }}
                           >
-                            <Icon icon='Close' className='size-4' />
+                            <Image src='/images/notice-snack-delete.svg' alt='' width={18} height={18} unoptimized />
                           </button>
                         </div>
                       ))}
