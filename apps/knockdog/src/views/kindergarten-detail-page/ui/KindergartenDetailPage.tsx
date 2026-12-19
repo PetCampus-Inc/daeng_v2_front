@@ -34,6 +34,24 @@ import { BOTTOM_CTA_ATTRIBUTE } from '@shared/constants';
 /** 기준점(현위치/집/회사) 미준비 시 거리 계산용 폴백 — 비교 상세와 동일 */
 const FALLBACK_COORD = { lng: 126.883439, lat: 37.511281 };
 
+interface DetailNavigationParams {
+  entrySource?: string;
+  expectsNavigationResult?: boolean;
+}
+
+/** getParams는 한 번 읽으면 비워지므로, 같은 화면이 다시 마운트돼도 진입 정보를 유지한다 */
+const detailNavigationParamsByTxId = new Map<string, DetailNavigationParams>();
+
+function readDetailNavigationParams(getParams: <T>() => T | null): DetailNavigationParams | null {
+  const txId = getCurrentTxId();
+  const fresh = getParams<DetailNavigationParams>();
+  if (fresh) {
+    if (txId) detailNavigationParamsByTxId.set(txId, fresh);
+    return fresh;
+  }
+  return txId ? (detailNavigationParamsByTxId.get(txId) ?? null) : null;
+}
+
 function ClosedKindergartenNotice() {
   return (
     <div className='flex flex-col items-center gap-5 bg-white pb-12'>
@@ -68,10 +86,7 @@ function KindergartenDetailPage() {
   const currentOverlayId = useCurrentOverlay();
   const { navigateToTab } = useTabNavigation();
   const navResult = useNavigationResult<boolean>();
-  const [navigationParams, setNavigationParams] = useState<{
-    entrySource?: string;
-    expectsNavigationResult?: boolean;
-  } | null>(null);
+  const [navigationParams, setNavigationParams] = useState<DetailNavigationParams | null>(null);
   const { coord } = useBasePoint();
   const lng = coord?.lng ?? FALLBACK_COORD.lng;
   const lat = coord?.lat ?? FALLBACK_COORD.lat;
@@ -102,10 +117,11 @@ function KindergartenDetailPage() {
   const { handleSaveClick } = useKindergartenSaveFlow({ toggleBookmark });
 
   useEffect(() => {
-    setNavigationParams(getParams<{ entrySource?: string; expectsNavigationResult?: boolean }>());
+    setNavigationParams(readDetailNavigationParams(getParams));
   }, [getParams]);
 
-  const isInternalEntry = navigationParams?.entrySource === 'kindergarten-list';
+  const isInternalEntry =
+    navigationParams?.entrySource === 'kindergarten-list' || navigationParams?.entrySource === 'compare';
   const userId = useUserStore((state) => state.user?.userId);
   const trackedListingIdRef = useRef<string | null>(null);
 

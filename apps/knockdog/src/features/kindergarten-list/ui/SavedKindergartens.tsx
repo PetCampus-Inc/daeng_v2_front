@@ -57,17 +57,15 @@ const SavedKindergartens = ({ referencePoint, onCompare }: SavedKindergartensPro
     <div className='bg-bg-0 flex h-full min-h-0 flex-col'>
       <div className='px-x4 flex h-[54px] shrink-0 items-center justify-between gap-x2'>
         <h2 className='h3-extrabold text-text-primary'>저장한 유치원{hasBookmarks && ` ${bookmarks.length.toLocaleString()}`}</h2>
-        {bookmarks.length >= 2 && (
-          <ActionButton
-            variant='tertiaryFill'
-            size='medium'
-            className='mr-x1 label-semibold text-text-primary rounded-full! h-[42px] w-fit shrink-0 gap-x1 px-[14.12px] py-x2 tracking-[-0.14px]'
-            onClick={onCompare}
-          >
-            <Image src='/images/saved-compare.svg' alt='' width={18} height={18} className='shrink-0' unoptimized />
-            비교하기
-          </ActionButton>
-        )}
+        <ActionButton
+          variant='tertiaryFill'
+          size='medium'
+          className='mr-x1 label-semibold text-text-primary rounded-full! h-[42px] w-fit shrink-0 gap-x1 px-[14.12px] py-x2 tracking-[-0.14px]'
+          onClick={onCompare}
+        >
+          <Image src='/images/saved-compare.svg' alt='' width={18} height={18} className='shrink-0' unoptimized />
+          비교하기
+        </ActionButton>
       </div>
 
       {!isCollapsed && (

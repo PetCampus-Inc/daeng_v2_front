@@ -73,9 +73,8 @@ describe('returning to the diary tab', () => {
     expect(renderHook(useGuardianDiarySegment, { wrapper }).result.current.segment).toBe('kindergarten');
   });
 
-  it('저장 키나 기본 세그먼트가 바뀌면 해당 저장값을 다시 읽는다', () => {
-    window.sessionStorage.setItem('guardian-diary-segment:pet-a', DIARY_SEGMENT.diary);
-    window.sessionStorage.setItem('guardian-diary-segment:pet-b', 'invalid');
+  it('반려견이나 기본 세그먼트가 바뀌어도 사용자가 고른 모드를 유지한다', () => {
+    window.sessionStorage.setItem('guardian-diary-segment', DIARY_SEGMENT.diary);
     let petId = 'pet-a';
     let defaultSegment: DiarySegment = DIARY_SEGMENT.kindergarten;
     const keyed = ({ children }: { children: ReactNode }) => (
@@ -93,11 +92,11 @@ describe('returning to the diary tab', () => {
 
     defaultSegment = DIARY_SEGMENT.kindergarten;
     view.rerender();
-    expect(view.result.current.segment).toBe(DIARY_SEGMENT.kindergarten);
+    expect(view.result.current.segment).toBe(DIARY_SEGMENT.diary);
   });
 
-  it('소비된 복귀 날짜가 남아 있으면 현재 반려견의 저장 탭을 복원한다', () => {
-    window.sessionStorage.setItem('guardian-diary-segment:pet-b', DIARY_SEGMENT.kindergarten);
+  it('소비된 복귀 날짜가 남아 있어도 반려견을 바꾸면 사용자 모드를 유지한다', () => {
+    window.sessionStorage.setItem('guardian-diary-segment', DIARY_SEGMENT.kindergarten);
     window.history.replaceState(null, '', '/kindergarten?diaryReturnDate=2026-11-19');
     let petId = 'pet-a';
     const keyed = ({ children }: { children: ReactNode }) => (
@@ -111,11 +110,11 @@ describe('returning to the diary tab', () => {
 
     petId = 'pet-b';
     view.rerender();
-    expect(view.result.current.segment).toBe(DIARY_SEGMENT.kindergarten);
+    expect(view.result.current.segment).toBe(DIARY_SEGMENT.diary);
   });
 
-  it('아직 소비되지 않은 복귀는 반려견 저장 탭보다 우선한다', () => {
-    window.sessionStorage.setItem('guardian-diary-segment:pet-b', DIARY_SEGMENT.kindergarten);
+  it('아직 소비되지 않은 복귀는 사용자 저장 탭보다 우선한다', () => {
+    window.sessionStorage.setItem('guardian-diary-segment', DIARY_SEGMENT.kindergarten);
     window.history.replaceState(null, '', '/kindergarten?diaryReturnDate=2026-11-19');
     let petId = 'pet-a';
     const keyed = ({ children }: { children: ReactNode }) => (

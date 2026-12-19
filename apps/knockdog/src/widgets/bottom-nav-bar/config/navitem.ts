@@ -8,7 +8,7 @@ export const GUARDIAN_NAV_ITEMS = [
       inactive: '/images/guardian_reserve_inactive.svg',
     },
   },
-  { href: '/kindergarten', icon: 'LogNav' as const, label: '똑독로그', iconClassName: 'size-auto h-5 w-[23px]' },
+  { href: '/kindergarten', icon: 'LogNav' as const, label: '똑독로그', iconClassName: 'size-auto h-5 w-[23px] shrink-0' },
   { href: '/mypage', icon: 'MyNav' as const, label: '마이', iconClassName: 'size-[21px]' },
 ] as const;
 

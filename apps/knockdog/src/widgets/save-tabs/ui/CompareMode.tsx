@@ -280,8 +280,8 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
                     className='text-text-secondary flex flex-1 flex-col items-center justify-center gap-1 py-6 text-center'
                     role='status'
                   >
-                    <p className='body1-semibold text-text-primary'>조건에 맞는 유치원이 없어요</p>
-                    <p className='body2-regular'>필터 설정을 변경해보세요.</p>
+                    <p className='h2-extrabold text-text-primary'>조건에 맞는 유치원이 없어요</p>
+                    <p className='body1-regular text-text-tertiary'>필터 설정을 변경해보세요.</p>
                   </div>
                 )}
               </div>

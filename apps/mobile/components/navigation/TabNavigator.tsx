@@ -125,9 +125,9 @@ export default function TabNavigator() {
                   return (
                     <View style={styles.guardianIcon}>
                       {focused ? (
-                        <GuardianLogActiveIcon />
+                        <GuardianLogActiveIcon width={23} height={20} preserveAspectRatio='xMidYMid meet' />
                       ) : (
-                        <GuardianLogInactiveIcon />
+                        <GuardianLogInactiveIcon width={23} height={20} preserveAspectRatio='xMidYMid meet' />
                       )}
                     </View>
                   );

@@ -35,16 +35,6 @@ function readSavedDiarySegment(storageKey: string, fallback: DiarySegment): Diar
   return saved === DIARY_SEGMENT.diary || saved === DIARY_SEGMENT.kindergarten ? saved : fallback;
 }
 
-function isDiaryDateKey(value: string | null | undefined): value is string {
-  return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
-}
-
-function hasPendingDiaryReturn(diaryReturnDate?: string | null) {
-  if (typeof window === 'undefined') return isDiaryDateKey(diaryReturnDate);
-  if (peekDiaryHomeReturn()) return true;
-  return isDiaryDateKey(new URL(window.location.href).searchParams.get('diaryReturnDate'));
-}
-
 interface GuardianDiarySegmentProviderProps {
   dogName?: string;
   petId?: string | null;
@@ -65,20 +55,15 @@ function GuardianDiarySegmentProvider({
   const [logMonth, setLogMonth] = useState(() => new Date());
   const [isList, setIsList] = useState(false);
 
-  const storageKey = `${DIARY_SEGMENT_KEY}:${petId ?? ''}`;
-  const [segment, setSegment] = useState<DiarySegment>(() => readSavedDiarySegment(storageKey, defaultSegment));
-  const [segmentSource, setSegmentSource] = useState({ storageKey, defaultSegment });
-  if (segmentSource.storageKey !== storageKey || segmentSource.defaultSegment !== defaultSegment) {
-    setSegmentSource({ storageKey, defaultSegment });
-    if (!hasPendingDiaryReturn(diaryReturnDate)) setSegment(readSavedDiarySegment(storageKey, defaultSegment));
-  }
-  const selectSegment = useCallback(
-    (next: DiarySegment) => {
-      setSegment(next);
-      window.sessionStorage.setItem(storageKey, next);
-    },
-    [storageKey]
-  );
+  const [segment, setSegment] = useState<DiarySegment>(() => readSavedDiarySegment(DIARY_SEGMENT_KEY, defaultSegment));
+  const selectSegment = useCallback((next: DiarySegment) => {
+    setSegment(next);
+    window.sessionStorage.setItem(DIARY_SEGMENT_KEY, next);
+  }, []);
+
+  useEffect(() => {
+    window.sessionStorage.setItem(DIARY_SEGMENT_KEY, segment);
+  }, [segment]);
 
   useEffect(() => {
     const applyReturnDate = () => {

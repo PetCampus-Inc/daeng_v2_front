@@ -3,7 +3,7 @@
 import { GuardianNoticeComments } from '@views/guardian-daily-notice-page/ui/GuardianNoticeComments';
 import { AttendanceDayCard } from '@views/owner/member-profile/ui/AttendanceRecordSection';
 import { useParams, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { overlay } from 'overlay-kit';
 import { ActionButton, Icon } from '@knockdog/ui';
@@ -42,6 +42,8 @@ import {
 } from '@entities/owner-attendance-record';
 import {
   OWNER_ATTENDANCE_CHECKINOUT_TODAY_QUERY_KEY,
+  getAttendanceCheckinoutToday,
+  toAttendanceCheckinoutToday,
   useAttendanceCheckinoutTodayQuery,
   type AttendanceCheckinoutTodayItem,
 } from '@entities/owner-attendance-checkinout';
@@ -342,6 +344,13 @@ function OwnerNoticeEditor() {
   const persistedDraftRef = useRef<NoticeDraft>(EMPTY_NOTICE_DRAFT);
   const isExitDialogOpenRef = useRef(false);
   const sendAttemptRef = useRef<NoticeSendAttempt | null>(null);
+  const followUpRequestRef = useRef(0);
+
+  useLayoutEffect(() => {
+    return () => {
+      followUpRequestRef.current += 1;
+    };
+  }, [noticeId]);
 
   const hasSentRecord = attendanceRecord?.status === 'SENT';
   const isScheduled = attendanceRecord?.status === 'SCHEDULED';
@@ -488,25 +497,29 @@ function OwnerNoticeEditor() {
     await reset(route.owner.daily.root, { tab: 'attendance-list' });
   }, [reset]);
 
-  const openFollowUp = (kind: 'sent' | 'scheduled', timeLabel?: string) => {
+  const openFollowUp = async (requestId: number, kind: 'sent' | 'scheduled', timeLabel?: string) => {
     // 체험 중에는 이어쓰기 안내 대신 체험의 `다음` 안내가 뜬다.
-    if (!noticeId || isDemoModeActive()) return;
-    const items = todayAttendance?.items ?? [];
+    if (!noticeId || isDemoModeActive() || requestId !== followUpRequestRef.current) return;
+
+    let items = todayAttendance?.items ?? [];
+    try {
+      const response = await getAttendanceCheckinoutToday({ date: noticeWriteDate.dateKey });
+      items = toAttendanceCheckinoutToday(response.data).items;
+    } catch {
+      // 목록을 다시 못 받으면 작성 화면에 있던 오늘 등원 목록으로 남은 원생을 판단한다.
+    }
+
+    if (requestId !== followUpRequestRef.current) return;
+
     const remaining = items.filter((item) => isOpenNoticeTarget(item) && item.petId !== noticeId);
     const currentIndex = items.findIndex((item) => item.petId === noticeId);
     const nextDog =
       remaining.find((item) => items.findIndex((candidate) => candidate.petId === item.petId) > currentIndex) ??
       remaining[0];
     if (!nextDog) {
-      void goToAttendanceList().then(() => {
-        toast({
-          type: 'success',
-          shape: 'rounded',
-          position: 'bottom',
-          nativeTitle: ownerDailyNoticeWriteContent.allSentToast,
-          title: ownerDailyNoticeWriteContent.allSentToast,
-        });
-      });
+      // 앱은 reset으로 작성 WebView가 닫히므로, 토스트는 일과 등원목록이 이어서 띄운다.
+      safeLocalStorage.set(STORAGE_KEYS.OWNER_DAILY_ALL_SENT_TOAST, noticeWriteDate.dateKey);
+      void goToAttendanceList();
       return;
     }
     setFollowUp({
@@ -759,6 +772,7 @@ function OwnerNoticeEditor() {
 
   const submitNotice = async () => {
     if (!noticeId || isSubmitting) return;
+    const requestId = ++followUpRequestRef.current;
     if (isExpired) {
       openExpiredDialog();
       return;
@@ -865,7 +879,7 @@ function OwnerNoticeEditor() {
       });
       return;
     }
-    openFollowUp('sent');
+    void openFollowUp(requestId, 'sent');
   };
 
   const reportMissingFields = () => {
@@ -969,6 +983,7 @@ function OwnerNoticeEditor() {
 
   const handleScheduleConfirm = async (minutes: number) => {
     if (!noticeId || isSubmitting) return;
+    const requestId = ++followUpRequestRef.current;
     const timeLabel = formatScheduleClock(minutes);
     const scheduledTime = toScheduleTime(minutes);
     try {
@@ -1020,7 +1035,7 @@ function OwnerNoticeEditor() {
       });
       return;
     }
-    openFollowUp('scheduled', timeLabel);
+    void openFollowUp(requestId, 'scheduled', timeLabel);
   };
 
   const handleChangeScheduleClick = () => {

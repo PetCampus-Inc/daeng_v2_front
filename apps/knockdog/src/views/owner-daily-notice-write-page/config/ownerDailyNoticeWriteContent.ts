@@ -46,7 +46,6 @@ export const ownerDailyNoticeWriteContent = Object.freeze({
   scheduledDraftBlockedToast: '예약된 알림장이에요. 예약을 취소한 뒤 수정해 주세요',
   sentBadgeLabel: '보냄',
   readBadgeLabel: '읽음',
-  allSentToast: '오늘 알림장을 모두 보냈어요',
   draftSavedToast: '작성 중인 알림장을 임시저장했어요',
   draftSaveFailedToast: '임시저장하지 못했어요. 다시 시도해 주세요',
   dogDraftSavedToast: '{name} 알림장을 임시저장했어요',

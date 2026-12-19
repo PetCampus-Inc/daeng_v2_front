@@ -182,12 +182,11 @@ function SaveTabs({
       !compareRequested ||
       isLoading ||
       hasBookmarkError ||
-      comparisonBookmarks.length < 2 ||
       hasHandledCompareRequest.current
     ) return;
     hasHandledCompareRequest.current = true;
     void handleEnterCompareMode();
-  }, [comparisonBookmarks.length, compareRequested, handleEnterCompareMode, hasBookmarkError, historyRequested, isLoading]);
+  }, [compareRequested, handleEnterCompareMode, hasBookmarkError, historyRequested, isLoading]);
 
   const bookmarkCount = bookmarks.length ?? 0;
 
@@ -195,25 +194,18 @@ function SaveTabs({
     return <CompareMode bookmarks={comparisonBookmarks} onCloseClick={handleExitCompareMode} />;
   }
 
-  if (compareOnly) {
-    const hasEnoughBookmarks = comparisonBookmarks.length >= 2;
-    if (isLoading || addAddressMutation.isPending || (hasEnoughBookmarks && isPreparingCompare && !hasBookmarkError)) {
+  if (compareOnly && !historyRequested) {
+    if (isLoading || addAddressMutation.isPending || (isPreparingCompare && !hasBookmarkError)) {
       return <DelayedLoadingSpinner isLoading layout='content' />;
     }
     if (hasBookmarkError || addAddressMutation.isError) return <PageError layout='inline' />;
 
     return (
       <div className='flex h-full flex-col items-center justify-center gap-3 px-4 text-center'>
-        <p className='body2-regular text-text-secondary'>
-          {!hasEnoughBookmarks
-            ? '비교하려면 유치원을 2곳 이상 저장해 주세요.'
-            : '집 주소를 등록하면 유치원을 비교할 수 있어요.'}
-        </p>
-        {hasEnoughBookmarks && (
-          <ActionButton size='small' onClick={() => void handleEnterCompareMode()}>
-            다시 시도
-          </ActionButton>
-        )}
+        <p className='body2-regular text-text-secondary'>집 주소를 등록하면 유치원을 비교할 수 있어요.</p>
+        <ActionButton size='small' onClick={() => void handleEnterCompareMode()}>
+          다시 시도
+        </ActionButton>
         <ActionButton size='small' variant='secondaryLine' onClick={handleExitCompareMode}>
           닫기
         </ActionButton>
