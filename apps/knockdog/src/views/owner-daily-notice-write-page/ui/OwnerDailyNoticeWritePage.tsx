@@ -78,6 +78,8 @@ import { DogProfileAvatar } from '@shared/ui/dog-profile-avatar';
 import { ActionLoadingOverlay } from '@shared/ui/loading-spinner';
 import { toast } from '@shared/ui/toast';
 
+import { clearCanceledSchedule, resolveNoticeSchedule } from '../lib/resolveNoticeSchedule';
+
 interface NoticeDraft {
   selectedConditionId: AttendanceRecordCondition | null;
   snack: string;
@@ -352,8 +354,8 @@ function OwnerNoticeEditor() {
     };
   }, [noticeId]);
 
-  const hasSentRecord = attendanceRecord?.status === 'SENT';
-  const isScheduled = attendanceRecord?.status === 'SCHEDULED';
+  const currentTodayItem = todayAttendance?.items.find((item) => item.petId === noticeId);
+  const { hasSentRecord, isScheduled, scheduledAt } = resolveNoticeSchedule(attendanceRecord, currentTodayItem);
   const isReadOnly = hasSentRecord && !isEditingSent;
   const canDraftSave = !hasSentRecord && !isScheduled;
   const isEditMode = hasSentRecord && isEditingSent;
@@ -431,7 +433,6 @@ function OwnerNoticeEditor() {
   }
 
   const dogName = pet?.name ?? student?.dogName ?? '';
-  const currentTodayItem = (todayAttendance?.items ?? []).find((item) => item.petId === noticeId);
   const guardianName =
     currentTodayItem?.guardianName || student?.guardianName?.trim() || petGuardian?.name?.trim() || '';
   const profileImageUrl = pet?.profileImageUrl ?? student?.profileImageUrl ?? undefined;
@@ -907,7 +908,7 @@ function OwnerNoticeEditor() {
       replace({ pathname: route.owner.daily.notice.write.root.replace('[id]', petId) });
     };
     if (isScheduled && hasUnsavedChanges && hasAnyContent) {
-      const minutes = toScheduleMinutes(attendanceRecord?.scheduledAt);
+      const minutes = toScheduleMinutes(scheduledAt);
       if (minutes == null) return;
       try {
         await reserveMutation.mutateAsync({ payload: buildPayload(), scheduledTime: toScheduleTime(minutes) });
@@ -982,7 +983,7 @@ function OwnerNoticeEditor() {
   };
 
   const handleScheduleConfirm = async (minutes: number) => {
-    if (!noticeId || isSubmitting) return;
+    if (!noticeId || isSubmitting || hasSentRecord) return;
     const requestId = ++followUpRequestRef.current;
     const timeLabel = formatScheduleClock(minutes);
     const scheduledTime = toScheduleTime(minutes);
@@ -1064,6 +1065,10 @@ function OwnerNoticeEditor() {
           message: '',
           data: saved?.data ?? toAttendanceRecordDtoFromPayload(buildPayload(), 'DRAFT'),
         });
+        queryClient.setQueriesData<Awaited<ReturnType<typeof getAttendanceCheckinoutToday>>>(
+          { queryKey: [OWNER_ATTENDANCE_CHECKINOUT_TODAY_QUERY_KEY, userId, noticeWriteDate.dateKey] },
+          (cached) => (cached?.data ? { ...cached, data: clearCanceledSchedule(cached.data, noticeId) } : cached)
+        );
         void queryClient.invalidateQueries({ queryKey: [OWNER_ATTENDANCE_CHECKINOUT_TODAY_QUERY_KEY] });
         setIsEditingSent(true);
         toast({
@@ -1207,8 +1212,8 @@ function OwnerNoticeEditor() {
   );
   const savedSnackNames = snackItems.map((item) => item.name);
   const showCustomSnack = isCustomSnack || (snack.trim().length > 0 && !savedSnackNames.includes(snack.trim()));
-  const scheduleClock = isScheduled ? toScheduleClockLabel(attendanceRecord?.scheduledAt) : null;
-  const scheduledMinutes = isScheduled ? toScheduleMinutes(attendanceRecord?.scheduledAt) : null;
+  const scheduleClock = isScheduled ? toScheduleClockLabel(scheduledAt) : null;
+  const scheduledMinutes = isScheduled ? toScheduleMinutes(scheduledAt) : null;
   const showManagedView = (hasSentRecord || isScheduled) && !isEditingSent;
   const conditionChipLabel =
     CONDITION_OPTIONS.find((option) => option.id === selectedConditionId)?.label ??
@@ -1225,14 +1230,13 @@ function OwnerNoticeEditor() {
     : attendanceRecord?.sentAt
       ? `${ownerDailyNoticeWriteContent.sentBadgeLabel}: ${attendanceRecord.sentAt}`
       : ownerDailyNoticeWriteContent.sentBadgeLabel;
-  const hasScheduleBanner = scheduleClock != null && !hasSentRecord;
   const managedBody = (
     <>
-      {hasScheduleBanner ? (
+      {isScheduled ? (
         <div className='px-4 py-5'>
           <div className='bg-info-light radius-r3 flex flex-col gap-3 px-4 py-3.5'>
             <div className='flex flex-col gap-0.5'>
-              <p className='body1-bold text-info'>오늘 {scheduleClock}에 보낼 예정이에요</p>
+              {scheduleClock && <p className='body1-bold text-info'>오늘 {scheduleClock}에 보낼 예정이에요</p>}
               <p className='body2-regular text-text-secondary'>{ownerDailyNoticeWriteContent.scheduleBannerHelp}</p>
             </div>
             <div className='flex gap-2'>
@@ -1254,7 +1258,7 @@ function OwnerNoticeEditor() {
           </div>
         </div>
       ) : null}
-      <div className={`flex flex-col pb-5 ${hasScheduleBanner ? '' : 'pt-5'}`}>
+      <div className={`flex flex-col pb-5 ${isScheduled ? '' : 'pt-5'}`}>
         <div className='flex items-start gap-3 px-4 py-3'>
           <DogProfileAvatar name={dogName || '강아지'} imageUrl={profileImageUrl} className='size-[52px] border-0' />
           <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
@@ -1330,7 +1334,7 @@ function OwnerNoticeEditor() {
 
       <div className='relative flex min-h-0 flex-1 flex-col overflow-hidden'>
         {showManagedView ? (
-          attendanceRecord?.status === 'SENT' && attendanceRecord.id && userId ? (
+          hasSentRecord && attendanceRecord?.id && userId ? (
             <OwnerComments
               pinInput
               userId={userId}
@@ -1345,7 +1349,7 @@ function OwnerNoticeEditor() {
                 {managedBody}
                 <section aria-label='댓글' className='border-line-100 flex flex-col gap-[18px] border-t-8 px-4 py-5'>
                   <h2 className='body2-bold text-text-primary'>댓글</h2>
-                  <div className='flex flex-col items-center gap-1 px-4 text-center'>
+                  <div className='flex flex-col items-center gap-1 px-4 py-5 text-center'>
                     <p className='body1-bold text-text-primary'>아직 남긴 댓글이 없어요</p>
                     <p className='body2-regular text-primitive-neutral-500'>첫 댓글을 남겨보세요.</p>
                   </div>
@@ -1591,7 +1595,7 @@ function OwnerNoticeEditor() {
                               });
                             }}
                           >
-                            <Icon icon='Close' className='size-4' />
+                            <Image src='/images/notice-snack-delete.svg' alt='' width={18} height={18} unoptimized />
                           </button>
                         </div>
                       ))}

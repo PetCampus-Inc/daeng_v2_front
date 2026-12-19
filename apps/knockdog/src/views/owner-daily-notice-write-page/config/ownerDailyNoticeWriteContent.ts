@@ -75,7 +75,7 @@ export const ownerDailyNoticeWriteContent = Object.freeze({
   loadTemplateConfirmYesLabel: '불러오기',
   unsavedExitTitle: '저장하지 않고 나갈까요?',
   unsavedExitDescription: '작성한 내용이 저장되지 않아요.',
-  unsavedExitCancelLabel: '머무르기',
+  unsavedExitCancelLabel: '닫기',
   unsavedExitConfirmLabel: '나가기',
   expiredTitle: '작성 가능한 시간이 지났어요',
   expiredDescription: '지난 알림장은 원생 프로필에서 확인할 수 있어요.',

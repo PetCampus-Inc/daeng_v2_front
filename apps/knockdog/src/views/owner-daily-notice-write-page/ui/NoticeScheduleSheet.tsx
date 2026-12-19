@@ -66,6 +66,7 @@ function NoticeScheduleSheet({
       return;
     }
     setWheelParts(toClockParts(selectedMinutes ?? clampScheduleMinutes(nowMinutes, nowMinutes)));
+    if (!isCustom) setSelectedMinutes(null);
     setIsWheelOpen(true);
   };
 
@@ -73,9 +74,11 @@ function NoticeScheduleSheet({
     <BottomSheet.Root open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <BottomSheet.Portal>
         <BottomSheet.Overlay />
-        <BottomSheet.Body className='gap-4 px-0 pb-[max(var(--safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px))]'>
-          <BottomSheet.Handle />
-          <div className='flex items-center justify-between px-4 pb-6'>
+        <BottomSheet.Body className='px-0 pb-[max(var(--safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px))]'>
+          <div className='flex h-8 items-start pt-3'>
+            <BottomSheet.Handle className='bg-fill-secondary-400! my-0 h-1! w-9! opacity-100!' />
+          </div>
+          <div className='mb-4 flex h-14 items-center justify-between px-4'>
             <BottomSheet.Title className='h2-extrabold text-text-primary'>{title}</BottomSheet.Title>
             <button type='button' aria-label='닫기' className='text-text-primary' onClick={onClose}>
               <Icon icon='Close' className='size-6' />
@@ -89,6 +92,7 @@ function NoticeScheduleSheet({
                   <button
                     key={minutes}
                     type='button'
+                    aria-pressed={isSelected}
                     className={cn(
                       'radius-r2 flex h-10 items-center justify-center border px-2.5',
                       isSelected
@@ -106,6 +110,7 @@ function NoticeScheduleSheet({
               })}
               <button
                 type='button'
+                aria-pressed={isWheelOpen || isCustom}
                 className={cn(
                   'radius-r2 flex h-10 items-center justify-center border px-2.5',
                   isWheelOpen || isCustom

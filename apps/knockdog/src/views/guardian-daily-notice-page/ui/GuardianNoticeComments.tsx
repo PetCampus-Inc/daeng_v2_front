@@ -112,14 +112,10 @@ export const GuardianNoticeComments = ({
           ) : query.isPending && !pinInput ? (
             <p role='status'>댓글을 불러오는 중이에요.</p>
           ) : !comments.length ? (
-            owner ? (
-              <div className='flex flex-col items-center gap-1 px-4 text-center'>
-                <p className='body1-bold text-text-primary'>아직 남긴 댓글이 없어요</p>
-                <p className='body2-regular text-primitive-neutral-500'>첫 댓글을 남겨보세요.</p>
-              </div>
-            ) : (
-              <p className='body2-regular text-text-tertiary py-5 text-center'>아직 댓글이 없어요.</p>
-            )
+            <div className='flex flex-col items-center gap-1 px-4 py-5 text-center'>
+              <p className='body1-bold text-text-primary'>아직 남긴 댓글이 없어요</p>
+              <p className='body2-regular text-primitive-neutral-500'>첫 댓글을 남겨보세요.</p>
+            </div>
           ) : null}
           {comments.map((comment) => (
             <article
