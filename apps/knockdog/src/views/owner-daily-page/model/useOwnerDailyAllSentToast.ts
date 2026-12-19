@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { OWNER_DAILY_ALL_SENT_TOAST } from '@views/owner-daily-page/config/ownerDailyContent';
 
 import { STORAGE_KEYS } from '@shared/constants/storage';
+import { getKstDateKey } from '@shared/lib/calendar-date';
 import { safeLocalStorage } from '@shared/lib/storage';
 import { toast } from '@shared/ui/toast';
 
@@ -10,9 +11,12 @@ import { toast } from '@shared/ui/toast';
 const useOwnerDailyAllSentToast = () => {
   useEffect(() => {
     const showIfNeeded = () => {
-      if (safeLocalStorage.get(STORAGE_KEYS.OWNER_DAILY_ALL_SENT_TOAST) !== '1') return;
+      const sentDate = safeLocalStorage.get(STORAGE_KEYS.OWNER_DAILY_ALL_SENT_TOAST);
+      if (sentDate == null) return;
 
       safeLocalStorage.remove(STORAGE_KEYS.OWNER_DAILY_ALL_SENT_TOAST);
+      if (sentDate !== getKstDateKey(new Date())) return;
+
       toast({
         type: 'success',
         shape: 'rounded',

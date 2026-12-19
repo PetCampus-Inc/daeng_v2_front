@@ -194,7 +194,7 @@ function SaveTabs({
     return <CompareMode bookmarks={comparisonBookmarks} onCloseClick={handleExitCompareMode} />;
   }
 
-  if (compareOnly) {
+  if (compareOnly && !historyRequested) {
     if (isLoading || addAddressMutation.isPending || (isPreparingCompare && !hasBookmarkError)) {
       return <DelayedLoadingSpinner isLoading layout='content' />;
     }
