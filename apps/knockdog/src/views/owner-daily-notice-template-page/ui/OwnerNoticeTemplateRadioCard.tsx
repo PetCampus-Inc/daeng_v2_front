@@ -12,7 +12,7 @@ interface OwnerNoticeTemplateRadioCardProps {
 
 function OwnerNoticeTemplateRadioCard({ template, onPreview }: OwnerNoticeTemplateRadioCardProps) {
   return (
-    <div className='border-line-200 flex items-start gap-3 border-b px-4 py-5 last:border-b-0'>
+    <div className='border-line-200 flex items-start gap-3 border-b px-4 pt-5 pb-2 last:border-b-0'>
       <label htmlFor={template.id} className='flex min-h-20 min-w-0 flex-1 cursor-pointer items-start gap-3'>
         <span className='flex shrink-0 items-center p-[3px] [&>div]:space-x-0'>
           <RadioGroupItem value={template.id} id={template.id} />
