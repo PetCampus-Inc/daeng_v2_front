@@ -75,7 +75,7 @@ function TemplateContentTextarea({
           spellCheck={false}
           className='touch-manipulation !h-auto min-h-0 w-full flex-1 resize-none overflow-y-auto overscroll-contain'
         />
-        <p className='body2-regular text-text-caption shrink-0'>
+        <p className='body2-regular text-text-caption w-full shrink-0 text-right'>
           {value.length}/{maxLength}
         </p>
       </Textarea>

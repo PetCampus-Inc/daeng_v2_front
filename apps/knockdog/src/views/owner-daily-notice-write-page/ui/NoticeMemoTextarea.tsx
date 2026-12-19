@@ -49,7 +49,7 @@ function NoticeMemoTextarea({
         className={cn('h-auto overflow-hidden', readOnly && 'text-text-secondary')}
       />
       {!readOnly ? (
-        <p className='body2-regular shrink-0'>
+        <p className='body2-regular w-full shrink-0 text-right'>
           <span className='text-text-accent'>{value.length}</span>
           <span className='text-text-caption'>/{maxLength}</span>
         </p>
