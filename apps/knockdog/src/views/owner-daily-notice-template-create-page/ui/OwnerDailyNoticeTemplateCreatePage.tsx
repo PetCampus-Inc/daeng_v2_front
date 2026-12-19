@@ -124,7 +124,7 @@ function OwnerDailyNoticeTemplateCreatePage() {
     const confirmCopy = {
       title: '저장하지 않고 나갈까요?',
       description: '작성한 내용이 저장되지 않아요.',
-      cancelLabel: '머무르기',
+      cancelLabel: '닫기',
       confirmLabel: '나가기',
     };
     openConfirmDialog(confirmCopy).then((result) => {
