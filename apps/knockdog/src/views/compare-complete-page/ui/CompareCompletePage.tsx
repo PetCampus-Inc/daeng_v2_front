@@ -128,7 +128,7 @@ function CompareCompletePage() {
                   <button
                     type='button'
                     className='h3-extrabold text-text-primary flex max-w-full items-center gap-1 text-left'
-                    onClick={() => void push({ pathname: `/kindergarten/${id}` })}
+                    onClick={() => void push({ pathname: `/kindergarten/${id}`, params: { entrySource: 'compare' } })}
                   >
                     <span className='truncate'>{name}</span>
                     <Icon icon='ChevronRight' className='text-text-secondary size-4 shrink-0' />
