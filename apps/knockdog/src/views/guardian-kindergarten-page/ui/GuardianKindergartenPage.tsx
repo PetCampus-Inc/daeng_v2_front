@@ -1,8 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { DIARY_SEGMENT } from '@knockdog/ui';
-import { OwnerVerificationEntry, useOwnerRole } from '@features/role-conversion';
 import { useSearchParams } from 'next/navigation';
 
 import { useGuardianKindergartenHome } from '@views/guardian-kindergarten-page/model/useGuardianKindergartenHome';
@@ -10,7 +8,6 @@ import { useGuardianSelectedPet } from '@views/guardian-kindergarten-page/model/
 import { DiaryOnboardingProvider } from '@features/diary-onboarding';
 import {
   GuardianDiarySegmentProvider,
-  useGuardianDiarySegment,
   resolveDefaultDiarySegment,
 } from '@views/guardian-kindergarten-page/model/guardianDiarySegment';
 import { useGuardianApplicationsQuery } from '@entities/guardian-application';
@@ -34,22 +31,6 @@ import { GuardianKindergartenEmptyState } from './GuardianKindergartenEmptyState
 import { GuardianKindergartenHeader } from './GuardianKindergartenHeader';
 import { GuardianKindergartenNoPetState } from './GuardianKindergartenNoPetState';
 import { GuardianKindergartenPendingState } from './GuardianKindergartenPendingState';
-
-const UnlinkedGuardianHome = () => {
-  const { segment } = useGuardianDiarySegment();
-  const { isOwner, isResolved } = useOwnerRole();
-  const showBanner = segment === DIARY_SEGMENT.diary && !isOwner && isResolved;
-  return (
-    <div className={showBanner ? 'flex min-h-0 flex-1 flex-col [--floating-banner-offset:112px]' : 'contents'}>
-      <GuardianKindergartenEmptyState />
-      {showBanner && (
-        <div className='web:bottom-[calc(var(--bottom-bar-height)+20px)] webview:bottom-5 fixed inset-x-0 z-50 mx-auto w-full max-w-120 px-4'>
-          <OwnerVerificationEntry requiresLogin={false} variant='banner' />
-        </div>
-      )}
-    </div>
-  );
-};
 
 export function GuardianKindergartenPage() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -241,7 +222,7 @@ export function GuardianKindergartenPage() {
             ) : showPending ? (
               <GuardianKindergartenPendingState kindergarten={linkedKindergarten} />
             ) : (
-              <UnlinkedGuardianHome />
+              <GuardianKindergartenEmptyState />
             )}
           </div>
         </div>
