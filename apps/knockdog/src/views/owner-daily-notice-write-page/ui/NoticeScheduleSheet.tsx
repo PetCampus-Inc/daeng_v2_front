@@ -66,6 +66,7 @@ function NoticeScheduleSheet({
       return;
     }
     setWheelParts(toClockParts(selectedMinutes ?? clampScheduleMinutes(nowMinutes, nowMinutes)));
+    if (!isCustom) setSelectedMinutes(null);
     setIsWheelOpen(true);
   };
 
@@ -89,6 +90,7 @@ function NoticeScheduleSheet({
                   <button
                     key={minutes}
                     type='button'
+                    aria-pressed={isSelected}
                     className={cn(
                       'radius-r2 flex h-10 items-center justify-center border px-2.5',
                       isSelected
@@ -106,6 +108,7 @@ function NoticeScheduleSheet({
               })}
               <button
                 type='button'
+                aria-pressed={isWheelOpen || isCustom}
                 className={cn(
                   'radius-r2 flex h-10 items-center justify-center border px-2.5',
                   isWheelOpen || isCustom
