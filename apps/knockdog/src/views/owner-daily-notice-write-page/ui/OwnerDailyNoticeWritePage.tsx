@@ -78,6 +78,8 @@ import { DogProfileAvatar } from '@shared/ui/dog-profile-avatar';
 import { ActionLoadingOverlay } from '@shared/ui/loading-spinner';
 import { toast } from '@shared/ui/toast';
 
+import { resolveNoticeSchedule } from '../lib/resolveNoticeSchedule';
+
 interface NoticeDraft {
   selectedConditionId: AttendanceRecordCondition | null;
   snack: string;
@@ -353,7 +355,8 @@ function OwnerNoticeEditor() {
   }, [noticeId]);
 
   const hasSentRecord = attendanceRecord?.status === 'SENT';
-  const isScheduled = attendanceRecord?.status === 'SCHEDULED';
+  const currentTodayItem = todayAttendance?.items.find((item) => item.petId === noticeId);
+  const { isScheduled, scheduledAt } = resolveNoticeSchedule(attendanceRecord, currentTodayItem);
   const isReadOnly = hasSentRecord && !isEditingSent;
   const canDraftSave = !hasSentRecord && !isScheduled;
   const isEditMode = hasSentRecord && isEditingSent;
@@ -431,7 +434,6 @@ function OwnerNoticeEditor() {
   }
 
   const dogName = pet?.name ?? student?.dogName ?? '';
-  const currentTodayItem = (todayAttendance?.items ?? []).find((item) => item.petId === noticeId);
   const guardianName =
     currentTodayItem?.guardianName || student?.guardianName?.trim() || petGuardian?.name?.trim() || '';
   const profileImageUrl = pet?.profileImageUrl ?? student?.profileImageUrl ?? undefined;
@@ -907,7 +909,7 @@ function OwnerNoticeEditor() {
       replace({ pathname: route.owner.daily.notice.write.root.replace('[id]', petId) });
     };
     if (isScheduled && hasUnsavedChanges && hasAnyContent) {
-      const minutes = toScheduleMinutes(attendanceRecord?.scheduledAt);
+      const minutes = toScheduleMinutes(scheduledAt);
       if (minutes == null) return;
       try {
         await reserveMutation.mutateAsync({ payload: buildPayload(), scheduledTime: toScheduleTime(minutes) });
@@ -1207,8 +1209,8 @@ function OwnerNoticeEditor() {
   );
   const savedSnackNames = snackItems.map((item) => item.name);
   const showCustomSnack = isCustomSnack || (snack.trim().length > 0 && !savedSnackNames.includes(snack.trim()));
-  const scheduleClock = isScheduled ? toScheduleClockLabel(attendanceRecord?.scheduledAt) : null;
-  const scheduledMinutes = isScheduled ? toScheduleMinutes(attendanceRecord?.scheduledAt) : null;
+  const scheduleClock = isScheduled ? toScheduleClockLabel(scheduledAt) : null;
+  const scheduledMinutes = isScheduled ? toScheduleMinutes(scheduledAt) : null;
   const showManagedView = (hasSentRecord || isScheduled) && !isEditingSent;
   const conditionChipLabel =
     CONDITION_OPTIONS.find((option) => option.id === selectedConditionId)?.label ??
