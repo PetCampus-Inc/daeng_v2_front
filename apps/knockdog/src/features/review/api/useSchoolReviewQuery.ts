@@ -43,6 +43,7 @@ function toKnockdogReview(review: SchoolReview): KnockdogReview {
     isHelpful: review.helpedByMe,
     isMine: review.mine,
     reportedByMe: review.reportedByMe,
+    myReportStatus: review.myReportStatus,
   };
 }
 

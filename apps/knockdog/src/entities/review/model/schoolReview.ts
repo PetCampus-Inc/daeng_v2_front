@@ -2,6 +2,8 @@ import { resolvePublicImageSrc } from '@shared/lib';
 
 type SchoolReviewSort = 'LATEST' | 'RATING_HIGH' | 'RATING_LOW' | 'HELPFUL';
 
+type ReviewReportStatus = 'RECEIVED' | 'NO_ACTION';
+
 interface SchoolReviewItemDto {
   id?: number | null;
   schoolId?: number | string | null;
@@ -17,6 +19,7 @@ interface SchoolReviewItemDto {
   helpfulCount?: number | null;
   helpedByMe?: boolean | null;
   reportedByMe?: boolean | null;
+  myReportStatus?: ReviewReportStatus | null;
   mine?: boolean | null;
   isCurrentlyAttending?: boolean | null;
 }
@@ -43,6 +46,7 @@ interface SchoolReview {
   helpfulCount: number;
   helpedByMe: boolean;
   reportedByMe: boolean;
+  myReportStatus: ReviewReportStatus | null;
   mine: boolean;
   isCurrentlyAttending: boolean | null;
 }
@@ -201,6 +205,7 @@ function toSchoolReview(dto: SchoolReviewItemDto): SchoolReview | null {
     helpfulCount: toCount(dto.helpfulCount),
     helpedByMe: dto.helpedByMe === true,
     reportedByMe: dto.reportedByMe === true,
+    myReportStatus: dto.myReportStatus ?? null,
     mine: dto.mine === true,
     isCurrentlyAttending: dto.isCurrentlyAttending ?? null,
   };

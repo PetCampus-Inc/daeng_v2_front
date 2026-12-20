@@ -218,8 +218,8 @@ function KnockdogReviewCard({ review, onHelpfulToggle, onEdit, onDelete, onRepor
   const [isOverflowing, setIsOverflowing] = useState(false);
   const showExpandButton = isOverflowing || isExpanded;
   const isHelpfulActive = !review.isMine && review.isHelpful;
-  /** 내가 신고했고 아직 검토 중인 리뷰는 흐리게 가린다. (위반이 아니면 서버가 신고 표시를 풀어 정상 노출) */
-  const isUnderReview = !review.isMine && review.reportedByMe === true;
+  /** 내가 신고했고 아직 검토 중인 리뷰는 흐리게 가린다. 위반 아님(NO_ACTION)으로 처리되면 reportedByMe가 true여도 정상 노출한다. */
+  const isUnderReview = !review.isMine && review.reportedByMe === true && review.myReportStatus !== 'NO_ACTION';
 
   useLayoutEffect(() => {
     const element = contentRef.current;
