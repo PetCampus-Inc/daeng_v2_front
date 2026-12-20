@@ -77,7 +77,6 @@ function getTooltipSteps(pathname: string, db: DemoDb): TourTooltipStep[] {
 
   if (pathname === '/owner/daily' && tasks.notice === 'todo') {
     return [
-      { key: 'check-in', selector: '[data-tour="check-in"]', message: '강아지가 등원했어요!', placement: 'top' },
       {
         key: 'write-record',
         selector: '[data-tour="write-record"]',
