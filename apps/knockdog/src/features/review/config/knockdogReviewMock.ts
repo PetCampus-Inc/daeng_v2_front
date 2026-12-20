@@ -9,6 +9,7 @@ interface KnockdogReview {
   isHelpful: boolean;
   isMine: boolean;
   reportedByMe?: boolean;
+  myReportStatus?: 'RECEIVED' | 'NO_ACTION' | null;
 }
 
 type KnockdogReviewSort = 'latest' | 'ratingDesc' | 'ratingAsc' | 'helpful';
