@@ -20,6 +20,7 @@ type NotificationInboxDestination =
   | { kind: 'guardianReservationDetail'; petId: string; reservationId: string }
   | { kind: 'guardianTicketDetail'; petId: string; ticketId: string }
   | { kind: 'guardianConnectionHistory' }
+  | { kind: 'petProfileEdit'; petId: string }
   | { kind: 'ownerExpiringMembers' }
   | { kind: 'ownerDailyLate' }
   | { kind: 'ownerDailyAttendanceList'; date?: string }
@@ -188,6 +189,10 @@ const resolveNotificationInboxDestination = (
 
   if (isTargetUnavailable) {
     return { kind: 'unavailable' };
+  }
+
+  if (type === 'PET_PHOTO_REMOVED_BY_OPERATOR') {
+    return petId ? { kind: 'petProfileEdit', petId } : { kind: 'unavailable' };
   }
 
   if (OWNER_MEMBER_APPROVAL_TYPES.has(type)) {

@@ -164,6 +164,9 @@ const useNotificationInboxDeepLink = () => {
         applyGuardianViewForPath(route.kindergarten.connectionHistory.root);
         void push({ pathname: route.kindergarten.connectionHistory.root });
         return;
+      case 'petProfileEdit':
+        void push({ pathname: '/mypage/pet-edit', query: { petId: destination.petId } });
+        return;
       case 'ownerDailyLate':
         applyGuardianViewForPath(route.owner.daily.root);
         void navigateToTab('/owner/daily', {

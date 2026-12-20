@@ -37,6 +37,25 @@ const createItem = (type: string, payload?: Record<string, unknown>): Notificati
 describe('승인 대기 진입점을 신청 탭으로 변경', () => {
   beforeEach(() => push.mockClear());
 
+  it('프로필 사진 내림 알림은 해당 강아지의 프로필 편집 화면을 연다', () => {
+    const { result } = renderHook(() => useNotificationInboxDeepLink());
+
+    result.current.openNotification(createItem('PET_PHOTO_REMOVED_BY_OPERATOR', { petId: 4 }));
+
+    expect(push).toHaveBeenCalledWith({
+      pathname: '/mypage/pet-edit',
+      query: { petId: '4' },
+    });
+  });
+
+  it('프로필 사진 내림 알림에 유효한 강아지 ID가 없으면 이동하지 않는다', () => {
+    const { result } = renderHook(() => useNotificationInboxDeepLink());
+
+    result.current.openNotification(createItem('PET_PHOTO_REMOVED_BY_OPERATOR'));
+
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it('보호자 연결 신청·신청 취소 알림을 누르면 구성원 화면의 `신청` 탭이 열린다', () => {
     const { result } = renderHook(() => useNotificationInboxDeepLink());
 
