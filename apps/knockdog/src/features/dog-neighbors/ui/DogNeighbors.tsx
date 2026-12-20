@@ -43,6 +43,7 @@ const LOAD_ERROR_TITLE = '멍이웃을 불러오지 못했어요';
 const LOAD_ERROR_DESCRIPTION = '네트워크 연결을 확인하고 다시 시도해 주세요.';
 const NEIGHBOR_TOAST_CLASS = 'mx-4 w-[calc(100%-2rem)] [&>div]:gap-1';
 const DAY_MS = 86_400_000;
+const MAP_REFETCH_MS = 30_000;
 const KOREA_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 type Sheet = 'write' | 'mine' | 'received';
@@ -74,6 +75,7 @@ const DogNeighbors = () => {
     queryFn: () => getNeighbors(radius),
     enabled: !!userId && hasRadius && !!entry.data?.exposed,
     placeholderData: (previous) => previous,
+    refetchInterval: MAP_REFETCH_MS,
   });
   const received = useQuery({
     queryKey: receivedKey,
