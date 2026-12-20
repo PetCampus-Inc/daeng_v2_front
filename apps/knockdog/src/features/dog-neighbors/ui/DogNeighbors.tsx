@@ -43,7 +43,7 @@ const LOAD_ERROR_TITLE = '멍이웃을 불러오지 못했어요';
 const LOAD_ERROR_DESCRIPTION = '네트워크 연결을 확인하고 다시 시도해 주세요.';
 const NEIGHBOR_TOAST_CLASS = 'mx-4 w-[calc(100%-2rem)] [&>div]:gap-1';
 const DAY_MS = 86_400_000;
-const MAP_REFETCH_MS = 30_000;
+const NEIGHBOR_REFRESH_MS = 15_000;
 const KOREA_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 type Sheet = 'write' | 'mine' | 'received';
@@ -75,7 +75,9 @@ const DogNeighbors = () => {
     queryFn: () => getNeighbors(radius),
     enabled: !!userId && hasRadius && !!entry.data?.exposed,
     placeholderData: (previous) => previous,
-    refetchInterval: MAP_REFETCH_MS,
+    staleTime: 0,
+    refetchOnWindowFocus: () => !lock.current,
+    refetchInterval: () => (lock.current ? false : NEIGHBOR_REFRESH_MS),
   });
   const received = useQuery({
     queryKey: receivedKey,
@@ -84,8 +86,8 @@ const DogNeighbors = () => {
   });
   const data = query.data;
   const own = data?.myPin;
-  const hasLoadError = entry.isError || query.isError;
-  const loadError = entry.error ?? query.error;
+  const hasLoadError = entry.isError || query.isLoadingError;
+  const loadError = entry.error ?? (query.isLoadingError ? query.error : null);
   const refetchLoadError = entry.isError ? entry.refetch : query.refetch;
   const [nativeFallbackError, setNativeFallbackError] = useState<unknown>(null);
   const usesNativeDialog = isNativeWebView();
@@ -221,6 +223,7 @@ const DogNeighbors = () => {
     lock.current = true;
     setIsPending(true);
     try {
+      await client.cancelQueries({ queryKey: neighborKeys.maps(userId) });
       await action();
     } catch (error) {
       if (!onError?.(error)) toast({ title: REQUEST_FAILED_MESSAGE, className: NEIGHBOR_TOAST_CLASS });
