@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { SegmentedControl, SegmentedControlItem, Switch } from '@knockdog/ui';
+import { cn } from '@knockdog/ui/lib';
 
 import type { NeighborMap, NeighborPin, Radius } from '../api/neighbors';
 import { NeighborPhoto } from './NeighborSheet';
 
+import { BottomSheet } from '@shared/ui/bottom-sheet';
+
+const COLLAPSED_HEIGHT = 126;
+// 펼쳤을 때 늘어나는 핸들 높이 4px과 핸들·목록 여백 16px씩을 포함한다.
+const EXPANDED_SPACING = 36;
 const RADII = [1, 2, 3] as const;
 const NEIGHBOR_PRIVACY = '멍이웃에는 동 단위의 대략적인 위치만 보여요';
 
@@ -64,150 +70,219 @@ const NeighborRoster = ({
   onReport,
 }: NeighborRosterProps) => {
   const [menuId, setMenuId] = useState<number | null>(null);
-  const pointerStart = useRef<number | null>(null);
-  const hasDragged = useRef(false);
-  const rosterRef = useRef<HTMLElement>(null);
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
+  const [list, setList] = useState<HTMLDivElement | null>(null);
+  const [listHeight, setListHeight] = useState(0);
+  const [isMoving, setIsMoving] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<number>(0);
+  const expandedHeight = COLLAPSED_HEIGHT + (list && listHeight > 0 ? listHeight + EXPANDED_SPACING : 0);
+  const snapPoints = expandedHeight > COLLAPSED_HEIGHT ? [COLLAPSED_HEIGHT, expandedHeight] : [COLLAPSED_HEIGHT];
 
   useEffect(() => {
-    const roster = rosterRef.current;
-    if (!roster) return;
-    const observer = new ResizeObserver(() => onHeightChange(roster.offsetHeight));
-    observer.observe(roster);
+    if (!list) return;
+    const observer = new ResizeObserver(() => setListHeight(list.offsetHeight));
+    observer.observe(list);
     return () => observer.disconnect();
-  }, [onHeightChange]);
+  }, [list]);
+
+  useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
+
+  const reportHeight = () => {
+    const body = bodyRef.current;
+    if (!container || !body) return;
+    onHeightChange(Math.round(container.getBoundingClientRect().bottom - body.getBoundingClientRect().top));
+  };
+
+  const trackTransition = () => {
+    cancelAnimationFrame(frameRef.current);
+    const update = () => {
+      reportHeight();
+      if (bodyRef.current?.getAnimations().some((animation) => animation.playState === 'running')) {
+        frameRef.current = requestAnimationFrame(update);
+      } else {
+        setIsMoving(false);
+      }
+    };
+    frameRef.current = requestAnimationFrame(update);
+  };
 
   return (
-    <section
-      ref={rosterRef}
-      aria-label='주변 멍이웃'
-      className='bg-bg-0 absolute inset-x-0 bottom-0 z-10 max-h-[70%] rounded-t-[20px] pb-[38px] shadow-[0_-4px_16px_rgb(0_0_0/10%)]'
-    >
-      <button
-        type='button'
-        aria-label={isExpanded ? '주변 멍이웃 접기' : '주변 멍이웃 펼치기'}
-        aria-expanded={isExpanded}
-        className='flex h-7 w-full touch-none justify-center pt-2 aria-expanded:mb-4 aria-expanded:h-8 aria-expanded:pt-3'
-        onPointerDown={(event) => {
-          pointerStart.current = event.clientY;
-          hasDragged.current = false;
-          event.currentTarget.setPointerCapture(event.pointerId);
-        }}
-        onPointerUp={(event) => {
-          if (pointerStart.current === null) return;
-          const distance = event.clientY - pointerStart.current;
-          pointerStart.current = null;
-          if (Math.abs(distance) < 20) return;
-          hasDragged.current = true;
-          onExpandedChange(distance < 0);
-        }}
-        onClick={() => {
-          if (!hasDragged.current) onExpandedChange(!isExpanded);
-          hasDragged.current = false;
-        }}
-      >
-        <span className='bg-primitive-neutral-300 h-1 w-10 rounded-full' />
-      </button>
-      <div className='flex h-[60px] items-center justify-between gap-2 pr-5 pl-6'>
-        <h2 className='h3-extrabold whitespace-nowrap'>
-          멍이웃 <span>{isLoading ? '-' : (data?.neighborCount ?? '-')}</span>마리
-        </h2>
-        <SegmentedControl
-          aria-label='멍이웃 반경'
-          className='w-auto gap-0.5 p-0.5'
-          value={String(radius)}
-          onValueChange={(value) => {
-            const nextRadius = RADII.find((item) => String(item) === value);
-            if (nextRadius) onRadiusChange(nextRadius);
+    <div ref={setContainer} className='[container-type:size] pointer-events-none absolute inset-0 z-10 overflow-hidden'>
+      {container && (
+        <BottomSheet.Root
+          defaultOpen
+          dismissible={false}
+          modal={false}
+          handleOnly
+          container={container}
+          snapPoints={snapPoints}
+          activeSnapPoint={isExpanded ? expandedHeight : COLLAPSED_HEIGHT}
+          setActiveSnapPoint={(point) => {
+            setMenuId(null);
+            onExpandedChange(point !== COLLAPSED_HEIGHT && point === expandedHeight);
           }}
+          onDrag={() => {
+            setIsMoving(true);
+            reportHeight();
+          }}
+          onRelease={trackTransition}
         >
-          {RADII.map((option) => (
-            <SegmentedControlItem
-              key={option}
-              value={String(option)}
-              className='min-h-7 min-w-0 px-1.5 tracking-[-0.14px]!'
+          <BottomSheet.Body
+            ref={bodyRef}
+            data-neighbor-roster=''
+            aria-describedby={undefined}
+            className='bg-bg-0 pointer-events-auto absolute inset-x-0 z-10 h-full max-h-none max-w-none rounded-t-[20px] shadow-[0_-4px_16px_rgb(0_0_0/10%)]'
+            onTransitionRun={trackTransition}
+            onTransitionEnd={reportHeight}
+            onPointerDownOutside={() => setMenuId(null)}
+          >
+            <BottomSheet.Title className='sr-only'>주변 멍이웃</BottomSheet.Title>
+            <BottomSheet.Handle
+              className={cn(
+                'm-0! w-full! touch-none! bg-transparent! opacity-100! motion-safe:transition-[height,margin] motion-safe:duration-500 motion-safe:ease-[cubic-bezier(0.32,0.72,0,1)]',
+                isExpanded ? 'mb-4! h-8!' : 'h-7!'
+              )}
+              onClick={() => {
+                if (!isMoving && snapPoints.length > 1) {
+                  onExpandedChange(!isExpanded);
+                }
+              }}
             >
-              {option}km
-            </SegmentedControlItem>
-          ))}
-        </SegmentedControl>
-      </div>
-      {isExpanded && data && (
-        <div className='mt-4 grid max-h-[min(360px,45dvh)] gap-4 overflow-y-auto px-4'>
-          <NeighborProfile pin={data.myPin} neighborhood={data.neighborhoodName} radius={radius} onHide={onHide} />
-          {!isLoading && data.neighbors.length > 0 && (
-            <div>
-              {data.neighbors.map((pin) => (
-                <div key={pin.neighborId} className='relative flex items-center gap-3 py-3'>
-                  <NeighborPhoto src={pin.pet.profileImage} />
-                  <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                    <p className='body1-bold flex items-center gap-1 break-words'>
-                      {pin.pet.name}
-                      {pin.virtual && (
-                        <span className='bg-fill-secondary-100 text-text-tertiary caption1-regular radius-r1 shrink-0 px-1 leading-[18px]!'>
-                          똑독 친구
-                        </span>
-                      )}
-                    </p>
-                    {pin.pet.ageYears !== null && (
-                      <p className='caption1-regular text-text-tertiary leading-[18px]!'>{pin.pet.ageYears}살</p>
-                    )}
-                  </div>
-                  <button
-                    type='button'
-                    aria-label={`${pin.pet.name} 더보기`}
-                    aria-expanded={menuId === pin.neighborId}
-                    className='relative grid size-6 shrink-0 place-items-center before:absolute before:-inset-2 before:content-[""]'
-                    onClick={() => setMenuId(menuId === pin.neighborId ? null : pin.neighborId)}
+              <span
+                className={cn(
+                  'bg-primitive-neutral-300 absolute left-1/2 h-1 w-10 -translate-x-1/2 rounded-full motion-safe:transition-[top] motion-safe:duration-500 motion-safe:ease-[cubic-bezier(0.32,0.72,0,1)]',
+                  isExpanded ? 'top-3' : 'top-2'
+                )}
+              />
+            </BottomSheet.Handle>
+            <button
+              type='button'
+              aria-label={isExpanded ? '주변 멍이웃 접기' : '주변 멍이웃 펼치기'}
+              aria-expanded={isExpanded}
+              disabled={snapPoints.length < 2}
+              className='sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-4'
+              onClick={() => onExpandedChange(!isExpanded)}
+            >
+              {isExpanded ? '접기' : '펼치기'}
+            </button>
+            <div className='flex h-[60px] items-center justify-between gap-2 pr-5 pl-6'>
+              <h2 className='h3-extrabold whitespace-nowrap'>
+                멍이웃 <span>{isLoading ? '-' : (data?.neighborCount ?? '-')}</span>
+                마리
+              </h2>
+              <SegmentedControl
+                aria-label='멍이웃 반경'
+                className='w-auto gap-0.5 p-0.5'
+                value={String(radius)}
+                onValueChange={(value) => {
+                  const nextRadius = RADII.find((item) => String(item) === value);
+                  if (nextRadius) onRadiusChange(nextRadius);
+                }}
+              >
+                {RADII.map((option) => (
+                  <SegmentedControlItem
+                    key={option}
+                    value={String(option)}
+                    className='min-h-7 min-w-0 px-1.5 tracking-[-0.14px]!'
                   >
-                    <Image src='/images/dog-neighbors-more.svg' alt='' width={24} height={24} unoptimized />
-                  </button>
-                  {menuId === pin.neighborId && (
-                    <>
-                      <button
-                        type='button'
-                        aria-label='더보기 닫기'
-                        className='fixed inset-0 z-10 cursor-default'
-                        onClick={() => setMenuId(null)}
-                      />
-                      <div className='bg-bg-0 border-line-200 radius-r2 body2-semibold absolute top-1/2 right-0 z-20 grid w-[120px] gap-4 border p-3'>
-                        {!pin.virtual && (
-                          <button
-                            type='button'
-                            className='text-left'
-                            onClick={() => {
-                              setMenuId(null);
-                              onReport(pin);
-                            }}
-                          >
-                            신고하기
-                          </button>
-                        )}
+                    {option}km
+                  </SegmentedControlItem>
+                ))}
+              </SegmentedControl>
+            </div>
+            {data && (
+              <div
+                ref={setList}
+                inert={!isExpanded}
+                style={{
+                  visibility: isExpanded || isMoving ? 'visible' : 'hidden',
+                }}
+                className='mt-4 grid max-h-[min(360px,45dvh,max(0px,calc(70cqh-162px)))] gap-4 overflow-y-auto px-4'
+              >
+                <NeighborProfile
+                  pin={data.myPin}
+                  neighborhood={data.neighborhoodName}
+                  radius={radius}
+                  onHide={onHide}
+                />
+                {!isLoading && data.neighbors.length > 0 && (
+                  <div>
+                    {data.neighbors.map((pin) => (
+                      <div key={pin.neighborId} className='relative flex items-center gap-3 py-3'>
+                        <NeighborPhoto src={pin.pet.profileImage} />
+                        <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                          <p className='body1-bold flex items-center gap-1 break-words'>
+                            {pin.pet.name}
+                            {pin.virtual && (
+                              <span className='bg-fill-secondary-100 text-text-tertiary caption1-regular radius-r1 shrink-0 px-1 leading-[18px]!'>
+                                똑독 친구
+                              </span>
+                            )}
+                          </p>
+                          {pin.pet.ageYears !== null && (
+                            <p className='caption1-regular text-text-tertiary leading-[18px]!'>{pin.pet.ageYears}살</p>
+                          )}
+                        </div>
                         <button
                           type='button'
-                          className='text-error text-left'
-                          onClick={() => {
-                            setMenuId(null);
-                            onBlock(pin);
-                          }}
+                          aria-label={`${pin.pet.name} 더보기`}
+                          aria-expanded={menuId === pin.neighborId}
+                          className='relative grid size-6 shrink-0 place-items-center before:absolute before:-inset-2 before:content-[""]'
+                          onClick={() => setMenuId(menuId === pin.neighborId ? null : pin.neighborId)}
                         >
-                          차단하기
+                          <Image src='/images/dog-neighbors-more.svg' alt='' width={24} height={24} unoptimized />
                         </button>
+                        {isExpanded && menuId === pin.neighborId && (
+                          <>
+                            <button
+                              type='button'
+                              aria-label='더보기 닫기'
+                              className='fixed inset-0 z-10 cursor-default'
+                              onClick={() => setMenuId(null)}
+                            />
+                            <div className='bg-bg-0 border-line-200 radius-r2 body2-semibold absolute top-1/2 right-0 z-20 grid w-[120px] gap-4 border p-3'>
+                              {!pin.virtual && (
+                                <button
+                                  type='button'
+                                  className='text-left'
+                                  onClick={() => {
+                                    setMenuId(null);
+                                    onReport(pin);
+                                  }}
+                                >
+                                  신고하기
+                                </button>
+                              )}
+                              <button
+                                type='button'
+                                className='text-error text-left'
+                                onClick={() => {
+                                  setMenuId(null);
+                                  onBlock(pin);
+                                }}
+                              >
+                                차단하기
+                              </button>
+                            </div>
+                          </>
+                        )}
                       </div>
-                    </>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-          <p
-            className='text-text-tertiary py-4 text-center text-xs leading-[17px] tracking-[-0.12px]'
-            style={{ fontFamily: '"Noto Sans KR", var(--font-suit)' }}
-          >
-            {NEIGHBOR_PRIVACY}
-          </p>
-        </div>
+                    ))}
+                  </div>
+                )}
+                <p
+                  className='text-text-tertiary py-4 text-center text-xs leading-[17px] tracking-[-0.12px]'
+                  style={{ fontFamily: '"Noto Sans KR", var(--font-suit)' }}
+                >
+                  {NEIGHBOR_PRIVACY}
+                </p>
+              </div>
+            )}
+          </BottomSheet.Body>
+        </BottomSheet.Root>
       )}
-    </section>
+    </div>
   );
 };
 
