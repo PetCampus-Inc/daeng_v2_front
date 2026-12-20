@@ -7,11 +7,12 @@ import { useOpenExternalLink } from '@shared/lib/bridge';
 interface ExternalLinksCardProps {
   homepageUrl?: string | null;
   instagramUrl?: string | null;
+  youtubeUrl?: string | null;
   blogUrl?: string | null;
 }
 
 interface ChannelConfig {
-  id: 'homepage' | 'instagram' | 'blog';
+  id: 'homepage' | 'instagram' | 'youtube' | 'blog';
   label: string;
   url: string;
 }
@@ -20,12 +21,13 @@ interface ChannelConfig {
  * 웹사이트·SNS 섹션. 등록된(유효한) 링크만 칩으로 보여 주고, 하나도 없으면 섹션을 숨긴다.
  * 칩을 누르면 기존처럼 openExternalLink로 연다.
  */
-const ExternalLinksCard = ({ homepageUrl, instagramUrl, blogUrl }: ExternalLinksCardProps) => {
+const ExternalLinksCard = ({ homepageUrl, instagramUrl, youtubeUrl, blogUrl }: ExternalLinksCardProps) => {
   const openExternalLink = useOpenExternalLink();
 
   const channelCandidates: ChannelConfig[] = [
     { id: 'homepage', label: '홈페이지', url: homepageUrl ?? '' },
     { id: 'instagram', label: '인스타그램', url: instagramUrl ?? '' },
+    { id: 'youtube', label: '유튜브', url: youtubeUrl ?? '' },
     { id: 'blog', label: '블로그', url: blogUrl ?? '' },
   ];
   const channels = channelCandidates.filter((channel) => isValidExternalLinkUrl(channel.url));

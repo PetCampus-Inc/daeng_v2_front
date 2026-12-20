@@ -36,6 +36,7 @@ function BasicSection({ kindergartenId }: BasicSectionProps) {
     coord,
     homepageUrl,
     instagramUrl,
+    youtubeUrl,
     blogUrl,
   } = kindergartenBasic || {};
 
@@ -56,7 +57,12 @@ function BasicSection({ kindergartenId }: BasicSectionProps) {
       {/* 위치 */}
       {roadAddress && <LocationSection address={roadAddress} coord={coord} />}
       {/* 웹사이트 · SNS — 유효 URL 없으면 섹션 미노출 */}
-      <ExternalLinksCard homepageUrl={homepageUrl} instagramUrl={instagramUrl} blogUrl={blogUrl} />
+      <ExternalLinksCard
+        homepageUrl={homepageUrl}
+        instagramUrl={instagramUrl}
+        youtubeUrl={youtubeUrl}
+        blogUrl={blogUrl}
+      />
       {/* 최종 정보 업데이트 */}
       <div className='flex items-center justify-between'>
         <div className='gap-x0_5 flex flex-col'>
