@@ -33,7 +33,7 @@ const ownerKindergartenNewsContent = {
     bannerText: '공지로 등록하고 소식 알림을 보낼 수 있어요!',
     unsavedExitTitle: '저장하지 않고 나갈까요?',
     unsavedExitDescription: '작성한 내용이 저장되지 않아요.',
-    unsavedExitCancelLabel: '머무르기',
+    unsavedExitCancelLabel: '닫기',
     unsavedExitConfirmLabel: '나가기',
     submitSuccessToast: {
       nativeTitle: '새로운 소식을 등록했어요',
