@@ -43,8 +43,8 @@ function TermsConsentHost() {
       aria-label={requiredTermsConsentContent.header}
       className='z-modal bg-bg-0 fixed inset-0 flex flex-col outline-none'
     >
-      <header className='flex h-14 shrink-0 items-center justify-center pt-[env(safe-area-inset-top)]'>
-        <h1 className='body1-bold text-text-primary'>{requiredTermsConsentContent.header}</h1>
+      <header className='border-line-100 pl-x6 pr-x4 mt-[env(safe-area-inset-top)] flex h-[66px] shrink-0 items-center border-b'>
+        <h1 className='h2-extrabold text-text-primary text-left'>{requiredTermsConsentContent.header}</h1>
       </header>
 
       <div className='flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-6'>
