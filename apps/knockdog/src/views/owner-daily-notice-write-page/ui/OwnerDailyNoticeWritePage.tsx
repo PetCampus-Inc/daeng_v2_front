@@ -291,7 +291,8 @@ function OwnerNoticeEditor() {
   const isEditQuery = searchParams.get('mode') === 'edit';
   const [noticeWriteDate] = useState(() => createNoticeWriteDateFromQuery(searchParams.get('date')));
   const isExpired = searchParams.get('expired') === 'true' || isPastNoticeWriteDate(noticeWriteDate.dateKey);
-  const { pushForResult, replace, reset } = useStackNavigation();
+  const isFromAttendanceList = searchParams.get('from') === 'attendance-list';
+  const { back, pushForResult, replace, reset } = useStackNavigation();
   const queryClient = useQueryClient();
   const userId = useUserStore((state) => state.user?.userId);
   const { draftMutation, sendMutation, reserveMutation, cancelScheduleMutation } = useAttendanceRecordMutation();
@@ -481,22 +482,16 @@ function OwnerNoticeEditor() {
   };
   draftRef.current = currentDraft;
 
-  const returnToOwnerDailyTodayAttendance = useCallback(async () => {
-    // Stack/Tab WebView sessionStorage 분리 → localStorage로 Tab과 공유
-    safeLocalStorage.set(STORAGE_KEYS.OWNER_DAILY_TAB, 'today-attendance');
-    safeSessionStorage.set(STORAGE_KEYS.OWNER_DAILY_TAB, 'today-attendance');
-    const query = { tab: 'today-attendance' };
-
-    // navigateToTab만 하면 발송 후 Stack reset으로 Tabs가 remount된 뒤
-    // reset으로 Tabs(OwnerDaily)+query를 명시함.
-    await reset(route.owner.daily.root, query);
-  }, [reset]);
-
   const goToAttendanceList = useCallback(async () => {
     safeLocalStorage.set(STORAGE_KEYS.OWNER_DAILY_TAB, 'attendance-list');
     safeSessionStorage.set(STORAGE_KEYS.OWNER_DAILY_TAB, 'attendance-list');
     await reset(route.owner.daily.root, { tab: 'attendance-list' });
   }, [reset]);
+
+  const returnToAttendanceList = useCallback(async () => {
+    if (isFromAttendanceList && (await back().catch(() => false))) return;
+    await goToAttendanceList();
+  }, [back, goToAttendanceList, isFromAttendanceList]);
 
   const openFollowUp = async (requestId: number, kind: 'sent' | 'scheduled', timeLabel?: string) => {
     // 체험 중에는 이어쓰기 안내 대신 체험의 `다음` 안내가 뜬다.
@@ -534,8 +529,8 @@ function OwnerNoticeEditor() {
   };
 
   const openExpiredDialog = useCallback(() => {
-    openExpiredNoticeDialog(returnToOwnerDailyTodayAttendance);
-  }, [returnToOwnerDailyTodayAttendance]);
+    openExpiredNoticeDialog(goToAttendanceList);
+  }, [goToAttendanceList]);
 
   const applyDraft = (draft: NoticeDraft, options?: { asPersisted?: boolean }) => {
     setSelectedConditionId(draft.selectedConditionId);
@@ -553,13 +548,13 @@ function OwnerNoticeEditor() {
     if (isSubmitting) return;
 
     if (isReadOnly || (isScheduled && !isEditingSent)) {
-      void goToAttendanceList();
+      void returnToAttendanceList();
       return;
     }
 
     const hasUnsavedChanges = !areNoticeDraftsEqual(draftRef.current, persistedDraftRef.current);
     if (!hasUnsavedChanges) {
-      returnToOwnerDailyTodayAttendance();
+      void returnToAttendanceList();
       return;
     }
 
@@ -576,7 +571,7 @@ function OwnerNoticeEditor() {
       if (result.status !== 'unavailable') {
         isExitDialogOpenRef.current = false;
         if (result.status === 'resolved' && result.action === 'confirm') {
-          returnToOwnerDailyTodayAttendance();
+          void returnToAttendanceList();
         }
         return;
       }
@@ -592,12 +587,12 @@ function OwnerNoticeEditor() {
           onConfirm={() => {
             isExitDialogOpenRef.current = false;
             close();
-            returnToOwnerDailyTodayAttendance();
+            void returnToAttendanceList();
           }}
         />
       ));
     });
-  }, [goToAttendanceList, isEditingSent, isReadOnly, isScheduled, isSubmitting, returnToOwnerDailyTodayAttendance]);
+  }, [isEditingSent, isReadOnly, isScheduled, isSubmitting, returnToAttendanceList]);
 
   useNativeBackHandler(handleBackClick);
 

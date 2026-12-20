@@ -188,6 +188,7 @@ describe('하원 처리와 알림장 이동', () => {
 
     expect(pushMock).toHaveBeenCalledWith({
       pathname: route.owner.daily.notice.write.root.replace('[id]', String(pet.petId)),
+      query: { from: 'attendance-list' },
     });
   });
 
@@ -205,6 +206,7 @@ describe('하원 처리와 알림장 이동', () => {
 
     expect(pushMock).toHaveBeenCalledWith({
       pathname: route.owner.daily.notice.write.root.replace('[id]', String(pet.petId)),
+      query: { from: 'attendance-list' },
     });
   });
 });
