@@ -27,13 +27,26 @@ vi.mock('@entities/user', async () => {
   };
 });
 vi.mock('@shared/lib/bridge', () => ({ useBridge: () => ({ request: () => Promise.resolve() }) }));
-vi.mock('@shared/ui/toast', () => ({ toast: () => {} }));
+const toastMock = vi.hoisted(() => vi.fn());
+vi.mock('@shared/ui/toast', () => ({ toast: toastMock }));
 
 import { useOptionalConsentToggles } from './useOptionalConsentToggles';
 import { useRecordingSupportStore } from './useRecordingSupportStore';
 
 describe('선택 동의 토글', () => {
   afterEach(cleanup);
+
+  test('선택 동의가 저장되면 하단에 체크 아이콘이 있는 성공 토스트를 표시한다', () => {
+    useRecordingSupportStore.setState({ supported: true });
+    const mutate = vi.fn();
+    mutation.current = { mutate, isPending: false, variables: undefined };
+    const { result } = renderHook(() => useOptionalConsentToggles());
+
+    result.current[0]?.onChange(true);
+    expect(toastMock).not.toHaveBeenCalled();
+    mutate.mock.calls[0]?.[1].onSuccess();
+    expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({ type: 'success', position: 'bottom' }));
+  });
 
   test('다른 항목의 저장이 진행 중이어도 토글을 잠근다(같은 항목의 요청이 겹치지 않게)', () => {
     useRecordingSupportStore.setState({ supported: true });

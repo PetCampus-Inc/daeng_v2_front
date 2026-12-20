@@ -32,7 +32,7 @@ const optional = { type: 'ANALYTICS_CONSENT', title: '분석 이용 동의', leg
 function setConsent(overrides: Record<string, unknown> = {}) {
   consent.current = {
     isOpen: true,
-    screen: { type: 'A', optionalItems: [optional] },
+    screen: { optionalItems: [optional] },
     checkState: {
       required: { TERMS_OF_SERVICE: false, PRIVACY_POLICY: false, AGE_OVER_14: false },
       optional: {},
@@ -54,7 +54,7 @@ describe('약관 동의 화면', () => {
   afterEach(cleanup);
 
   test('선택 항목이 없으면 "동의하지 않아도" 안내를 숨긴다', () => {
-    setConsent({ screen: { type: 'A', optionalItems: [] } });
+    setConsent({ screen: { optionalItems: [] } });
     render(<TermsConsentHost />);
     expect(screen.queryByText(requiredTermsConsentContent.notice)).toBeNull();
   });
@@ -62,6 +62,22 @@ describe('약관 동의 화면', () => {
   test('선택 항목이 있으면 안내를 보여 준다', () => {
     render(<TermsConsentHost />);
     expect(screen.getByText(requiredTermsConsentContent.notice)).toBeTruthy();
+  });
+
+  test('선택 항목만 체크하면 제출할 수 없고 필수 항목만 체크하면 제출할 수 있다', () => {
+    const setChecks = (required: boolean) => setConsent({
+      checkState: {
+        required: { TERMS_OF_SERVICE: required, PRIVACY_POLICY: required, AGE_OVER_14: required },
+        optional: { ANALYTICS_CONSENT: !required },
+      },
+    });
+    setChecks(false);
+    const { rerender } = render(<TermsConsentHost />);
+    const submit = screen.getByRole('button', { name: requiredTermsConsentContent.submitLabel }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    setChecks(true);
+    rerender(<TermsConsentHost />);
+    expect(submit.disabled).toBe(false);
   });
 
   test('제출 중에는 전체·개별 체크를 잠근다', () => {

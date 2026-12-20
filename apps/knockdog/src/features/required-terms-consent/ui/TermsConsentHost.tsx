@@ -3,7 +3,6 @@
 import { ActionButton, Icon } from '@knockdog/ui';
 
 import { OPTIONAL_CONSENT_CONFIG } from '@entities/user';
-import { useStackNavigation } from '@shared/lib/bridge';
 
 import { requiredTermsConsentContent } from '../config/requiredTermsConsentContent';
 import { useSyncRequiredTermsOverlay } from '../lib/useSyncRequiredTermsOverlay';
@@ -12,11 +11,11 @@ import { useModalFocus } from '../lib/useModalFocus';
 import { useTermsConsent } from '../model/useTermsConsent';
 import { TermsItemCheckControl, TermsMasterCheckControl } from './TermsCheckControl';
 
-/** 약관 동의 전체 화면. A: 필수(+선택) 약관, B: 선택 항목만. 뒤로가기가 없고 탭 화면 위에 덮인다. */
+/** 신규·기존 회원 공통 약관 동의 화면. 뒤로가기가 없고 탭 화면 위에 덮인다. */
 function TermsConsentHost() {
-  const { push } = useStackNavigation();
   const {
     isOpen,
+    openTermsDetail,
     screen,
     checkState,
     legalDocumentIds,
@@ -34,8 +33,6 @@ function TermsConsentHost() {
 
   if (!isOpen || !screen) return null;
 
-  const isScreenA = screen.type === 'A';
-  const { screenB } = requiredTermsConsentContent;
 
   return (
     <div
@@ -46,16 +43,15 @@ function TermsConsentHost() {
       aria-label={requiredTermsConsentContent.header}
       className='z-modal bg-bg-0 fixed inset-0 flex flex-col outline-none'
     >
-      <header className='flex h-14 shrink-0 items-center justify-center pt-[env(safe-area-inset-top)]'>
-        <h1 className='body1-bold text-text-primary'>{requiredTermsConsentContent.header}</h1>
+      <header className='border-line-100 pl-x6 pr-x4 mt-[env(safe-area-inset-top)] flex h-[66px] shrink-0 items-center border-b'>
+        <h1 className='h2-extrabold text-text-primary text-left'>{requiredTermsConsentContent.header}</h1>
       </header>
 
       <div className='flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-6'>
         <div className='flex flex-col gap-2'>
           <h2 className='title2-bold text-text-primary'>
-            {isScreenA ? requiredTermsConsentContent.titleA : screenB.title}
+            {requiredTermsConsentContent.title}
           </h2>
-          {isScreenA ? null : <p className='body2-regular text-text-secondary'>{screenB.description}</p>}
         </div>
 
         <div className='flex flex-col gap-2'>
@@ -73,41 +69,39 @@ function TermsConsentHost() {
           </button>
 
           <div className='flex w-full flex-col'>
-            {isScreenA
-              ? requiredTermsConsentContent.items.map((item) => {
-                  const isChecked = checkState.required[item.id];
-                  const hasDetailUrl = 'detailUrl' in item && Boolean(item.detailUrl);
+            {requiredTermsConsentContent.items.map((item) => {
+              const isChecked = checkState.required[item.id];
+              const hasDetailUrl = 'detailUrl' in item && Boolean(item.detailUrl);
 
-                  return (
-                    <div key={item.id} className='flex items-center gap-2 px-4 py-3'>
-                      <button
-                        type='button'
-                        className='flex min-w-0 flex-1 items-center gap-2 text-left'
-                        aria-pressed={isChecked}
-                        disabled={isSubmitting}
-                        onClick={() => handleRequiredCheckedChange(item.id, !isChecked)}
-                      >
-                        <TermsItemCheckControl checked={isChecked} />
-                        <span className='body2-semibold text-text-secondary min-w-0 flex-1'>{item.label}</span>
-                      </button>
-                      {hasDetailUrl ? (
-                        <button
-                          type='button'
-                          className='text-text-secondary flex size-6 shrink-0 items-center justify-center'
-                          aria-label={`${item.label} 상세 보기`}
-                          onClick={() => {
-                            const versionId =
-                              'legalDocumentKey' in item ? legalDocumentIds?.[item.legalDocumentKey] : undefined;
-                            void push({ pathname: item.detailUrl!, query: versionId != null ? { versionId } : undefined });
-                          }}
-                        >
-                          <Icon icon='ChevronRight' className='size-6' />
-                        </button>
-                      ) : null}
-                    </div>
-                  );
-                })
-              : null}
+              return (
+                <div key={item.id} className='flex items-center gap-2 px-4 py-3'>
+                  <button
+                    type='button'
+                    className='flex min-w-0 flex-1 items-center gap-2 text-left'
+                    aria-pressed={isChecked}
+                    disabled={isSubmitting}
+                    onClick={() => handleRequiredCheckedChange(item.id, !isChecked)}
+                  >
+                    <TermsItemCheckControl checked={isChecked} />
+                    <span className='body2-semibold text-text-secondary min-w-0 flex-1'>{item.label}</span>
+                  </button>
+                  {hasDetailUrl ? (
+                    <button
+                      type='button'
+                      className='text-text-secondary flex size-6 shrink-0 items-center justify-center'
+                      aria-label={`${item.label} 상세 보기`}
+                      onClick={() => {
+                        const versionId =
+                          'legalDocumentKey' in item ? legalDocumentIds?.[item.legalDocumentKey] : undefined;
+                        void openTermsDetail(item.detailUrl!, versionId);
+                      }}
+                    >
+                      <Icon icon='ChevronRight' className='size-6' />
+                    </button>
+                  ) : null}
+                </div>
+              );
+            })}
 
             {screen.optionalItems.map((item) => {
               const isChecked = checkState.optional[item.type] === true;
@@ -130,9 +124,7 @@ function TermsConsentHost() {
                       type='button'
                       className='text-text-secondary flex size-6 shrink-0 items-center justify-center'
                       aria-label={`${item.title} 상세 보기`}
-                      onClick={() =>
-                        void push({ pathname: config.detailPath, query: { versionId: item.legalDocumentId } })
-                      }
+                      onClick={() => void openTermsDetail(config.detailPath, item.legalDocumentId)}
                     >
                       <Icon icon='ChevronRight' className='size-6' />
                     </button>
@@ -143,9 +135,9 @@ function TermsConsentHost() {
           </div>
 
           {/* "동의하지 않아도"는 선택 항목 이야기라, 필수만 보일 때는 숨긴다. */}
-          {isScreenA && screen.optionalItems.length === 0 ? null : (
+          {screen.optionalItems.length === 0 ? null : (
             <p className='body3-regular text-text-tertiary px-4'>
-              {isScreenA ? requiredTermsConsentContent.notice : screenB.footnote}
+              {requiredTermsConsentContent.notice}
             </p>
           )}
         </div>
@@ -157,7 +149,7 @@ function TermsConsentHost() {
           variant='primaryFill'
           size='large'
           className='w-full'
-          disabled={isScreenA ? !canSubmitA(checkState) || isSubmitting || !hasLegalDocumentIds : isSubmitting}
+          disabled={!canSubmitA(checkState) || isSubmitting || !hasLegalDocumentIds}
           onClick={() => void handleSubmit()}
         >
           {requiredTermsConsentContent.submitLabel}

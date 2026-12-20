@@ -3,7 +3,7 @@ import { route } from '@shared/constants/route';
 
 const requiredTermsConsentContent = {
   header: '약관 동의',
-  titleA: '똑독 이용을 위해 약관에 동의해 주세요',
+  title: '똑독 이용을 위해 약관에 동의해 주세요',
   masterLabel: '약관 전체 동의',
   notice: '동의하지 않아도 똑독의 모든 기능을 이용할 수 있어요.',
   submitLabel: '시작하기',
@@ -25,16 +25,10 @@ const requiredTermsConsentContent = {
       label: '[필수] 만 14세 이상입니다',
     },
   ],
-  screenB: {
-    title: '새로운 이용 약관이 추가됐어요',
-    description:
-      '똑독을 더 편하게 고치기 위한 앱 이용 분석 항목이에요. 동의하지 않아도 모든 기능을 그대로 쓸 수 있어요.',
-    footnote: '나중에 마이페이지에서 동의를 철회할 수 있어요.',
-    submitFailed: '동의 설정에 실패했어요. 잠시 후 다시 시도해 주세요.',
-  },
+  optionalSubmitFailed: '동의 설정에 실패했어요. 잠시 후 다시 시도해 주세요.',
 } as const satisfies {
   header: string;
-  titleA: string;
+  title: string;
   masterLabel: string;
   notice: string;
   submitLabel: string;
@@ -44,7 +38,7 @@ const requiredTermsConsentContent = {
     detailUrl?: string;
     legalDocumentKey?: 'TERMS_OF_SERVICE' | 'PRIVACY_POLICY';
   }>;
-  screenB: { title: string; description: string; footnote: string; submitFailed: string };
+  optionalSubmitFailed: string;
 };
 
 type RequiredTermsConsentItemId = UserAgreementTerm;

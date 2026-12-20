@@ -49,10 +49,10 @@ function useOptionalConsentToggles(): OptionalConsentToggle[] {
         {
           onSuccess: () => {
             const enableToast = OPTIONAL_CONSENT_CONFIG[type]?.enableToast;
-            if (next && enableToast) toast({ title: enableToast, type: 'success', shape: 'square', position: 'top' });
+            if (next && enableToast) toast({ title: enableToast, type: 'success', shape: 'rounded', position: 'bottom' });
           },
           onError: () => {
-            toast({ title: SAVE_FAILED_MESSAGE, shape: 'square', position: 'top' });
+            toast({ title: SAVE_FAILED_MESSAGE, shape: 'rounded', position: 'bottom' });
             void refetch();
           },
         }
