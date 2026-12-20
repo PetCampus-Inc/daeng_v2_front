@@ -1,0 +1,44 @@
+name: Sentry Weekly Report
+
+on:
+  schedule:
+    # 매주 월요일 09:00 KST (00:00 UTC)
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'sample 예시 미리보기 / preview 운영 조회 (Discord 발송 없음)'
+        type: choice
+        required: true
+        default: sample
+        options: [sample, preview]
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: .github/sentry
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: node --test
+      - name: Generate weekly report
+        env:
+          REPORT_MODE: ${{ github.event_name == 'schedule' && 'send' || inputs.mode }}
+          JIRA_PROJECT_KEY: ${{ vars.JIRA_PROJECT_KEY }}
+          JIRA_BASE_URL: ${{ inputs.mode != 'sample' && secrets.JIRA_BASE_URL || '' }}
+          JIRA_EMAIL: ${{ inputs.mode != 'sample' && secrets.JIRA_EMAIL || '' }}
+          JIRA_API_TOKEN: ${{ inputs.mode != 'sample' && secrets.JIRA_API_TOKEN || '' }}
+          SENTRY_MONITOR_AUTH_TOKEN: ${{ inputs.mode != 'sample' && secrets.SENTRY_MONITOR_AUTH_TOKEN || '' }}
+          DISCORD_WEEKLY_MONITOR_WEBHOOK_URL: ${{ github.event_name == 'schedule' && secrets.DISCORD_WEEKLY_MONITOR_WEBHOOK_URL || '' }}
+        run: node weeklyReport.mjs "$REPORT_MODE"
