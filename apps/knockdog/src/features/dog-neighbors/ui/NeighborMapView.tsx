@@ -161,16 +161,6 @@ const Pin = ({ pin, isMine, hasKnocked, onBubble, onKnock }: PinProps) => {
         >
           <NeighborPhoto shape='pin' className='bg-bg-0 size-full' src={pin.pet.profileImage} />
         </div>
-        {!isMine && hasPhoto && (
-          <Image
-            src='/images/dog-neighbors-pin-neighbor.svg'
-            alt=''
-            width={11.5964}
-            height={7.48141}
-            unoptimized
-            className='pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 rotate-180'
-          />
-        )}
       </div>
       {!isMine && (
         <span className='absolute top-full mt-1 text-xs leading-[15px] font-bold whitespace-nowrap'>
