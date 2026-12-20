@@ -40,7 +40,7 @@ const SwiperRoot = React.forwardRef<HTMLDivElement, SwiperRootProps>((props, ref
           onPointerUp={gestureApi.handlePointerUp}
           onPointerCancel={gestureApi.handlePointerCancel}
           onLostPointerCapture={gestureApi.handleLostPointerCapture}
-          onPointerLeave={gestureApi.handlePointerCancel}
+          onPointerLeave={gestureApi.handlePointerLeave}
           onClickCapture={gestureApi.handleClickCapture}
         >
           {...api.slides}
