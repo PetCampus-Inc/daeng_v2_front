@@ -59,10 +59,10 @@ const useOwnerHomePage = () => {
       tab: 'attendance-list',
       focusStatus: (ownerHome?.operationStatus.checkedOutCount ?? 0) > 0 ? 'checkedOut' : undefined,
     });
-  /** 알림장을 안 쓴 원생 목록을 연다. 둘러보기는 등원 처리부터 따라 하므로 `등원처리` 탭을 연다. */
+  /** 알림장을 안 쓴 원생 목록을 연다. 둘러보기는 등원처리를 건너뛰고 `등원목록` 전체에서 바로 알림장을 쓴다. */
   const handleNoticebookStatusClick = () =>
     navigateToOwnerDaily(
-      isDemoModeActive() ? { tab: 'attendance-check' } : { tab: 'attendance-list', todayFilter: 'UNSENT_RECORD' }
+      isDemoModeActive() ? { tab: 'attendance-list' } : { tab: 'attendance-list', todayFilter: 'UNSENT_RECORD' }
     );
   const handleConnectionClick = () =>
     push({ pathname: route.owner.members.root, query: { [OWNER_MEMBERS_TAB_QUERY_KEY]: OWNER_MEMBERS_TAB.pending } });
