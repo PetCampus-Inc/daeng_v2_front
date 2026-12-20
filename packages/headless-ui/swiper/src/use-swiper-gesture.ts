@@ -131,6 +131,16 @@ export function useSwiperGesture(
     if (pointerId.current === e.pointerId) resetPointer();
   };
 
+  /**
+   * 포인터가 트랙 밖으로 나가면 대기 중인 터치를 취소한다.
+   * 드래그 중에는 취소하지 않는다. iOS 사파리는 포인터 캡처를 잡는 순간 pointerout을 보내고
+   * React가 이를 onPointerLeave로 바꿔 전달해, 스와이프가 두 번째 이동에서 끊긴다.
+   */
+  const handlePointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isDragging.current) return;
+    handlePointerCancel(e);
+  };
+
   const handleLostPointerCapture = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) handlePointerCancel(e);
   };
@@ -147,6 +157,7 @@ export function useSwiperGesture(
     handlePointerMove,
     handlePointerUp,
     handlePointerCancel,
+    handlePointerLeave,
     handleLostPointerCapture,
     handleClickCapture,
     slideWidth: slideWidthPct,
