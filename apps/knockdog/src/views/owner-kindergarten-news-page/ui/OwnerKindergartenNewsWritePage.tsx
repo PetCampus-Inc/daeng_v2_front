@@ -178,7 +178,7 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
       imageUrls: [],
       sources: [],
       isAnnouncement: false,
-      notifyGuardiansOnUpload: !isEditMode,
+      notifyGuardiansOnUpload: false,
       hydrateKey: null,
     };
   }
