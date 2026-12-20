@@ -6,6 +6,10 @@ import { overlay } from 'overlay-kit';
 
 import { ownerKindergartenNewsContent } from '@views/owner-kindergarten-news-page/config/ownerKindergartenNewsContent';
 import {
+  NEWS_READ_STATUS,
+  getNewsReadStatus,
+} from '@views/owner-kindergarten-news-page/lib/getNewsReadStatus';
+import {
   parseSchoolId,
   postSchoolNewsReminder,
   useSchoolNewsReadersQuery,
@@ -61,12 +65,17 @@ function OwnerKindergartenNewsReadReactionSheet({
   const readers = readersQuery.data;
   const guardianTotalCount = readers?.totalGuardianCount ?? 0;
   const readCount = readers?.readCount ?? 0;
+  const isAllRead =
+    getNewsReadStatus({ readCount, guardianTotalCount }) ===
+    NEWS_READ_STATUS.allRead;
+  // 모두 읽었으면 '안 읽은 보호자만' 토글은 꺼진 채로 비활성화한다.
+  const isUnreadOnlyActive = showUnreadOnly && !isAllRead;
 
   const visibleReaders = useMemo(() => {
     return (readers?.readers ?? [])
-      .filter((reader) => (showUnreadOnly ? reader.readAt == null : true))
+      .filter((reader) => (isUnreadOnlyActive ? reader.readAt == null : true))
       .sort((a, b) => compareGuardianName(a.guardianName, b.guardianName));
-  }, [readers?.readers, showUnreadOnly]);
+  }, [readers?.readers, isUnreadOnlyActive]);
 
   const handleOpenChange = (open: boolean) => {
     if (!open) close();
@@ -122,17 +131,25 @@ function OwnerKindergartenNewsReadReactionSheet({
           <div className='border-line-200 shrink-0 border-b px-4 pt-4 pb-3'>
             <div className='flex items-center justify-between'>
               <p className='body2-semibold text-text-primary'>
-                {guardianTotalCount}
-                {readReactionSheet.summaryMiddle}{' '}
-                <span className='text-text-accent'>{readCount}</span>
-                {readReactionSheet.summarySuffix}
+                {isAllRead ? (
+                  readReactionSheet.summaryAllRead
+                ) : (
+                  <>
+                    {guardianTotalCount}
+                    {readReactionSheet.summaryMiddle}{' '}
+                    <span className='text-text-accent'>{readCount}</span>
+                    {readReactionSheet.summarySuffix}
+                  </>
+                )}
               </p>
               <div className='flex items-center gap-2'>
                 <span className='label-medium text-text-secondary'>{readReactionSheet.unreadOnlyLabel}</span>
                 <Switch
                   size='sm'
                   aria-label={readReactionSheet.unreadOnlyLabel}
-                  pressed={showUnreadOnly}
+                  pressed={isUnreadOnlyActive}
+                  disabled={isAllRead}
+                  className='data-[disabled]:opacity-40'
                   onPressedChange={setShowUnreadOnly}
                 />
               </div>

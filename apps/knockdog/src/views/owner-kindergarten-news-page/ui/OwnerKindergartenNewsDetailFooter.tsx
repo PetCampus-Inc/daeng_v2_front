@@ -1,8 +1,13 @@
 'use client';
 
 import { Icon } from '@knockdog/ui';
+import { cn } from '@knockdog/ui/lib';
 
 import { ownerKindergartenNewsContent } from '@views/owner-kindergarten-news-page/config/ownerKindergartenNewsContent';
+import {
+  NEWS_READ_STATUS,
+  getNewsReadStatus,
+} from '@views/owner-kindergarten-news-page/lib/getNewsReadStatus';
 
 interface OwnerKindergartenNewsDetailFooterProps {
   readCount: number;
@@ -16,6 +21,12 @@ function OwnerKindergartenNewsDetailFooter({
   onOpenReadReaction,
 }: OwnerKindergartenNewsDetailFooterProps) {
   const { detail } = ownerKindergartenNewsContent;
+  const readStatus = getNewsReadStatus({ readCount, guardianTotalCount });
+
+  // 연결된 보호자가 없으면 읽음 요약 바를 보여 주지 않는다.
+  if (readStatus === NEWS_READ_STATUS.noGuardian) return null;
+
+  const isNoneRead = readStatus === NEWS_READ_STATUS.noneRead;
 
   return (
     <div
@@ -27,12 +38,22 @@ function OwnerKindergartenNewsDetailFooter({
         className='flex min-w-0 flex-1 items-center gap-1 text-left'
         onClick={onOpenReadReaction}
       >
-        <Icon icon='CheckFill' className='text-text-accent size-6 shrink-0' aria-hidden />
+        <Icon
+          icon='CheckFill'
+          className={cn('size-6 shrink-0', isNoneRead ? 'text-primitive-neutral-500' : 'text-text-accent')}
+          aria-hidden
+        />
         <p className='label-semibold text-text-secondary break-keep'>
-          {detail.readStatusPrefix} {guardianTotalCount}
-          {detail.readStatusMiddle}{' '}
-          <span className='text-text-accent'>{readCount}</span>
-          {detail.readStatusSuffix}
+          {isNoneRead ? (
+            detail.readStatusNoneRead
+          ) : (
+            <>
+              {detail.readStatusPrefix} {guardianTotalCount}
+              {detail.readStatusMiddle}{' '}
+              <span className='text-text-accent'>{readCount}</span>
+              {detail.readStatusSuffix}
+            </>
+          )}
         </p>
       </button>
       <button
