@@ -124,12 +124,12 @@ function readApiCode(error: unknown) {
 }
 
 function isOpenNoticeTarget(item: AttendanceCheckinoutTodayItem) {
+  const { hasSentRecord, isScheduled } = resolveNoticeSchedule(null, item);
   return (
     !item.disconnected &&
     (item.status === 'CHECKED_IN' || item.status === 'CHECKED_OUT') &&
-    !item.attendanceRecordSent &&
-    item.attendanceRecordStatus !== 'SENT' &&
-    item.attendanceRecordStatus !== 'SCHEDULED'
+    !hasSentRecord &&
+    !isScheduled
   );
 }
 

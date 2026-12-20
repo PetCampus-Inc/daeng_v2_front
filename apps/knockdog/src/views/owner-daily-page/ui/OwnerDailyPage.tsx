@@ -55,7 +55,6 @@ const CHECK_TAB_CONTENT_CLASS_NAME = 'bg-bg-50 flex-1 pb-(--bottom-bar-height)';
 
 /** 원장 일과 화면. 날짜 이동·등원 현황·`등원처리`/`등원목록` 탭을 조합한다. */
 const OwnerDailyPage = () => {
-  useOwnerDailyAllSentToast();
   const { push } = useStackNavigation();
   const userId = useUserStore((state) => state.user?.userId);
   const { data: hasUnreadNotification = false } = useHasUnreadNotificationQuery({
@@ -96,6 +95,7 @@ const OwnerDailyPage = () => {
     handleTabChange,
     clearFocusStatus,
   } = useOwnerDailyPage();
+  useOwnerDailyAllSentToast(dayKind === 'today' && selectedTab === 'attendance-list');
   const {
     pendingPetIds,
     handleCheckIn,
