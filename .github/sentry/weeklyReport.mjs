@@ -32,7 +32,14 @@ async function main() {
     }
   }));
   const issues = projects.flatMap(project => project.issues ?? []);
-  if (!isSample) await attachJira(issues);
+  if (!isSample) {
+    await attachJira(issues, process.env, fetch, {
+      canCreate: MODE === 'send',
+      week: weeks.label,
+      organization: CONFIG.organization,
+    });
+  }
+  if (issues.some(issue => issue.hasJiraError)) process.exitCode = 1;
   if (issues.some(issue => issue.jira?.includes('조회 실패'))) process.exitCode = 1;
   const content = formatReport(weeks.label, projects, CONFIG.organization, isSample);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, content + '\n');

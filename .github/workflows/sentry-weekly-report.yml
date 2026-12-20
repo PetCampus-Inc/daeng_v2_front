@@ -16,6 +16,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: sentry-weekly-report-${{ github.event_name }}
+  cancel-in-progress: false
+
 jobs:
   report:
     runs-on: ubuntu-latest
