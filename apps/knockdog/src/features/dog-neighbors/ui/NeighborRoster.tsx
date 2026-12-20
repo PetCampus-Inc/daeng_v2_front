@@ -86,7 +86,7 @@ const NeighborRoster = ({
         type='button'
         aria-label={isExpanded ? '주변 멍이웃 접기' : '주변 멍이웃 펼치기'}
         aria-expanded={isExpanded}
-        className='flex h-7 w-full touch-none justify-center pt-2'
+        className='flex h-7 w-full touch-none justify-center pt-2 aria-expanded:mb-4 aria-expanded:h-8 aria-expanded:pt-3'
         onPointerDown={(event) => {
           pointerStart.current = event.clientY;
           hasDragged.current = false;
@@ -132,70 +132,73 @@ const NeighborRoster = ({
         </SegmentedControl>
       </div>
       {isExpanded && data && (
-        <div className='max-h-[min(360px,45dvh)] overflow-y-auto px-4'>
+        <div className='mt-4 grid max-h-[min(360px,45dvh)] gap-4 overflow-y-auto px-4'>
           <NeighborProfile pin={data.myPin} neighborhood={data.neighborhoodName} radius={radius} onHide={onHide} />
-          {!isLoading &&
-            data.neighbors.map((pin) => (
-              <div key={pin.neighborId} className='relative flex items-center gap-3 py-3'>
-                <NeighborPhoto src={pin.pet.profileImage} />
-                <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                  <p className='body1-bold flex items-center gap-1 break-words'>
-                    {pin.pet.name}
-                    {pin.virtual && (
-                      <span className='bg-fill-secondary-100 text-text-tertiary caption1-regular radius-r1 shrink-0 px-1 leading-[18px]!'>
-                        똑독 친구
-                      </span>
-                    )}
-                  </p>
-                  {pin.pet.ageYears !== null && (
-                    <p className='caption1-regular text-text-tertiary leading-[18px]!'>{pin.pet.ageYears}살</p>
-                  )}
-                </div>
-                <button
-                  type='button'
-                  aria-label={`${pin.pet.name} 더보기`}
-                  aria-expanded={menuId === pin.neighborId}
-                  className='relative grid size-6 shrink-0 place-items-center before:absolute before:-inset-2 before:content-[""]'
-                  onClick={() => setMenuId(menuId === pin.neighborId ? null : pin.neighborId)}
-                >
-                  <Image src='/images/dog-neighbors-more.svg' alt='' width={24} height={24} unoptimized />
-                </button>
-                {menuId === pin.neighborId && (
-                  <>
-                    <button
-                      type='button'
-                      aria-label='더보기 닫기'
-                      className='fixed inset-0 z-10 cursor-default'
-                      onClick={() => setMenuId(null)}
-                    />
-                    <div className='bg-bg-0 border-line-200 radius-r2 body2-semibold absolute top-1/2 right-0 z-20 grid w-[120px] gap-4 border p-3'>
-                      {!pin.virtual && (
-                        <button
-                          type='button'
-                          className='text-left'
-                          onClick={() => {
-                            setMenuId(null);
-                            onReport(pin);
-                          }}
-                        >
-                          신고하기
-                        </button>
+          {!isLoading && data.neighbors.length > 0 && (
+            <div>
+              {data.neighbors.map((pin) => (
+                <div key={pin.neighborId} className='relative flex items-center gap-3 py-3'>
+                  <NeighborPhoto src={pin.pet.profileImage} />
+                  <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                    <p className='body1-bold flex items-center gap-1 break-words'>
+                      {pin.pet.name}
+                      {pin.virtual && (
+                        <span className='bg-fill-secondary-100 text-text-tertiary caption1-regular radius-r1 shrink-0 px-1 leading-[18px]!'>
+                          똑독 친구
+                        </span>
                       )}
+                    </p>
+                    {pin.pet.ageYears !== null && (
+                      <p className='caption1-regular text-text-tertiary leading-[18px]!'>{pin.pet.ageYears}살</p>
+                    )}
+                  </div>
+                  <button
+                    type='button'
+                    aria-label={`${pin.pet.name} 더보기`}
+                    aria-expanded={menuId === pin.neighborId}
+                    className='relative grid size-6 shrink-0 place-items-center before:absolute before:-inset-2 before:content-[""]'
+                    onClick={() => setMenuId(menuId === pin.neighborId ? null : pin.neighborId)}
+                  >
+                    <Image src='/images/dog-neighbors-more.svg' alt='' width={24} height={24} unoptimized />
+                  </button>
+                  {menuId === pin.neighborId && (
+                    <>
                       <button
                         type='button'
-                        className='text-error text-left'
-                        onClick={() => {
-                          setMenuId(null);
-                          onBlock(pin);
-                        }}
-                      >
-                        차단하기
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            ))}
+                        aria-label='더보기 닫기'
+                        className='fixed inset-0 z-10 cursor-default'
+                        onClick={() => setMenuId(null)}
+                      />
+                      <div className='bg-bg-0 border-line-200 radius-r2 body2-semibold absolute top-1/2 right-0 z-20 grid w-[120px] gap-4 border p-3'>
+                        {!pin.virtual && (
+                          <button
+                            type='button'
+                            className='text-left'
+                            onClick={() => {
+                              setMenuId(null);
+                              onReport(pin);
+                            }}
+                          >
+                            신고하기
+                          </button>
+                        )}
+                        <button
+                          type='button'
+                          className='text-error text-left'
+                          onClick={() => {
+                            setMenuId(null);
+                            onBlock(pin);
+                          }}
+                        >
+                          차단하기
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
           <p
             className='text-text-tertiary py-4 text-center text-xs leading-[17px] tracking-[-0.12px]'
             style={{ fontFamily: '"Noto Sans KR", var(--font-suit)' }}
