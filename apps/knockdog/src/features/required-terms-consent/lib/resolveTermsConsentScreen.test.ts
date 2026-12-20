@@ -23,39 +23,34 @@ describe('resolveTermsConsentScreen', () => {
     expect(resolveTermsConsentScreen({ hasAgreedRequiredTerms: false, recordingSupported: null, items: [item()] })).toBeNull();
   });
 
-  it('notAgreed_supported_AWithItem', () => {
+  it('notAgreed_supported_withItem', () => {
     const i = item();
     expect(resolveTermsConsentScreen({ hasAgreedRequiredTerms: false, recordingSupported: true, items: [i] })).toEqual({
-      type: 'A',
       optionalItems: [i],
     });
   });
 
-  it('notAgreed_notSupported_AWithoutOptional', () => {
+  it('notAgreed_notSupported_withoutOptional', () => {
     expect(resolveTermsConsentScreen({ hasAgreedRequiredTerms: false, recordingSupported: false, items: [item()] })).toEqual({
-      type: 'A',
       optionalItems: [],
     });
   });
 
-  it('notAgreed_itemsUndefined_AWithoutOptional', () => {
+  it('notAgreed_itemsUndefined_withoutOptional', () => {
     expect(resolveTermsConsentScreen({ hasAgreedRequiredTerms: false, recordingSupported: true, items: undefined })).toEqual({
-      type: 'A',
       optionalItems: [],
     });
   });
 
-  it('notAgreed_noDocument_AWithoutOptional', () => {
+  it('notAgreed_noDocument_withoutOptional', () => {
     expect(resolveTermsConsentScreen({ hasAgreedRequiredTerms: false, recordingSupported: true, items: [] })).toEqual({
-      type: 'A',
       optionalItems: [],
     });
   });
 
-  it('agreed_pendingItem_B', () => {
+  it('기존회원도 선택 항목 응답이 필요하면 신규회원과 같은 화면을 연다', () => {
     const i = item();
     expect(resolveTermsConsentScreen({ hasAgreedRequiredTerms: true, recordingSupported: true, items: [i] })).toEqual({
-      type: 'B',
       optionalItems: [i],
     });
   });

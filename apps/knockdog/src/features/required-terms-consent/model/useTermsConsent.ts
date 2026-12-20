@@ -83,7 +83,7 @@ function useTermsConsent() {
   const { mutateAsync: submitAgreements } = usePostUserAgreementsMutation();
   const { mutateAsync: putOptionalConsent } = usePutOptionalConsentMutation(userId);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  /** 제출하는 동안 화면 종류와 항목을 붙잡아 둔다(필수 동의가 반영되며 B로 바뀌거나 항목이 줄어 번쩍이지 않게). */
+  /** 제출 중에는 저장 결과가 순차적으로 반영되어도 노출 항목을 유지한다. */
   const [frozenScreen, setFrozenScreen] = useState<TermsConsentScreen>(null);
   const [checkState, setCheckState] = useState<TermsCheckState>(() => initialCheckState([]));
   const previousUserIdRef = useRef(userId);
@@ -113,7 +113,7 @@ function useTermsConsent() {
   });
   const optionalItems = screen?.optionalItems ?? [];
   const screenKey = screen
-    ? `${screen.type}:${documentKey}:${screen.optionalItems.map((item) => `${item.type}@${item.legalDocumentId}`).join(',')}`
+    ? `${documentKey}:${screen.optionalItems.map((item) => `${item.type}@${item.legalDocumentId}`).join(',')}`
     : null;
 
   // 이미 필수 약관에 동의한 상태라 화면이 뜨지 않는 경우, 제출 시점에만
@@ -148,7 +148,7 @@ function useTermsConsent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 키가 바뀔 때만 초기화한다.
   }, [screenKey, userId]);
 
-  const shouldTrackTermsView = isOpen && screen?.type === 'A';
+  const shouldTrackTermsView = isOpen && hasAgreedRequiredTerms === false;
   useEffect(() => {
     if (!shouldTrackTermsView || hasTrackedTermsViewRef.current) return;
     hasTrackedTermsViewRef.current = true;
@@ -156,10 +156,7 @@ function useTermsConsent() {
     trackSignupStep({ flow_id: pending?.flow_id, step: 'terms', phase: 'view' });
   }, [shouldTrackTermsView, userId]);
 
-  const isAllChecked =
-    screen?.type === 'B'
-      ? optionalItems.length > 0 && optionalItems.every((item) => checkState.optional[item.type])
-      : isMasterChecked(checkState);
+  const isAllChecked = isMasterChecked(checkState);
 
   const handleMasterCheckedChange = useCallback(
     (checked: boolean) => setCheckState(setMaster(checked, optionalItems.map((item) => item.type))),
@@ -197,8 +194,8 @@ function useTermsConsent() {
     [checkState.optional, putOptionalConsent]
   );
 
-  const handleSubmitA = useCallback(async () => {
-    if (screen?.type !== 'A' || !canSubmitA(checkState) || isSubmitting) return;
+  const handleSubmit = useCallback(async () => {
+    if (!screen || !canSubmitA(checkState) || isSubmitting) return;
 
     const agreedTerms = requiredTermsConsentContent.items.map((item) => item.id);
     const legalDocumentIds = agreementsStatusQuery.data?.data?.currentLegalDocumentIds;
@@ -212,21 +209,25 @@ function useTermsConsent() {
       return;
     }
 
-    const pending = peekPendingSignUpAnalytics();
-    trackSignupStep({ flow_id: pending?.flow_id, step: 'terms', phase: 'submit' });
+    if (!hasAgreedRequiredTerms) {
+      const pending = peekPendingSignUpAnalytics();
+      trackSignupStep({ flow_id: pending?.flow_id, step: 'terms', phase: 'submit' });
+    }
 
     setFrozenScreen(screen);
     setIsSubmitting(true);
     try {
       await submitAgreements({ agreedTerms, legalDocumentIds });
     } catch (error) {
-      const pendingOnError = peekPendingSignUpAnalytics();
-      trackSignupStep({
-        flow_id: pendingOnError?.flow_id,
-        step: 'terms',
-        phase: 'result',
-        result: 'failed',
-      });
+      if (!hasAgreedRequiredTerms) {
+        const pendingOnError = peekPendingSignUpAnalytics();
+        trackSignupStep({
+          flow_id: pendingOnError?.flow_id,
+          step: 'terms',
+          phase: 'result',
+          result: 'failed',
+        });
+      }
       console.error('[useTermsConsent] 약관 동의 실패:', error);
       toast({
         title: '약관 동의에 실패했어요. 잠시 후 다시 시도해 주세요.',
@@ -238,24 +239,28 @@ function useTermsConsent() {
       return;
     }
 
-    const completed = consumePendingSignUpAnalytics();
     const redirectTo = consumePostSignUpRedirect();
-    trackSignupStep({
-      flow_id: completed?.flow_id,
-      step: 'terms',
-      phase: 'result',
-      result: 'success',
-    });
-    if (completed) {
-      trackSignUp({
-        method: completed.method,
-        signup_source: completed.signup_source,
-        flow_id: completed.flow_id,
+    if (!hasAgreedRequiredTerms) {
+      const completed = consumePendingSignUpAnalytics();
+      trackSignupStep({
+        flow_id: completed?.flow_id,
+        step: 'terms',
+        phase: 'result',
+        result: 'success',
       });
+      if (completed) {
+        trackSignUp({
+          method: completed.method,
+          signup_source: completed.signup_source,
+          flow_id: completed.flow_id,
+        });
+      }
     }
 
-    // 선택 항목 저장이 실패해도 필수 동의는 되돌리지 않는다. 남은 항목은 B 화면에서 다시 묻는다.
-    await submitOptionalItems(screen.optionalItems);
+    const allSucceeded = await submitOptionalItems(screen.optionalItems);
+    if (!allSucceeded) {
+      toast({ title: requiredTermsConsentContent.optionalSubmitFailed, shape: 'square', position: 'top' });
+    }
     setIsSubmitting(false);
     setFrozenScreen(null);
 
@@ -270,25 +275,7 @@ function useTermsConsent() {
         });
       }
     }
-  }, [agreementsStatusQuery, checkState, hasLegalDocumentIds, isSubmitting, reset, screen, submitAgreements, submitOptionalItems]);
-
-  const handleSubmitB = useCallback(async () => {
-    if (screen?.type !== 'B' || isSubmitting) return;
-
-    setFrozenScreen(screen);
-    setIsSubmitting(true);
-    const allSucceeded = await submitOptionalItems(screen.optionalItems);
-    setIsSubmitting(false);
-    setFrozenScreen(null);
-    if (!allSucceeded) {
-      toast({ title: requiredTermsConsentContent.screenB.submitFailed, shape: 'square', position: 'top' });
-    }
-  }, [isSubmitting, screen, submitOptionalItems]);
-
-  const handleSubmit = useCallback(
-    () => (screen?.type === 'B' ? handleSubmitB() : handleSubmitA()),
-    [handleSubmitA, handleSubmitB, screen?.type]
-  );
+  }, [agreementsStatusQuery, checkState, hasAgreedRequiredTerms, hasLegalDocumentIds, isSubmitting, reset, screen, submitAgreements, submitOptionalItems]);
 
   return {
     isOpen,
