@@ -3,7 +3,6 @@
 import { ActionButton, Icon } from '@knockdog/ui';
 
 import { OPTIONAL_CONSENT_CONFIG } from '@entities/user';
-import { useStackNavigation } from '@shared/lib/bridge';
 
 import { requiredTermsConsentContent } from '../config/requiredTermsConsentContent';
 import { useSyncRequiredTermsOverlay } from '../lib/useSyncRequiredTermsOverlay';
@@ -14,9 +13,9 @@ import { TermsItemCheckControl, TermsMasterCheckControl } from './TermsCheckCont
 
 /** 신규·기존 회원 공통 약관 동의 화면. 뒤로가기가 없고 탭 화면 위에 덮인다. */
 function TermsConsentHost() {
-  const { push } = useStackNavigation();
   const {
     isOpen,
+    openTermsDetail,
     screen,
     checkState,
     legalDocumentIds,
@@ -94,7 +93,7 @@ function TermsConsentHost() {
                       onClick={() => {
                         const versionId =
                           'legalDocumentKey' in item ? legalDocumentIds?.[item.legalDocumentKey] : undefined;
-                        void push({ pathname: item.detailUrl!, query: versionId != null ? { versionId } : undefined });
+                        void openTermsDetail(item.detailUrl!, versionId);
                       }}
                     >
                       <Icon icon='ChevronRight' className='size-6' />
@@ -125,9 +124,7 @@ function TermsConsentHost() {
                       type='button'
                       className='text-text-secondary flex size-6 shrink-0 items-center justify-center'
                       aria-label={`${item.title} 상세 보기`}
-                      onClick={() =>
-                        void push({ pathname: config.detailPath, query: { versionId: item.legalDocumentId } })
-                      }
+                      onClick={() => void openTermsDetail(config.detailPath, item.legalDocumentId)}
                     >
                       <Icon icon='ChevronRight' className='size-6' />
                     </button>

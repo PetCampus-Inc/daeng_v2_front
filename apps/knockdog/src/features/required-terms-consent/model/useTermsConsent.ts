@@ -27,6 +27,7 @@ import { requiredTermsConsentContent, type RequiredTermsConsentItemId } from '..
 import { shouldOpenTermsConsent } from '../lib/shouldOpenTermsConsent';
 import { resolveTermsConsentScreen, type TermsConsentScreen } from '../lib/resolveTermsConsentScreen';
 import { canSubmitA, initialCheckState, isMasterChecked, setMaster, type TermsCheckState } from '../lib/termsCheckState';
+import { useTermsDetailNavigation } from '../lib/useTermsDetailNavigation';
 
 declare global {
   interface Window {
@@ -76,6 +77,7 @@ function useTermsConsent() {
   const { reset } = useStackNavigation();
   const userId = useUserStore((state) => state.user?.userId);
   const isNativeTabFocused = useIsNativeTabFocused();
+  const { isViewingDetail, openTermsDetail } = useTermsDetailNavigation();
   const recordingSupported = useRecordingSupportStore((state) => state.supported);
   const isUpdateRequired = useForcedUpdateStore((state) => state.isRequired);
   const agreementsStatusQuery = useUserAgreementsStatusQuery(userId);
@@ -108,7 +110,7 @@ function useTermsConsent() {
     hasScreen: screen !== null,
     userId,
     isSubmitting,
-    isNativeTabFocused,
+    isNativeTabFocused: isNativeTabFocused || isViewingDetail,
     isUpdateRequired,
   });
   const optionalItems = screen?.optionalItems ?? [];
@@ -279,6 +281,7 @@ function useTermsConsent() {
 
   return {
     isOpen,
+    openTermsDetail,
     screen,
     checkState,
     legalDocumentIds: documentIds,
