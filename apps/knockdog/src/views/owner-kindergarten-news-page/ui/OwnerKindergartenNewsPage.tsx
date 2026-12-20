@@ -1,11 +1,13 @@
 'use client';
 
-import { useCallback, Suspense } from 'react';
+import { useCallback, useEffect, useRef, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useQueryState } from 'nuqs';
 
 import { ownerKindergartenNewsContent } from '@views/owner-kindergarten-news-page/config/ownerKindergartenNewsContent';
 import { useOwnerKindergartenNewsSearch } from '@views/owner-kindergarten-news-page/model/useOwnerKindergartenNewsSearch';
 import { useOwnerKindergartenNews } from '@views/owner-kindergarten-news-page/model/useOwnerKindergartenNews';
+import { showOwnerKindergartenNewsDeleteSuccessToast } from '@views/owner-kindergarten-news-page/ui/OwnerKindergartenNewsDeleteDialog';
 import { OwnerKindergartenNewsWriteButton } from '@views/owner-kindergarten-news-page/ui/OwnerKindergartenNewsWriteButton';
 import { OwnerKindergartenNewsEmptyState } from '@views/owner-kindergarten-news-page/ui/OwnerKindergartenNewsEmptyState';
 import { OwnerKindergartenNewsList } from '@views/owner-kindergarten-news-page/ui/OwnerKindergartenNewsList';
@@ -35,7 +37,9 @@ function OwnerKindergartenNewsPageContent() {
   const searchQuery = useOwnerKindergartenNewsSearch(query);
   const { results, hasQuery, hasResults, isSearching } = searchQuery;
   const { navigateToTab } = useTabNavigation();
-  const { push } = useStackNavigation();
+  const { push, getParams } = useStackNavigation();
+  const txId = useSearchParams().get('_txId');
+  const consumedTxIdRef = useRef<string | null>(null);
   const {
     items,
     hasNews,
@@ -49,6 +53,15 @@ function OwnerKindergartenNewsPageContent() {
     refresh,
     refetch,
   } = useOwnerKindergartenNews();
+
+  useEffect(() => {
+    if (!txId || consumedTxIdRef.current === txId) return;
+    consumedTxIdRef.current = txId;
+
+    if (getParams<{ newsDeleted?: boolean }>()?.newsDeleted === true) {
+      showOwnerKindergartenNewsDeleteSuccessToast();
+    }
+  }, [txId, getParams]);
 
   const handleBack = useCallback(() => {
     void navigateToTab('/owner');

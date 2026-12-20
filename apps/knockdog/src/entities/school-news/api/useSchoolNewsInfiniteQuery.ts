@@ -99,7 +99,24 @@ function useDeleteSchoolNews(schoolId?: string | number | null) {
     mutationFn: deleteSchoolNews,
     onSuccess: async (_data, { schoolId, newsId }) => {
       removeNewsItem(String(newsId));
-      queryClient.removeQueries({ queryKey: schoolNewsDetailQueryKey(schoolId, newsId) });
+      const queryCache = queryClient.getQueryCache();
+      const detailQueries = queryCache.findAll({ queryKey: schoolNewsDetailQueryKey(schoolId, newsId) });
+      for (const query of detailQueries) {
+        if (query.getObserversCount() === 0) {
+          queryCache.remove(query);
+          continue;
+        }
+
+        // 화면 이동으로 상세 구독이 끝난 뒤 캐시를 제거한다.
+        const unsubscribe = queryCache.subscribe((event) => {
+          if (event.query !== query) return;
+          if (event.type === 'removed') unsubscribe();
+          if (event.type === 'observerRemoved' && query.getObserversCount() === 0) {
+            unsubscribe();
+            queryCache.remove(query);
+          }
+        });
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: schoolNewsPreviewQueryKey(schoolId) }),
         queryClient.invalidateQueries({ queryKey: [SCHOOL_NEWS_SEARCH_QUERY_KEY, schoolId] }),
