@@ -15,9 +15,11 @@ const OWNER_VERIFICATION_TOOLTIP =
 interface OwnerVerificationEntryProps {
   requiresLogin?: boolean;
   variant?: 'row' | 'banner';
+  /** 체험을 끝낸 계정이 안내 시트 마지막 장에서 체험에 다시 들어가게 한다. */
+  onStartTour?: () => void;
 }
 
-function OwnerVerificationEntry({ requiresLogin = true, variant = 'row' }: OwnerVerificationEntryProps) {
+function OwnerVerificationEntry({ requiresLogin = true, variant = 'row', onStartTour }: OwnerVerificationEntryProps) {
   const { push } = useStackNavigation();
 
   const handleClick = () => {
@@ -34,7 +36,12 @@ function OwnerVerificationEntry({ requiresLogin = true, variant = 'row' }: Owner
 
   const handleOpenOnboarding = () => {
     overlay.open(({ isOpen, close }) => (
-      <OwnerVerificationOnboardingSheet isOpen={isOpen} close={close} requiresLogin={requiresLogin} />
+      <OwnerVerificationOnboardingSheet
+        isOpen={isOpen}
+        close={close}
+        requiresLogin={requiresLogin}
+        onStartTour={onStartTour}
+      />
     ));
   };
 
