@@ -153,7 +153,7 @@ const OwnerDailyPage = () => {
    * 이 화면은 오늘 알림장이 발송됐으면 읽기 전용(발송된 알림장 상세)으로 열린다.
    */
   const handleNoticeClick = ({ petId }: { petId: string }) => {
-    pushOrToastFailure(route.owner.daily.notice.write.root.replace('[id]', petId));
+    pushOrToastFailure(route.owner.daily.notice.write.root.replace('[id]', petId), { from: 'attendance-list' });
   };
 
   /** `설정하기`를 누르면 예약 설정 화면으로 이동한다. */
