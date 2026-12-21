@@ -85,7 +85,10 @@ function toCount(value: number | null | undefined) {
 }
 
 function toImageUrl(value: string | null | undefined) {
-  const resolved = resolvePublicImageSrc(value?.trim());
+  const imageUrl = value?.trim();
+  if (imageUrl?.startsWith('/images/owner-tour/')) return imageUrl;
+
+  const resolved = resolvePublicImageSrc(imageUrl);
   return resolved || null;
 }
 
