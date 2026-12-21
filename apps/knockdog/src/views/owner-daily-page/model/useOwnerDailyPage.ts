@@ -28,6 +28,7 @@ import {
   isSameDay,
   startOfDay,
 } from '@shared/lib/calendar-date';
+import { isDemoModeActive } from '@shared/lib/demo-mode';
 import { safeLocalStorage } from '@shared/lib/storage';
 
 const NOTICE_RETURN_TTL_MS = 60_000;
@@ -42,6 +43,7 @@ const NOW_REFRESH_INTERVAL_MS = 10_000;
  * - 날짜: 주소에 `date`가 없으면 오늘이다. 오늘을 보는 중에 자정이 지나면 새 오늘로 따라간다.
  *   없는 날짜이거나 선택 가능 범위 밖이면 오늘로 본다.
  * - 탭: 주소에 `tab`이 없으면 오늘은 `등원처리`, 지난·미래 날짜는 `등원목록`이 기본이고 날짜를 바꾸면 기본 탭으로 돌아간다.
+ *   둘러보기 중에는 등원처리를 건너뛰므로 오늘도 `등원목록`이 기본이다.
  * - 등원처리 탭의 검색어(`q`)와 `지각` 토글(`lateOnly`): 탭과 날짜를 오가도 유지된다.
  * - 등원목록 필터 칩(`todayFilter`): 칩을 바꾸면 서버 필터로 다시 조회하고, 날짜를 바꾸면 `전체`로 돌아간다.
  * - 등원 가능 시간 미설정: 현황 응답이 미설정이면(`isNotConfigured`) 날짜 이동을 막고 보던 날짜 화면에 `설정하기` 안내를 보여 준다.
@@ -72,7 +74,8 @@ const useOwnerDailyPage = () => {
   const selectedDate = urlDate ?? today;
   const selectedDateKey = formatDateKey(selectedDate);
   const dayKind = getOwnerDailyDayKind(selectedDate, today);
-  const selectedTab: OwnerDailyTab = tabParam ?? (dayKind === 'today' ? 'attendance-check' : 'attendance-list');
+  const defaultTab: OwnerDailyTab = dayKind === 'today' && !isDemoModeActive() ? 'attendance-check' : 'attendance-list';
+  const selectedTab: OwnerDailyTab = tabParam ?? defaultTab;
 
   const hasCandidates = dayKind !== 'past';
   const hasTodayList = dayKind !== 'future';
