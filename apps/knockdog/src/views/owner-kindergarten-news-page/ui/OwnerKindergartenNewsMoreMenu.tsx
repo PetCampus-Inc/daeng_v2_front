@@ -17,10 +17,7 @@ import { useState, type MouseEvent } from 'react';
 import { RemoveScroll } from 'react-remove-scroll';
 
 import { ownerKindergartenNewsContent } from '@views/owner-kindergarten-news-page/config/ownerKindergartenNewsContent';
-import {
-  openOwnerKindergartenNewsDeleteDialog,
-  showOwnerKindergartenNewsDeleteSuccessToast,
-} from '@views/owner-kindergarten-news-page/ui/OwnerKindergartenNewsDeleteDialog';
+import { openOwnerKindergartenNewsDeleteDialog } from '@views/owner-kindergarten-news-page/ui/OwnerKindergartenNewsDeleteDialog';
 import { useNativeBackToClose, useStackNavigation } from '@shared/lib/bridge';
 import { route } from '@shared/constants/route';
 
@@ -29,7 +26,7 @@ interface OwnerKindergartenNewsMoreMenuProps {
   isAnnouncement: boolean;
   isNoticePending: boolean;
   onNoticeClick: () => void;
-  onDelete: (newsId: string) => Promise<boolean>;
+  onDelete: (newsId: string) => Promise<void>;
   onEdited: () => void;
 }
 
@@ -80,9 +77,7 @@ function OwnerKindergartenNewsMoreMenu({
   const handleDeleteClick = (event: MouseEvent) => {
     event.stopPropagation();
     setIsOpen(false);
-    openOwnerKindergartenNewsDeleteDialog(async () => {
-      if (await onDelete(newsId)) showOwnerKindergartenNewsDeleteSuccessToast();
-    });
+    openOwnerKindergartenNewsDeleteDialog(() => onDelete(newsId));
   };
 
   return (

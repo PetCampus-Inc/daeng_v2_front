@@ -161,9 +161,8 @@ function OwnerKindergartenNewsDetailPage() {
 
   const handleDelete = useCallback(
     async (id: string) => {
-      if (!(await deleteNews(id))) return false;
-      await replace({ pathname: route.owner.news.root });
-      return true;
+      if (!(await deleteNews(id))) return;
+      await replace({ pathname: route.owner.news.root, params: { newsDeleted: true } });
     },
     [deleteNews, replace]
   );
