@@ -404,6 +404,7 @@ function OwnerTourLayer() {
           reference={target.reference}
           placement={target.step.placement}
           message={target.step.message}
+          fadeWhenTailLeaves={target.step.fadeWhenTailLeaves}
         />
       ) : null}
       <ConfirmDialog
