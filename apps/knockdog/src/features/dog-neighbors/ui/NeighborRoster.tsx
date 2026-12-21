@@ -138,24 +138,22 @@ const NeighborRoster = ({
             onPointerDownOutside={() => setMenuId(null)}
           >
             <BottomSheet.Title className='sr-only'>주변 멍이웃</BottomSheet.Title>
-            <BottomSheet.Handle
+            {/* 손잡이 영역·막대 값은 KindergartenListSheet와 같다. 펼치면 영역만 4px 늘고 아래 여백 16px이 생긴다 */}
+            <div
               className={cn(
-                'm-0! w-full! touch-none! bg-transparent! opacity-100! motion-safe:transition-[height,margin] motion-safe:duration-500 motion-safe:ease-[cubic-bezier(0.32,0.72,0,1)]',
-                isExpanded ? 'mb-4! h-8!' : 'h-7!'
+                'flex shrink-0 justify-center pt-x3 motion-safe:transition-[height,margin] motion-safe:duration-500 motion-safe:ease-[cubic-bezier(0.32,0.72,0,1)]',
+                isExpanded ? 'mb-4 h-8' : 'h-7'
               )}
-              onClick={() => {
-                if (!isMoving && snapPoints.length > 1) {
-                  onExpandedChange(!isExpanded);
-                }
-              }}
             >
-              <span
-                className={cn(
-                  'bg-primitive-neutral-300 absolute left-1/2 h-1 w-10 -translate-x-1/2 rounded-full motion-safe:transition-[top] motion-safe:duration-500 motion-safe:ease-[cubic-bezier(0.32,0.72,0,1)]',
-                  isExpanded ? 'top-3' : 'top-2'
-                )}
+              <BottomSheet.Handle
+                className='m-0 h-[5px] w-9 touch-none! bg-primitive-neutral-400'
+                onClick={() => {
+                  if (!isMoving && snapPoints.length > 1) {
+                    onExpandedChange(!isExpanded);
+                  }
+                }}
               />
-            </BottomSheet.Handle>
+            </div>
             <button
               type='button'
               aria-label={isExpanded ? '주변 멍이웃 접기' : '주변 멍이웃 펼치기'}
