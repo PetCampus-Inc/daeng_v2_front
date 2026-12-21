@@ -92,15 +92,19 @@ function useSyncRequiredTermsOverlay(isOpenProp: boolean) {
   const [overlayId] = useState(() => Symbol('blocking-overlay'));
   const isUpdateRequired = useForcedUpdateStore((state) => state.isRequired);
   const isOpen = isOpenProp || isUpdateRequired;
-  // 업데이트 창이 떠 있는 채 앱이 돌아오면 네이티브가 탭바를 되살렸을 수 있어 숨김을 다시 요청한다.
+  // 오버레이가 열린 채 탭으로 복귀하면 네이티브에 숨김을 다시 요청한다.
   const [resumeTick, setResumeTick] = useState(0);
 
   useEffect(() => {
-    if (!isUpdateRequired) return;
+    if (!isOpen) return;
     const handleResume = () => setResumeTick((tick) => tick + 1);
     window.addEventListener('appresume', handleResume);
-    return () => window.removeEventListener('appresume', handleResume);
-  }, [isUpdateRequired]);
+    window.addEventListener('knockdog:native-tab-focus', handleResume);
+    return () => {
+      window.removeEventListener('appresume', handleResume);
+      window.removeEventListener('knockdog:native-tab-focus', handleResume);
+    };
+  }, [isOpen]);
 
   const setBlockingOverlayOpen = useRequiredTermsConsentOverlayStore((state) => state.setBlockingOverlayOpen);
 

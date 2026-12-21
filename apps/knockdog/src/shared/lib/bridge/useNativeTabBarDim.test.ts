@@ -67,7 +67,7 @@ describe('useNativeTabBarDim', () => {
 
 describe('useHideNativeTabBar', () => {
   it('hides the tab on open and focus, then restores it on close', () => {
-    const view = renderHook((isOpen) => useHideNativeTabBar(isOpen, { rehideOnTabFocus: true }), {
+    const view = renderHook(useHideNativeTabBar, {
       initialProps: false,
     });
     expect(mocks.request).not.toHaveBeenCalled();

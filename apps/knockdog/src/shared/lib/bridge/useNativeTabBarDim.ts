@@ -41,7 +41,7 @@ interface HideNativeTabBarOptions {
 /**
  * 하단 네이티브 탭바를 숨긴다. 숨김이 풀리면(또는 화면이 사라지면) 다시 보이게 한다.
  */
-const useHideNativeTabBar = (isHidden: boolean, { rehideOnTabFocus = false }: HideNativeTabBarOptions = {}) => {
+const useHideNativeTabBar = (isHidden: boolean, { rehideOnTabFocus = true }: HideNativeTabBarOptions = {}) => {
   const bridge = useBridge();
 
   useEffect(() => {

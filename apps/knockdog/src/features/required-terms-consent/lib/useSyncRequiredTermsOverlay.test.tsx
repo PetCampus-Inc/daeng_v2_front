@@ -56,6 +56,17 @@ describe('탭바 숨김', () => {
     expect(useRequiredTermsConsentOverlayStore.getState().isBlockingOverlayOpen).toBe(true);
   });
 
+  test('약관 화면이 열린 채 탭으로 복귀하면 탭바를 다시 숨긴다', async () => {
+    render(<Terms />);
+    requests.length = 0;
+
+    await act(async () => {
+      window.dispatchEvent(new Event('knockdog:native-tab-focus'));
+    });
+
+    expect(requests.at(-1)?.visible).toBe(false);
+  });
+
   test('마지막 오버레이가 닫히면 탭바를 되살린다', async () => {
     useForcedUpdateStore.setState({ isRequired: true });
     const view = render(<Screen />);
