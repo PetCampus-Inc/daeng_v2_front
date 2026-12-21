@@ -58,7 +58,7 @@ const DogNeighbors = () => {
   const [hasRadius, setHasRadius] = useState(false);
   const [rosterHeight, setRosterHeight] = useState(108);
   const [isExpanded, setIsExpanded] = useState(false);
-  const [sheet, setSheet] = useState<Sheet | null>(() => (searchParams.get('received') === '1' ? 'received' : null));
+  const [sheet, setSheet] = useState<Sheet | null>('received');
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [report, setReport] = useState<NeighborPin | null>(null);
   const [bubbleError, setBubbleError] = useState<string>();
