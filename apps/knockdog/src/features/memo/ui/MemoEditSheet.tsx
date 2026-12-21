@@ -39,7 +39,6 @@ interface MemoEditSheetProps {
 function MemoEditSheet({ isOpen, close, initialContent = '', onSave, onDelete }: MemoEditSheetProps) {
   const [content, setContent] = useState(initialContent);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const isComposingRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const isEditMode = initialContent.length > 0;
   const characterCount = Math.min(countMemoCharacters(content), MEMO_INPUT_MAX_CONTENT_LENGTH);
@@ -65,16 +64,11 @@ function MemoEditSheet({ isOpen, close, initialContent = '', onSave, onDelete }:
   }, [content, isOpen, fitTextareaHeight]);
 
   const handleContentChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
-    // 한글 조합 중에는 글자를 자르지 않고, 조합이 끝나는 순간 100자로 맞춘다
-    if (isComposingRef.current) {
-      setContent(event.target.value);
-      return;
-    }
+    // 조합 중에도 100자를 넘는 글자는 바로 잘라낸다 (조합이 끝날 때까지 두면 그 사이 101자 이상이 쌓여 저장될 수 있다)
     setContent(truncateMemoContent(event.target.value, MEMO_INPUT_MAX_CONTENT_LENGTH));
   };
 
   const handleCompositionEnd = (event: CompositionEvent<HTMLTextAreaElement>) => {
-    isComposingRef.current = false;
     setContent(truncateMemoContent(event.currentTarget.value, MEMO_INPUT_MAX_CONTENT_LENGTH));
   };
 
@@ -122,9 +116,6 @@ function MemoEditSheet({ isOpen, close, initialContent = '', onSave, onDelete }:
               placeholder='이 유치원에 대한 메모를 남겨보세요.'
               className='h-auto min-h-6'
               onChange={handleContentChange}
-              onCompositionStart={() => {
-                isComposingRef.current = true;
-              }}
               onCompositionEnd={handleCompositionEnd}
             />
             <p className='body2-regular text-text-caption text-right'>
