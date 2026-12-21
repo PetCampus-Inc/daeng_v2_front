@@ -47,7 +47,7 @@ const NeighborBubbleSheet = ({ name, isPending, serverError, onChange, onClose, 
       >
         <div
           className={cn(
-            'radius-r3 border-line-200 flex h-[58px] items-center gap-3 border pr-[11px] pl-[15px]',
+            'radius-r3 border-line-200 flex h-[58px] items-center gap-3 border pr-[11px] pl-[15px] group-data-[vaul-keyboard-compact]/neighbor-sheet:h-12',
             error && 'border-error'
           )}
         >
@@ -68,9 +68,11 @@ const NeighborBubbleSheet = ({ name, isPending, serverError, onChange, onClose, 
         <p className={cn('caption1-regular text-text-tertiary mt-2 px-0.5 leading-[18px]!', error && 'text-error')}>
           {error || '말풍선은 24시간 동안 나타나요.'}
         </p>
-        <div className='mt-8 mb-5'>
-          <p className='caption1-semibold text-text-tertiary mb-2 px-0.5 leading-[18px]!'>이런 내용은 어때요?</p>
-          <div className='flex flex-wrap gap-2'>
+        <div className='mt-8 mb-5 group-data-[vaul-keyboard-compact]/neighbor-sheet:mt-2 group-data-[vaul-keyboard-compact]/neighbor-sheet:mb-1'>
+          <p className='caption1-semibold text-text-tertiary mb-2 px-0.5 leading-[18px]! group-data-[vaul-keyboard-compact]/neighbor-sheet:mb-1'>
+            이런 내용은 어때요?
+          </p>
+          <div className='flex flex-wrap gap-2 group-data-[vaul-keyboard-compact]/neighbor-sheet:gap-1.5'>
             {SUGGESTIONS.map((suggestion) => (
               <button
                 key={suggestion}
