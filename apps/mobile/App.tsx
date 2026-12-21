@@ -25,6 +25,7 @@ export default function App() {
   const [appIsReady, setAppIsReady] = useState(false);
   const linking = useLinking();
   const previousRootRouteNameRef = useRef<string | null>(null);
+  const previousTabKeyRef = useRef<string | null>(null);
   const appStateRef = useRef(AppState.currentState);
 
   const kakaoNativeAppKey = process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY || '';
@@ -93,7 +94,10 @@ export default function App() {
 
   const handleNavigationStateChange = useCallback(
     (state: NavigationState | PartialState<NavigationState> | undefined) => {
-      const currentRootRouteName = state?.routes?.[state.index ?? 0]?.name;
+      const currentRootRoute = state?.routes?.[state.index ?? 0];
+      const currentRootRouteName = currentRootRoute?.name;
+      const tabState = currentRootRoute?.state;
+      const currentTabKey = tabState?.routes[tabState.index ?? 0]?.key ?? null;
 
       // Tabs↔Stack 전환 시 홈 exit arm이 남아 다음 back에 토스트 없이 종료되는 것 방지
       if (
@@ -104,12 +108,16 @@ export default function App() {
         clearExitArm();
       }
 
-      // 앱 내부 Stack에서 탭으로 복귀한 경우, 이전 화면이 남긴 GNB 숨김 상태를 복구한다.
-      if (previousRootRouteNameRef.current === 'Stack' && currentRootRouteName === 'Tabs') {
+      // 다른 탭으로 이동하거나 Stack에서 복귀하면 이전 화면의 GNB 상태를 초기화한다.
+      if (
+        currentRootRouteName === 'Tabs' &&
+        (previousRootRouteNameRef.current === 'Stack' || previousTabKeyRef.current !== currentTabKey)
+      ) {
         restoreBottomTabBarIfTabs(state);
       }
 
       previousRootRouteNameRef.current = currentRootRouteName ?? null;
+      previousTabKeyRef.current = currentTabKey;
     },
     [restoreBottomTabBarIfTabs]
   );
@@ -151,7 +159,10 @@ export default function App() {
                 linking={linking}
                 onReady={() => {
                   const state = navigationRef.getRootState();
-                  previousRootRouteNameRef.current = state?.routes?.[state.index ?? 0]?.name ?? null;
+                  const rootRoute = state?.routes?.[state.index ?? 0];
+                  previousRootRouteNameRef.current = rootRoute?.name ?? null;
+                  const tabState = rootRoute?.state;
+                  previousTabKeyRef.current = tabState?.routes[tabState.index ?? 0]?.key ?? null;
                   pushCoordinator.markNavigationReady();
                 }}
                 onStateChange={handleNavigationStateChange}
