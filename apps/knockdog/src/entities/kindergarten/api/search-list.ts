@@ -1,9 +1,7 @@
-import type { FilterOption } from '../config/filter-options';
-import { serializeBounds, serializeFilters, serializeSearchCriteria, type KindergartenSearchCriteria } from '../lib/serialize';
+import { serializeSearchCriteria, type KindergartenSearchCriteria } from '../lib/serialize';
 import type { Aggregation, KindergartenSearchListDto } from '../model/search-list';
 import { api } from '@shared/api';
-import { serializeCoords } from '@shared/lib';
-import type { Bounds, Coord } from '@shared/types';
+import type { Coord } from '@shared/types';
 
 export type SortType = 'DISTANCE' | 'REVIEW';
 
@@ -31,27 +29,15 @@ export function getKindergartenSearchList(params: KindergartenSearchListParams) 
     .json<KindergartenSearchListDto>();
 }
 
-export type KindergartenAggregationParams = {
+export type KindergartenAggregationParams = KindergartenSearchCriteria & {
   refPoint: Coord;
   zoomLevel: number;
-  bounds?: Bounds | null;
-  distance?: number;
-  query?: string;
-  filters?: FilterOption[];
 };
 
 export function getKindergartenAggregation(params: KindergartenAggregationParams) {
-  const serializedBounds = serializeBounds(params.bounds);
-  const serializedFilters = serializeFilters(params.filters);
-  const serializedRefPoint = serializeCoords(params.refPoint);
-
   const searchParams = new URLSearchParams({
-    refPoint: serializedRefPoint,
+    ...serializeSearchCriteria(params),
     zoomLevel: params.zoomLevel.toString(),
-    ...(params.query && { query: params.query.trim() }),
-    ...(serializedBounds && { bounds: serializedBounds }),
-    ...(params.distance && { distance: params.distance.toString() }),
-    ...(serializedFilters && { filters: serializedFilters }),
   });
   return api.get('kindergarten/map-view/aggregation', { searchParams }).json<Aggregation>();
 }

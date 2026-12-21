@@ -78,7 +78,8 @@ function KindergartenMainPageContent() {
   const mapRef = useRef<naver.maps.Map | null>(null);
   const searchParams = useSearchParams();
   const { push } = useStackNavigation();
-  const hasSelectedRegion = !!searchParams.get('region') && !!searchParams.get('query');
+  const regionLabel = searchParams.get('region') ? searchParams.get('query')?.trim() : undefined;
+  const hasSelectedRegion = Boolean(regionLabel);
   const queryClient = useQueryClient();
   const { liveState, committedState, searchState, dispatch } = useSearchMachine();
   const { isOnlyBookmarked, toggleBookmarked } = useDisplayFilterContext();
@@ -290,7 +291,7 @@ function KindergartenMainPageContent() {
       )}
 
       {isSearchResult ? (
-        <SearchHeader query={committedState.query} full={isFullExtended} />
+        <SearchHeader query={regionLabel || committedState.query} full={isFullExtended} />
       ) : (
         !isFullExtended && (
           <div className='absolute inset-x-0 top-0 z-50 pt-(--safe-area-inset-top,0px)'>
