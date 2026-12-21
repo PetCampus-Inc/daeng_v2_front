@@ -44,6 +44,7 @@ import {
 import { useUserStore } from '@entities/user';
 
 import { route } from '@shared/constants/route';
+import { isDemoModeActive } from '@shared/lib/demo-mode';
 import { getCurrentTxId, openConfirmDialog, useNavigationResult, useNativeBackHandler, useStackNavigation } from '@shared/lib/bridge';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
@@ -53,6 +54,8 @@ import { MiniPhotoBox } from '@shared/ui/photo-uploader';
 import { useImagePicker } from '@shared/lib/media';
 import { toast } from '@shared/ui/toast';
 import { Header } from '@widgets/Header';
+
+import { OWNER_TOUR_NEWS_EXAMPLE } from '../config/ownerTourNewsExample';
 
 const TITLE_MAX = ownerKindergartenNewsContent.write.titleMaxLength;
 const MAX_PHOTO_COUNT = ownerKindergartenNewsContent.write.maxPhotoCount;
@@ -260,6 +263,22 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
     if (isHomePending || draftQuery.isLoading || draftQuery.isError) return;
 
     hydratedKeyRef.current = hydrateKey;
+    if (isDemoModeActive()) {
+      const { title, body, imageNames } = OWNER_TOUR_NEWS_EXAMPLE;
+      applyDraft({
+        title,
+        body,
+        images: imageNames.map((originalFilename) => {
+          const url = `/images/owner-tour/${originalFilename}`;
+          return { imageId: null, url, tempKey: url, originalFilename };
+        }),
+        isAnnouncement: false,
+        notifyGuardiansOnUpload: false,
+        modifiedAt: null,
+      });
+      return;
+    }
+
     const draft = draftQuery.data;
     if (!draft) return;
 
