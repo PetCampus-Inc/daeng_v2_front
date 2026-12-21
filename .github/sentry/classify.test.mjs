@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { classifyIssue, resolveWorkaround, scopeFromStats } from './classify.mjs';
+import { classifyIssue, isDataHarmConfirmed, resolveWorkaround, scopeFromStats } from './classify.mjs';
 
 const config = {
   sentry_priority: { P0: 'high', P1: 'medium', P2: 'low' },
@@ -112,4 +112,10 @@ test('개발 환경의 데이터 피해 후보는 P0가 아니다', () => {
 test('우회 설정이 없으면 unknown이고 확인된 항목만 덮어쓴다', () => {
   assert.equal(resolveWorkaround(config, { id: '1', feature: 'album_upload', stage: 'upload' }, null), 'unknown');
   assert.equal(resolveWorkaround(config, { id: '1', feature: 'login', stage: 'screen_init' }, 'unknown'), 'unavailable');
+});
+
+test('데이터 피해 항목에 id가 있으면 해당 이슈만 확인한다', () => {
+  const idConfig = { ...config, confirmed_data_harm: [{ id: '99', feature: 'reservation', stage: 'submit' }] };
+  assert.equal(isDataHarmConfirmed(idConfig, { id: '99', feature: 'login', stage: 'session' }), true);
+  assert.equal(isDataHarmConfirmed(idConfig, { id: '1', feature: 'reservation', stage: 'submit' }), false);
 });

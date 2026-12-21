@@ -72,6 +72,8 @@ describe('owner album upload reporting in the app WebView', () => {
         tags: {
           feature: 'album_upload',
           stage: 's3_upload',
+          user_outcome: 'blocked',
+          workaround: 'unknown',
           user_impact: 'album_action_failed',
           source: 'critical_flow',
         },

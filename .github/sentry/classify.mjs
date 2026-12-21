@@ -45,10 +45,10 @@ function classifyIssue(config, issue) {
 
 function isDataHarmConfirmed(config, issue) {
   return config.confirmed_data_harm.some((entry) => {
-    if (entry.id && String(entry.id) === String(issue.id)) return true;
+    if (entry.id) return String(entry.id) === String(issue.id);
     if (entry.feature && entry.feature !== issue.feature) return false;
     if (entry.stage && entry.stage !== issue.stage) return false;
-    return Boolean(entry.feature || entry.id);
+    return Boolean(entry.feature);
   });
 }
 

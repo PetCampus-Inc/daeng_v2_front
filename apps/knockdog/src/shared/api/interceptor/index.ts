@@ -44,6 +44,9 @@ const logoutInvalidSession = async (
   code: string,
   stage: 'protected_request' | 'refresh'
 ) => {
+  // 사용자 로그아웃 요청의 실패는 logout() finally에서 정리한다. 여기서 다시 호출하면 순환한다.
+  if (LOGOUT_PATH_PATTERN.test(new URL(request.url).pathname)) return;
+
   pendingSessionLogout ??= getLogout()
     .then(async (logout) => {
       if (isStaleOrUnauthenticatedRequest(request)) return;
@@ -158,8 +161,6 @@ const tokenRefreshInterceptor = async (
   response: Response
 ): Promise<Response> => {
   if (response.status !== 401 && response.status !== 400) return response;
-  // 로그아웃 API 실패는 진행 중인 로그아웃의 finally에서 처리한다.
-  if (LOGOUT_PATH_PATTERN.test(new URL(request.url).pathname)) return response;
 
   // 로그아웃 후 남아 있던 탭 WebView의 요청, 또는 새 로그인 전의 요청은
   // 현재 세션과 토큰이 다르다. 이 응답으로 새 세션을 정리하면 안 된다.

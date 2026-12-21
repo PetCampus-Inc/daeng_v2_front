@@ -168,6 +168,43 @@ describe('tokenRefreshInterceptor', () => {
     expect(navigateToLogin).toHaveBeenCalledOnce();
   });
 
+  it('로그아웃 요청의 EXPIRED_TOKEN은 토큰을 갱신한 뒤 재시도한다', async () => {
+    const request = new Request(`${API_BASE_URL}/api/v0/auth/logout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ACCESS_TOKEN}` },
+    });
+    const retried = new Response('ok', { status: 200 });
+    retryWithTokenRefresh.mockResolvedValueOnce(retried);
+
+    const result = await tokenRefreshInterceptor(
+      request,
+      {} as never,
+      unauthorizedResponse(TOKEN_ERROR_CODE.EXPIRED_TOKEN)
+    );
+
+    expect(result).toBe(retried);
+    expect(retryWithTokenRefresh).toHaveBeenCalledOnce();
+    expect(logout).not.toHaveBeenCalled();
+    expect(navigateToLogin).not.toHaveBeenCalled();
+  });
+
+  it('로그아웃 요청의 세션 무효 응답은 로그아웃을 다시 호출하지 않는다', async () => {
+    const request = new Request(`${API_BASE_URL}/api/v0/auth/logout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ACCESS_TOKEN}` },
+    });
+
+    const result = await tokenRefreshInterceptor(
+      request,
+      {} as never,
+      unauthorizedResponse(TOKEN_ERROR_CODE.TOKEN_MISSING, 400)
+    );
+
+    expect(result.status).toBe(400);
+    expect(logout).not.toHaveBeenCalled();
+    expect(navigateToLogin).not.toHaveBeenCalled();
+  });
+
   it('인증 헤더 없는 요청의 토큰 누락과 일반 HTTP 400은 세션을 유지한다', async () => {
     await tokenRefreshInterceptor(
       new Request(`${API_BASE_URL}/api/v0/auth/refresh`),

@@ -60,6 +60,8 @@ describe('WebView HTTP error reporting', () => {
         source: 'webview-http',
         feature: 'webview',
         stage: 'page_load',
+        user_outcome: 'blocked',
+        workaround: 'unknown',
         user_impact: 'page_load_failed',
         http_status: '503',
       },
