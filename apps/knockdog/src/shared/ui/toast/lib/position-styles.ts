@@ -10,7 +10,7 @@ export const TOAST_BOTTOM_GAP_VAR = '--toast-bottom-gap';
 export const TOAST_GAP_ABOVE_CTA = 16;
 
 /** 하단 탭바 위 간격(px) — 디자인 스펙 */
-export const TOAST_GAP_ABOVE_BOTTOM_NAV = 16;
+export const TOAST_GAP_ABOVE_BOTTOM_NAV = 20;
 
 /** 하단에 CTA도 탭바도 없을 때 Safe Area 위 간격(px) — 디자인 스펙 */
 export const TOAST_GAP_ABOVE_SAFE_AREA = 20;
@@ -24,11 +24,11 @@ export const TOAST_SAFE_AREA_BOTTOM = 'max(var(--safe-area-inset-bottom, 0px), e
  */
 export const POSITION_STYLES: Record<ToastPosition, string> = {
   top: 'top-4 left-1/2 w-full max-w-120 webview:max-w-full -translate-x-1/2',
-  // 하단 CTA가 있으면 CTA 버튼 윗면 위 16px, 없고 탭바가 있으면 탭바 윗면 위 16px, 둘 다 없으면 Safe Area 위 20px
-  // (기준 거리는 --toast-bottom-offset, 간격은 --toast-bottom-gap이 정한다. 둘 다 없으면 바텀바 높이 + 16px)
+  // 하단 CTA가 있으면 CTA 버튼 윗면 위 16px, 없고 탭바가 있으면 탭바 윗면 위 20px, 둘 다 없으면 Safe Area 위 20px
+  // (기준 거리는 --toast-bottom-offset, 간격은 --toast-bottom-gap이 정한다. 둘 다 없으면 바텀바 높이 + 20px)
   // max-w-120: 웹 데스크톱에서 앱 셸과 동일 폭으로 제한 (100vw 기준이면 브라우저 전체로 늘어남)
   bottom:
-    'bottom-[calc(var(--toast-bottom-offset,var(--bottom-bar-height,0px))+var(--toast-bottom-gap,16px))] left-1/2 w-full max-w-120 webview:max-w-full -translate-x-1/2',
+    'bottom-[calc(var(--toast-bottom-offset,var(--bottom-bar-height,0px))+var(--toast-bottom-gap,20px))] left-1/2 w-full max-w-120 webview:max-w-full -translate-x-1/2',
   'bottom-above-nav': 'bottom-[68px] left-1/2 w-full max-w-120 webview:max-w-full -translate-x-1/2',
 } as const;
 

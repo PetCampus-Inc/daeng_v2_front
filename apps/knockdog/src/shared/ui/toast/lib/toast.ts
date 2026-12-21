@@ -51,7 +51,7 @@ let priorityUntil = 0;
 /**
  * 웹 토스트의 아래 위치를 CSS 변수로 반영한다.
  * - CTA가 있으면: CTA 버튼 윗면 위 16px
- * - CTA가 없고 하단 탭바가 있으면: 탭바 윗면 위 16px
+ * - CTA가 없고 하단 탭바가 있으면: 탭바 윗면 위 20px
  * - 둘 다 없으면: Safe Area 위 20px
  */
 function applyWebBottomOffset(ctaOffset?: number): void {

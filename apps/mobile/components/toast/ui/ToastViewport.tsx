@@ -26,7 +26,7 @@ const tokens = {
   colors: { bg: '#41424a', fg: '#ffffff', accent: '#ff6e0c' },
   viewportOffset: {
     bottom: 20, // Safe Area 위 여백 (바텀탭·하단 CTA 없을 때, 디자인 스펙)
-    aboveBottomTabBar: 16, // 바텀탭 위 여백
+    aboveBottomTabBar: 20, // 바텀탭 위 여백
     aboveBottomCta: 16, // 하단 CTA 위 여백
     bottomAboveNav: 55, // 네비게이션 바 위 (네비게이션 바 높이 + 여백)
   },
@@ -66,7 +66,7 @@ export function ToastViewport({ store, position }: { store: StoreApi<ToastState>
   const isTabBarShown = isBottomTabBarVisible && !isStackScreenOnTop();
   const tabBarHeight = getBottomTabBarHeight(insets.bottom);
 
-  // CTA가 없으면: 탭바가 보일 때는 탭바 위 16px, 아니면 Safe Area 위 20px
+  // CTA가 없으면: 탭바가 보일 때는 탭바 위 20px, 아니면 Safe Area 위 20px
   const bottomOffset = isTabBarShown
     ? tabBarHeight + tokens.viewportOffset.aboveBottomTabBar
     : insets.bottom + tokens.viewportOffset.bottom;

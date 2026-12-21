@@ -70,7 +70,7 @@ function ToastItem({
           <span>{title}</span>
           <button
             type='button'
-            className={cn('body2-semibold shrink-0 px-2 text-primitive-neutral-300', action.className)}
+            className={cn('body1-medium shrink-0 px-2 text-primitive-neutral-300', action.className)}
             onClick={() => {
               handleDismissWithRemove(id);
               action.onSelect();
