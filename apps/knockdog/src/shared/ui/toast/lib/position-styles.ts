@@ -24,7 +24,8 @@ export const TOAST_SAFE_AREA_BOTTOM = 'max(var(--safe-area-inset-bottom, 0px), e
  */
 export const POSITION_STYLES: Record<ToastPosition, string> = {
   top: 'top-4 left-1/2 w-full max-w-120 webview:max-w-full -translate-x-1/2',
-  // 하단 CTA가 있으면 CTA 버튼 윗면 위 16px, 없고 탭바가 있으면 탭바 윗면 위 20px, 둘 다 없으면 Safe Area 위 20px
+  // 하단 CTA가 있으면 CTA 버튼 윗면 위 16px, 없고 탭바가 있으면 탭바 윗면 위 20px
+  // 앱 탭 웹뷰는 네이티브 탭바 윗면에서 끝나므로 웹뷰 하단 위 20px, 둘 다 없으면 Safe Area 위 20px
   // (기준 거리는 --toast-bottom-offset, 간격은 --toast-bottom-gap이 정한다. 둘 다 없으면 바텀바 높이 + 20px)
   // max-w-120: 웹 데스크톱에서 앱 셸과 동일 폭으로 제한 (100vw 기준이면 브라우저 전체로 늘어남)
   bottom:

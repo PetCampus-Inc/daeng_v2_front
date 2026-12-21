@@ -1,7 +1,7 @@
 'use client';
 
 import { Note, Won, LocationFill } from '@knockdog/icons';
-import { Avatar, AvatarFallback, AvatarImage, Icon } from '@knockdog/ui';
+import { Avatar, AvatarFallback, AvatarImage, Icon, IconButton } from '@knockdog/ui';
 import Image from 'next/image';
 import { cn } from '@knockdog/ui/lib';
 import type { BookmarkItem } from '@entities/bookmark';
@@ -16,6 +16,8 @@ interface BookmarkedListItemProps {
   bookmarkDisabled?: boolean;
   className?: string;
   onClick?: () => void;
+  /** 저장 아이콘을 화면이 직접 처리할 때 (예: 실행취소 토스트가 있는 저장 목록) */
+  onBookmarkClick?: (id: string, bookmarked: boolean) => void;
   /** 저장 해제를 하기 전에 거칠 확인 단계 (예: 저장 해제 확인 모달) */
   confirmRemoveBookmark?: (id: string) => Promise<BookmarkRemoveConfirmation>;
 }
@@ -26,6 +28,7 @@ function BookmarkedListItem({
   bookmarkDisabled = false,
   className,
   onClick,
+  onBookmarkClick,
   confirmRemoveBookmark,
 }: BookmarkedListItemProps) {
   const categoryText = serializeCategories(kindergarten.categories as CTag[]);
@@ -53,16 +56,34 @@ function BookmarkedListItem({
               <h3 className='h2-extrabold text-text-primary truncate'>{kindergarten.name}</h3>
               <p className='label-medium text-text-tertiary truncate'>{categoryText}</p>
             </div>
-            {!bookmarkDisabled && (
+            {onBookmarkClick ? (
               <div className='shrink-0'>
-                <BookmarkToggleIcon
-                  id={kindergarten.id}
-                  bookmarked
-                  entryPoint='bookmark_list'
+                <IconButton
+                  type='button'
+                  icon='BookmarkFill'
+                  aria-label='저장 해제'
+                  aria-pressed
+                  aria-busy={bookmarkDisabled}
+                  disabled={bookmarkDisabled}
                   className='text-fill-secondary-700'
-                  confirmRemove={confirmRemoveBookmark}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onBookmarkClick(String(kindergarten.id), true);
+                  }}
                 />
               </div>
+            ) : (
+              !bookmarkDisabled && (
+                <div className='shrink-0'>
+                  <BookmarkToggleIcon
+                    id={kindergarten.id}
+                    bookmarked
+                    entryPoint='bookmark_list'
+                    className='text-fill-secondary-700'
+                    confirmRemove={confirmRemoveBookmark}
+                  />
+                </div>
+              )
             )}
           </div>
 

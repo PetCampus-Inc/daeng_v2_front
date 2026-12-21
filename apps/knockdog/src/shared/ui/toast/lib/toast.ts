@@ -48,10 +48,16 @@ function isToastOptions(value: unknown): value is ToastOptions {
 const PRIORITY_TOAST_HOLD_MS = 1000;
 let priorityUntil = 0;
 
+/** 앱 탭 화면의 웹뷰는 네이티브 탭바 윗면에서 끝난다. Safe Area를 더하면 홈 인디케이터만큼 더 뜬다. */
+function isWebViewAboveNativeTabBar(): boolean {
+  return isNativeWebView() && Boolean(document.querySelector('[data-app-shell="tab"]'));
+}
+
 /**
  * 웹 토스트의 아래 위치를 CSS 변수로 반영한다.
  * - CTA가 있으면: CTA 버튼 윗면 위 16px
  * - CTA가 없고 하단 탭바가 있으면: 탭바 윗면 위 20px
+ * - 앱 탭 웹뷰(네이티브 탭바가 웹뷰 아래): 웹뷰 하단 위 20px
  * - 둘 다 없으면: Safe Area 위 20px
  */
 function applyWebBottomOffset(ctaOffset?: number): void {
@@ -63,6 +69,9 @@ function applyWebBottomOffset(ctaOffset?: number): void {
     style.setProperty(TOAST_BOTTOM_GAP_VAR, `${TOAST_GAP_ABOVE_CTA}px`);
   } else if (navOffset !== undefined) {
     style.setProperty(TOAST_BOTTOM_OFFSET_VAR, `${navOffset}px`);
+    style.setProperty(TOAST_BOTTOM_GAP_VAR, `${TOAST_GAP_ABOVE_BOTTOM_NAV}px`);
+  } else if (isWebViewAboveNativeTabBar()) {
+    style.setProperty(TOAST_BOTTOM_OFFSET_VAR, '0px');
     style.setProperty(TOAST_BOTTOM_GAP_VAR, `${TOAST_GAP_ABOVE_BOTTOM_NAV}px`);
   } else {
     style.setProperty(TOAST_BOTTOM_OFFSET_VAR, TOAST_SAFE_AREA_BOTTOM);
