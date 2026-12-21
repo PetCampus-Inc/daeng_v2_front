@@ -1,8 +1,7 @@
 'use client';
 
-import { ActionButton } from '@knockdog/ui';
-
 import { useAppVersion } from '@shared/lib/device';
+import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { useSyncRequiredTermsOverlay } from '@features/required-terms-consent/lib/useSyncRequiredTermsOverlay';
 
 import { useForcedUpdate } from '../model/useForcedUpdate';
@@ -13,25 +12,15 @@ function ForcedUpdateDialog() {
   useSyncRequiredTermsOverlay(true);
 
   return (
-    <div className='z-modal fixed inset-0 flex items-center justify-center bg-[rgba(15,20,26,0.7)] p-6'>
-      <div
-        role='alertdialog'
-        aria-modal='true'
-        aria-labelledby='forced-update-title'
-        aria-describedby='forced-update-description'
-        className='bg-bg-0 flex w-full max-w-80 flex-col gap-5 rounded-3xl p-6'
-      >
-        <div className='flex flex-col gap-2 text-center'>
-          <h2 id='forced-update-title' className='text-lg font-bold'>
-            업데이트가 필요해요
-          </h2>
-          <p id='forced-update-description' className='text-sm text-neutral-600'>
-            더 안정적으로 이용할 수 있도록 최신 버전으로 업데이트해 주세요.
-          </p>
-        </div>
-        <ActionButton onClick={openStore}>업데이트하기</ActionButton>
-      </div>
-    </div>
+    <ConfirmDialog
+      isOpen
+      title='업데이트가 필요해요'
+      description='더 안정적으로 이용할 수 있도록 최신 버전으로 업데이트해 주세요.'
+      confirmLabel='업데이트하기'
+      dismissible={false}
+      onClose={() => {}}
+      onConfirm={openStore}
+    />
   );
 }
 

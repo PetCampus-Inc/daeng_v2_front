@@ -5,7 +5,6 @@ import Image from 'next/image';
 import { cn } from '@knockdog/ui/lib';
 import { useGuardianNoticeComments } from '@entities/guardian-home';
 import { formatKoreanAmPmTime } from '@views/guardian-kindergarten-page/lib/formatGuardianAttendance';
-import { ReservationAlertDialog } from '@views/guardian-reservation-page/ui/ReservationAlertDialog';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { toast } from '@shared/ui/toast';
 
@@ -206,27 +205,15 @@ export const GuardianNoticeComments = ({
           </button>
         </form>
       )}
-      {owner ? (
-        <ConfirmDialog
-          isOpen={deleteId !== null}
-          title='댓글을 삭제할까요?'
-          description='삭제한 댓글은 다시 복구할 수 없어요.'
-          cancelLabel='닫기'
-          confirmLabel='삭제'
-          onClose={() => setDeleteId(null)}
-          onConfirm={handleDeleteConfirm}
-        />
-      ) : (
-        <ReservationAlertDialog
-          isOpen={deleteId !== null}
-          title='댓글을 삭제할까요?'
-          body='삭제한 댓글은 복구할 수 없어요.'
-          cancelLabel='취소'
-          confirmLabel='삭제하기'
-          onClose={() => setDeleteId(null)}
-          onConfirm={handleDeleteConfirm}
-        />
-      )}
+      <ConfirmDialog
+        isOpen={deleteId !== null}
+        title='댓글을 삭제할까요?'
+        description={owner ? '삭제한 댓글은 다시 복구할 수 없어요.' : '삭제한 댓글은 복구할 수 없어요.'}
+        cancelLabel={owner ? '닫기' : '취소'}
+        confirmLabel={owner ? '삭제' : '삭제하기'}
+        onClose={() => setDeleteId(null)}
+        onConfirm={handleDeleteConfirm}
+      />
     </div>
   );
 };

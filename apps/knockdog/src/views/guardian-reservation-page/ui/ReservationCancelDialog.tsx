@@ -1,7 +1,7 @@
 'use client';
 
 import { RESERVATION_DETAIL_COPY } from '@views/guardian-reservation-page/config/guardianReservationDetail';
-import { ReservationAlertDialog } from '@views/guardian-reservation-page/ui/ReservationAlertDialog';
+import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 
 interface ReservationCancelDialogProps {
   isOpen: boolean;
@@ -15,15 +15,12 @@ function ReservationCancelDialog({ isOpen, whenLabel, summary, onClose, onConfir
   const copy = RESERVATION_DETAIL_COPY;
 
   return (
-    <ReservationAlertDialog
+    <ConfirmDialog
       isOpen={isOpen}
       title={copy.cancelTitle}
-      body={copy.cancelBody}
+      description={copy.cancelBody}
       cancelLabel={copy.close}
       confirmLabel={copy.cancel}
-      contentClassName='min-w-0 max-w-[min(326px,calc(100%-64px))]'
-      descriptionClassName='body2-regular min-w-0'
-      actionClassName='min-w-0 flex-1'
       onClose={onClose}
       onConfirm={onConfirm}
     >
@@ -31,7 +28,7 @@ function ReservationCancelDialog({ isOpen, whenLabel, summary, onClose, onConfir
         <p className='body1-medium text-text-primary'>{whenLabel}</p>
         <p className='body2-regular text-text-secondary'>{summary}</p>
       </div>
-    </ReservationAlertDialog>
+    </ConfirmDialog>
   );
 }
 
