@@ -20,7 +20,10 @@ import {
   createNoticeWriteDateFromQuery,
   isPastNoticeWriteDate,
 } from '@views/owner-daily-notice-write-page/lib/formatNoticeWriteDate';
-import { openExpiredNoticeDialog } from '@views/owner-daily-notice-write-page/lib/useExpiredNoticeDialog';
+import {
+  openExpiredNoticeDialog,
+  useReturnToOwnerDailyToday,
+} from '@views/owner-daily-notice-write-page/lib/useExpiredNoticeDialog';
 import { NoticeMemoTextarea } from '@views/owner-daily-notice-write-page/ui/NoticeMemoTextarea';
 import { NoticeScheduleSheet } from '@views/owner-daily-notice-write-page/ui/NoticeScheduleSheet';
 import { NoticeSentFollowUpSheet } from '@views/owner-daily-notice-write-page/ui/NoticeSentFollowUpSheet';
@@ -72,7 +75,8 @@ import {
 } from '@shared/lib/analytics';
 import { openConfirmDialog, useStackNavigation, useNativeBackHandler } from '@shared/lib/bridge';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
-import { safeLocalStorage, safeSessionStorage } from '@shared/lib/storage';
+import { isNativeWebView } from '@shared/lib/device';
+import { safeLocalStorage } from '@shared/lib/storage';
 import { BottomCta } from '@shared/ui/bottom-cta';
 import { DogProfileAvatar } from '@shared/ui/dog-profile-avatar';
 import { ActionLoadingOverlay } from '@shared/ui/loading-spinner';
@@ -227,11 +231,13 @@ function OwnerNoticeDetail({
   const { id } = useParams<{ id: string }>();
   const userId = useUserStore((state) => state.user?.userId);
   const { data: record, isPending } = useAttendanceRecordQuery({ petId: id, date });
+  const goToAttendanceList = useReturnToOwnerDailyToday();
+  useNativeBackHandler(goToAttendanceList, isNativeWebView());
   return (
     <div className='flex h-full flex-col'>
       <Header>
         <Header.LeftSection>
-          <Header.BackButton />
+          <Header.BackButton onClick={isNativeWebView() ? goToAttendanceList : undefined} />
         </Header.LeftSection>
         <Header.Title>알림장</Header.Title>
       </Header>
@@ -292,7 +298,7 @@ function OwnerNoticeEditor() {
   const [noticeWriteDate] = useState(() => createNoticeWriteDateFromQuery(searchParams.get('date')));
   const isExpired = searchParams.get('expired') === 'true' || isPastNoticeWriteDate(noticeWriteDate.dateKey);
   const isFromAttendanceList = searchParams.get('from') === 'attendance-list';
-  const { back, pushForResult, replace, reset } = useStackNavigation();
+  const { back, pushForResult, replace } = useStackNavigation();
   const queryClient = useQueryClient();
   const userId = useUserStore((state) => state.user?.userId);
   const { draftMutation, sendMutation, reserveMutation, cancelScheduleMutation } = useAttendanceRecordMutation();
@@ -482,14 +488,10 @@ function OwnerNoticeEditor() {
   };
   draftRef.current = currentDraft;
 
-  const goToAttendanceList = useCallback(async () => {
-    safeLocalStorage.set(STORAGE_KEYS.OWNER_DAILY_TAB, 'attendance-list');
-    safeSessionStorage.set(STORAGE_KEYS.OWNER_DAILY_TAB, 'attendance-list');
-    await reset(route.owner.daily.root, { tab: 'attendance-list' });
-  }, [reset]);
+  const goToAttendanceList = useReturnToOwnerDailyToday();
 
   const returnToAttendanceList = useCallback(async () => {
-    if (isFromAttendanceList && (await back().catch(() => false))) return;
+    if (!isNativeWebView() && isFromAttendanceList && (await back().catch(() => false))) return;
     await goToAttendanceList();
   }, [back, goToAttendanceList, isFromAttendanceList]);
 

@@ -26,6 +26,7 @@ interface SearchListQueryParams {
 
 interface AggregationQueryParams {
   state: SearchState;
+  region?: string;
 }
 
 const getSearchReference = ({ scope, refPoint, searchBounds, searchCenter }: SearchState) => {
@@ -69,6 +70,7 @@ export const searchQueries = {
         params.state.scope,
         params.state.searchedLevel,
         params.state.query,
+        params.region,
         params.state.filters,
         serializeCoords(getSearchReference(params.state)),
         serializeBoundSnapshot(params.state.searchBounds),
@@ -116,11 +118,10 @@ export const searchQueries = {
       queryKey: [...searchQueries.keys.aggregation(params)],
       queryFn: () =>
         getKindergartenAggregation({
+          ...getSearchCriteria(params.state, params.region),
           refPoint: getSearchReference(params.state)!,
           zoomLevel: params.state.zoom,
           filters: params.state.filters.length > 0 ? params.state.filters : undefined,
-          query: params.state.query || undefined,
-          ...buildScopeParams(params.state),
         }),
       enabled:
         isValidCoord(getSearchReference(params.state)) &&

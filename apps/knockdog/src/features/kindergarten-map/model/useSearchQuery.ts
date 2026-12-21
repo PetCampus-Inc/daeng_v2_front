@@ -88,7 +88,8 @@ export function useSearchListQuery(isSavedMode = false) {
 export function useAggregationQuery(enabled = true) {
   const { searchState } = useSearchMachine();
 
-  const options = searchQueries.aggregation({ state: searchState });
+  const region = useSearchParams().get('region') ?? undefined;
+  const options = searchQueries.aggregation({ state: searchState, region });
   const { data, dataUpdatedAt, isLoading, isFetching } = useQuery({ ...options, enabled: enabled && options.enabled });
 
   const aggregation = useMemo(() => {

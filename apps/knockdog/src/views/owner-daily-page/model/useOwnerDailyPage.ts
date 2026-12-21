@@ -18,6 +18,7 @@ import {
 } from '@entities/owner-attendance-checkinout';
 import { useUserStore } from '@entities/user';
 
+import { STORAGE_KEYS } from '@shared/constants/storage';
 import {
   addDays,
   formatDateKey,
@@ -27,6 +28,9 @@ import {
   isSameDay,
   startOfDay,
 } from '@shared/lib/calendar-date';
+import { safeLocalStorage } from '@shared/lib/storage';
+
+const NOTICE_RETURN_TTL_MS = 60_000;
 
 /** 지각 칩 등 시각에 따라 바뀌는 화면을 이 간격으로 다시 계산한다. */
 const NOW_REFRESH_INTERVAL_MS = 10_000;
@@ -97,6 +101,22 @@ const useOwnerDailyPage = () => {
 
   useEffect(() => {
     const syncTabFromLocation = () => {
+      // 앱이 일과 WebView를 새로 만들면서 탭 쿼리를 놓쳐도 오늘 등원목록을 한 번 복원한다.
+      const returnAt = safeLocalStorage.get(STORAGE_KEYS.OWNER_NOTICE_RETURN_AT);
+      if (returnAt && window.__knockdogNativeTabFocused !== false) {
+        safeLocalStorage.remove(STORAGE_KEYS.OWNER_NOTICE_RETURN_AT);
+        const elapsed = Date.now() - Number(returnAt);
+        if (elapsed >= 0 && elapsed < NOTICE_RETURN_TTL_MS) {
+          replaceUrlQuery({
+            [OWNER_DAILY_QUERY_KEY.date]: null,
+            [OWNER_DAILY_QUERY_KEY.tab]: 'attendance-list',
+            [OWNER_DAILY_QUERY_KEY.todayFilter]: null,
+            [OWNER_DAILY_QUERY_KEY.keyword]: null,
+            [OWNER_DAILY_QUERY_KEY.focusStatus]: null,
+          });
+          return;
+        }
+      }
       const locationTab = parseOwnerDailyTabParam(
         new URLSearchParams(window.location.search).get(OWNER_DAILY_QUERY_KEY.tab)
       );
@@ -107,10 +127,12 @@ const useOwnerDailyPage = () => {
     // 앱이 탭 query를 문서 로드보다 먼저 넣으면 Next 주소와 window 주소가 어긋난다.
     const timer = window.setTimeout(syncTabFromLocation, 0);
     window.addEventListener('popstate', syncTabFromLocation);
+    window.addEventListener('knockdog:native-tab-focus', syncTabFromLocation);
     window.addEventListener('knockdog:owner-daily-tab-sync', syncTabFromLocation);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener('popstate', syncTabFromLocation);
+      window.removeEventListener('knockdog:native-tab-focus', syncTabFromLocation);
       window.removeEventListener('knockdog:owner-daily-tab-sync', syncTabFromLocation);
     };
   }, [replaceUrlQuery, tabParam]);

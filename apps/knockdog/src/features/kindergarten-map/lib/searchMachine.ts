@@ -68,7 +68,7 @@ export interface UrlComparableState {
  */
 export type SearchEvent =
   | { type: 'ENTER' }
-  | { type: 'URL_SYNC'; payload: SearchState }
+  | { type: 'URL_SYNC'; payload: SearchState; isRegionSearch?: boolean }
   | { type: 'QUERY_CHANGED'; query: string }
   | { type: 'FILTERS_CHANGED'; filters: FilterOption[]; searchSnapshot?: SearchSnapshot }
   | { type: 'CLEAR_QUERY' }
@@ -163,11 +163,11 @@ export function transition(current: SearchState, event: SearchEvent, ctx: Search
 
       let nextState = mergeSnapshots(incomingSearch, incomingMap);
 
-      if (queryChanged) {
+      if (queryChanged && !event.isRegionSearch) {
         nextState = applyQueryTransition(nextState, incomingSearch.query);
       }
 
-      if (filtersChanged) {
+      if (filtersChanged && !event.isRegionSearch) {
         nextState = applyFilterTransition(nextState, incomingSearch.filters);
       }
 
@@ -244,7 +244,7 @@ export function transition(current: SearchState, event: SearchEvent, ctx: Search
 
       if (isEqualCoord(current.refPoint, basePoint)) return current;
 
-      const shouldAlignCenter = !current.refPoint;
+      const shouldAlignCenter = !current.refPoint && !(current.query && current.searchCenter);
       const nextCenter = shouldAlignCenter ? basePoint : current.center;
 
       return {
