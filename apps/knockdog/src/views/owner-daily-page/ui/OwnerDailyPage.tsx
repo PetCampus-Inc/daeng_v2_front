@@ -239,6 +239,7 @@ const OwnerDailyPage = () => {
           // 등원 현황·탭·목록이 이 `Tabs` 하나에서 같이 스크롤되고, 탭만 위쪽에 붙는다.
           <Tabs
             ref={contentRef}
+            data-tour-clip-scroll-area
             value={selectedTab}
             className={SCROLL_AREA_CLASS_NAME}
             onScroll={handleContentScroll}

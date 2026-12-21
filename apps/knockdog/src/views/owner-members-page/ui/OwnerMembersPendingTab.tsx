@@ -216,7 +216,7 @@ function OwnerMembersPendingTab({ keyword }: OwnerMembersPendingTabProps) {
           isRetrying={pendingMembersQuery.isFetching}
         />
       ) : (
-        <div className='min-h-0 flex-1 overflow-y-auto pb-(--safe-area-inset-bottom,0px)'>
+        <div data-tour-clip-scroll-area className='min-h-0 flex-1 overflow-y-auto pb-(--safe-area-inset-bottom,0px)'>
           {isInitialPending ? (
             <DelayedLoadingSpinner isLoading={isInitialPending} layout='content' />
           ) : approvalRequests.length === 0 ? (

@@ -13,6 +13,7 @@ interface TourTooltipStep {
   /** 없으면 말풍선 없이 주황 그림자만 두른다. */
   message?: string;
   placement: Placement;
+  fadeWhenTailLeaves?: boolean;
   /** 배경이 없는 글자 버튼은 상자 대신 글자에 그림자를 준다. */
   isTextGlow?: boolean;
   /** 앱에서는 웹 하단 탭이 없어, 화면 아래의 이 위치(0~1, 탭 중앙)를 대신 가리킨다. */
@@ -79,6 +80,7 @@ function getTooltipSteps(pathname: string, db: DemoDb): TourTooltipStep[] {
     return [
       {
         key: 'write-record',
+        fadeWhenTailLeaves: true,
         selector: '[data-tour="write-record"]',
         message: '강아지의 알림장을 작성해볼까요?',
         placement: 'top-start',
@@ -102,6 +104,7 @@ function getTooltipSteps(pathname: string, db: DemoDb): TourTooltipStep[] {
       return [
         {
           key: 'approve',
+          fadeWhenTailLeaves: true,
           selector: '[data-testid="owner-members-approve-button"]',
           message: '강아지의 연결 신청을 승인해주세요.',
           placement: 'top-end',
@@ -127,6 +130,7 @@ function getTooltipSteps(pathname: string, db: DemoDb): TourTooltipStep[] {
       return [
         {
           key: 'charge-button',
+          fadeWhenTailLeaves: true,
           selector: '[data-tour="charge-button"]',
           message: '강아지의 이용권을 충전해볼까요?',
           placement: 'top-end',
@@ -139,6 +143,7 @@ function getTooltipSteps(pathname: string, db: DemoDb): TourTooltipStep[] {
       ? [
           {
             key: 'charged-ticket',
+            fadeWhenTailLeaves: true,
             selector: `[data-tour-ticket="${db.chargedTicketId}"]`,
             message: '이용권의 사용 내역을 볼 수 있어요.',
             placement: 'top-end',

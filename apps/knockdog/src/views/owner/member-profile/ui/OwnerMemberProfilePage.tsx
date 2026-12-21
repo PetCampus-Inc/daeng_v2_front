@@ -82,7 +82,7 @@ function OwnerMemberProfilePage() {
             </TabsList>
           </div>
 
-          <div className='min-h-0 flex-1 overflow-y-auto'>
+          <div data-tour-clip-scroll-area className='min-h-0 flex-1 overflow-y-auto'>
             <TabsContent value={TAB.USAGE}>
               <div className='flex flex-col gap-5 py-5'>
                 <OwnerMemberTicketSection petId={petId} />

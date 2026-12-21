@@ -67,9 +67,17 @@ function findStepTarget(
   return null;
 }
 
-/** 화면에 보이는 대상이 먼저이고, 하나도 없으면 스크롤해야 보이는 대상을 고른다. */
-const findTarget = (steps: TourTooltipStep[], dismissedKeys: string[]) =>
-  findStepTarget(steps, dismissedKeys, isInViewport) ?? findStepTarget(steps, dismissedKeys, () => true);
+/** 스크롤로 사라지는 말풍선은 같은 대상을 유지해야 다른 카드로 뛰지 않는다. */
+const findTarget = (steps: TourTooltipStep[], dismissedKeys: string[], previous: TourTarget | null) => {
+  const activeSteps = steps.filter((step) => step.fadeWhenTailLeaves && step.key === previous?.step.key);
+  const activeTarget = findStepTarget(activeSteps, dismissedKeys, (element) => element === previous?.reference);
+
+  return (
+    activeTarget ??
+    findStepTarget(steps, dismissedKeys, isInViewport) ??
+    findStepTarget(steps, dismissedKeys, () => true)
+  );
+};
 
 /** 화면이 바뀔 때마다 말풍선 대상과 모달 열림을 다시 찾는다. */
 function useTourTarget(steps: TourTooltipStep[], dismissedKeys: string[]) {
@@ -84,9 +92,9 @@ function useTourTarget(steps: TourTooltipStep[], dismissedKeys: string[]) {
 
     const update = () => {
       frame = 0;
-      const next = findTarget(currentSteps, currentDismissedKeys);
       setHasDialog(document.querySelector(OPEN_DIALOG_SELECTOR) !== null);
       setTarget((previous) => {
+        const next = findTarget(currentSteps, currentDismissedKeys, previous);
         const isSame =
           previous?.step.key === next?.step.key &&
           previous?.step.message === next?.step.message &&

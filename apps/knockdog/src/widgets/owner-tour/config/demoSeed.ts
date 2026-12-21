@@ -11,6 +11,7 @@ const DEMO_SCHOOL_NAME = '똑독 강남점';
 const DEMO_OWNER_NAME = '김똑독';
 /** 진짜 원생 번호와 겹치지 않는 시작 번호. 알림장 임시저장 키가 원생 번호를 쓴다. */
 const DEMO_PET_ID_BASE = 9_000_000;
+const PLAYING_PET_ID_BASE = DEMO_PET_ID_BASE + 201;
 
 /** 원생 프로필에 보이는 이용권 두 장 */
 const createTickets = (petId: number, today: string): DemoTicket[] => [
@@ -38,11 +39,35 @@ const createTickets = (petId: number, today: string): DemoTicket[] => [
 
 type PetSeed = [name: string, guardianName: string, breed: string, weight: number, gender: DemoPet['gender']];
 
+const ATTENDANCE_PROFILES = [
+  { name: '설이', image: 'seol' },
+  { name: '초코', image: 'choco' },
+  { name: '호두', image: 'hodu' },
+  { name: '홍시', image: 'hongsi' },
+  { name: '뭉치', image: 'mungchi' },
+  { name: '우유', image: 'uyu' },
+] as const;
+
+const getAttendanceProfileImage = (petId: number, name: string) => {
+  const profile =
+    ATTENDANCE_PROFILES.find((item) => item.name === name) ??
+    ATTENDANCE_PROFILES[(petId - DEMO_PET_ID_BASE) % ATTENDANCE_PROFILES.length] ??
+    ATTENDANCE_PROFILES[0];
+  return `/images/owner-tour/dog-${profile.image}.png`;
+};
+
+const addAttendanceProfile = (pet: DemoPet): DemoPet => {
+  if (pet.attendanceProfileImage) return pet;
+
+  const name = ATTENDANCE_PROFILES[pet.petId - PLAYING_PET_ID_BASE]?.name ?? pet.name;
+  return { ...pet, name, attendanceProfileImage: getAttendanceProfileImage(pet.petId, name) };
+};
+
 /** 원생 한 마리를 만든다. */
 const createPet = (petId: number, seed: PetSeed, today: string, extra: Partial<DemoPet> = {}): DemoPet => {
   const [name, guardianName, breed, weight, gender] = seed;
 
-  return {
+  return addAttendanceProfile({
     petId,
     name,
     guardianName,
@@ -56,7 +81,7 @@ const createPet = (petId: number, seed: PetSeed, today: string, extra: Partial<D
     attendance: null,
     record: null,
     ...extra,
-  };
+  });
 };
 
 /** 오늘 등원 예약 하나를 만든다. */
@@ -78,29 +103,15 @@ const createAttendance = (
   };
 };
 
-/** 아직 등원 전인 원생 5마리 */
-const WAITING_SEEDS: PetSeed[] = [
-  ['설이', '김민지', '사모예드', 40, 'FEMALE'],
-  ['보리', '이서준', '골든리트리버', 32, 'MALE'],
-  ['콩이', '박지우', '푸들', 6, 'FEMALE'],
-  ['두부', '최하윤', '비숑', 7, 'MALE'],
-  ['밤이', '정도현', '닥스훈트', 9, 'MALE'],
-];
-
-/** 유치원에 있는 원생 12마리 */
 const PLAYING_NAMES = [
-  '가나디',
-  '누리',
-  '단추',
-  '라떼',
-  '마루',
-  '모카',
+  '밤이',
+  '초코',
+  '호두',
+  '홍시',
+  '뭉치',
+  '우유',
   '복실',
   '사랑',
-  '순두부',
-  '짱이',
-  '초롱',
-  '해피',
 ];
 
 const PENDING_SEEDS: PetSeed[] = [
@@ -109,6 +120,11 @@ const PENDING_SEEDS: PetSeed[] = [
   ['홍시', '홍지희', '시바견', 10, 'FEMALE'],
   ['뭉치', '윤영민', '웰시코기', 12, 'MALE'],
   ['우유', '이원주', '비숑', 5, 'FEMALE'],
+  ['라떼', '강서연', '말티즈', 7, 'FEMALE'],
+  ['모카', '송지우', '푸들', 5, 'MALE'],
+  ['쿠키', '한도윤', '시바견', 9, 'MALE'],
+  ['하루', '문서아', '비숑', 6, 'FEMALE'],
+  ['감자', '오예준', '웰시코기', 11, 'MALE'],
 ];
 
 /** 처음 보이는 유치원 소식 */
@@ -137,46 +153,33 @@ const createNews = (today: string): DemoNews[] => [
 function createDemoDb(userId: string): DemoDb {
   const today = getKstDateKey(new Date());
 
-  const waiting = WAITING_SEEDS.map((seed, index) =>
-    createPet(DEMO_PET_ID_BASE + 101 + index, seed, today, {
-      attendance: createAttendance('NOT_CHECKED_IN', index === 0 ? '08:30' : index === 1 ? '09:00' : '23:00', {
-        isFirstAttendance: index === 1,
-        requestMemo:
-          index === 1 ? '낯을 많이 가리는 편이라 처음 등원할 때는 천천히 적응할 수 있도록 도와주세요.' : null,
-      }),
-    })
-  );
+  const firstPet = createPet(DEMO_PET_ID_BASE + 101, ['설이', '김민지', '사모예드', 40, 'FEMALE'], today, {
+    attendance: createAttendance('CHECKED_IN', '08:30'),
+  });
   const playing = PLAYING_NAMES.map((name, index) =>
-    createPet(DEMO_PET_ID_BASE + 201 + index, [name, '이보호', '말티즈', 8, 'MALE'], today, {
-      attendance: createAttendance('CHECKED_IN', '09:30'),
+    createPet(PLAYING_PET_ID_BASE + index, [name, '이보호', '말티즈', 8, 'MALE'], today, {
+      attendance: createAttendance('CHECKED_IN', `09:${30 + index}`),
+      attendanceProfileImage: getAttendanceProfileImage(PLAYING_PET_ID_BASE + index, name),
     })
   );
-  const leftNames = ['감자', '고구마'];
-  const left = leftNames.map((name, index) =>
-    createPet(DEMO_PET_ID_BASE + 301 + index, [name, '정보호', '포메라니안', 4, 'FEMALE'], today, {
-      attendance: createAttendance('CHECKED_OUT', '09:40'),
-      record: {
-        condition: 'USUAL',
-        snack: '고구마 말랭이',
-        poop: 'HEALTHY',
-        poopMemo: '',
-        note: '친구들과 사이좋게 놀았어요.',
-        status: 'SENT',
-      },
-    })
-  );
-  const absent = ['탄이', '뽀삐'].map((name, index) =>
-    createPet(DEMO_PET_ID_BASE + 351 + index, [name, '한보호', '진돗개', 18, 'MALE'], today, {
-      attendance: createAttendance('ABSENT', '09:00'),
-    })
-  );
+  const left = createPet(DEMO_PET_ID_BASE + 302, ['고구마', '정보호', '포메라니안', 4, 'FEMALE'], today, {
+    attendance: createAttendance('CHECKED_OUT', '09:40'),
+    record: {
+      condition: 'USUAL',
+      snack: '고구마 말랭이',
+      poop: 'HEALTHY',
+      poopMemo: '',
+      note: '친구들과 사이좋게 놀았어요.',
+      status: 'SENT',
+    },
+  });
   const pending = PENDING_SEEDS.map((seed, index) =>
     createPet(DEMO_PET_ID_BASE + 401 + index, seed, today, { isApproved: false })
   );
 
   return {
     userId,
-    pets: [...waiting, ...playing, ...left, ...absent, ...pending],
+    pets: [firstPet, ...playing, left, ...pending],
     news: createNews(today),
     comments: [
       {
@@ -209,4 +212,4 @@ function createDemoDb(userId: string): DemoDb {
   };
 }
 
-export { createDemoDb, DEMO_OWNER_NAME, DEMO_SCHOOL_ID, DEMO_SCHOOL_NAME };
+export { addAttendanceProfile, createDemoDb, DEMO_OWNER_NAME, DEMO_SCHOOL_ID, DEMO_SCHOOL_NAME };

@@ -2,6 +2,7 @@
  * 체험 데이터 저장소. localStorage에 두어 모든 WebView가 같은 값을 읽는다.
  */
 import type { DemoDb, DemoTask } from './demoTypes';
+import { addAttendanceProfile } from '../config/demoSeed';
 import { safeLocalStorage } from '@shared/lib/storage';
 
 const DEMO_DB_KEY = 'knockdog-owner-tour-db';
@@ -17,7 +18,8 @@ function parseDemoDb(snapshot: string | null): DemoDb | null {
   if (!snapshot) return null;
 
   try {
-    return JSON.parse(snapshot) as DemoDb;
+    const db = JSON.parse(snapshot) as DemoDb;
+    return { ...db, pets: db.pets.map(addAttendanceProfile) };
   } catch {
     return null;
   }

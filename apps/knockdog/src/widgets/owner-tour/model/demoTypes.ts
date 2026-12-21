@@ -15,6 +15,7 @@ interface DemoTicket {
 interface DemoPet {
   petId: number;
   name: string;
+  attendanceProfileImage?: string;
   guardianName: string;
   breed: string;
   weight: number;
