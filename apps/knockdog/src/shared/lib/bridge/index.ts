@@ -5,6 +5,7 @@ export { useNavigationResult, getCurrentTxId } from './useNavigationResult';
 export { useOpenExternalLink } from './useOpenExternalLink';
 export { useNativeBackHandler, useNativeBackToClose, NATIVE_BACK_EVENT } from './useNativeBackHandler';
 export { useHideNativeTabBar, useNativeTabBarDim } from './useNativeTabBarDim';
+export { useIsNativeTabFocused } from './useIsNativeTabFocused';
 export { StackLink } from './StackLink';
 export { navigateToLogin } from './navigateToLogin';
 export { openConfirmDialog } from './openConfirmDialog';

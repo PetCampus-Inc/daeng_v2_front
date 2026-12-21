@@ -10,7 +10,7 @@ import { NeighborPhoto, NeighborSheet } from './NeighborSheet';
 
 import { useUserStore } from '@entities/user';
 import { ApiError, REQUEST_FAILED_MESSAGE } from '@shared/api';
-import { useHideNativeTabBar, useStackNavigation } from '@shared/lib/bridge';
+import { useHideNativeTabBar, useIsNativeTabFocused, useStackNavigation } from '@shared/lib/bridge';
 import { toast } from '@shared/ui/toast';
 
 const TOOLTIP_KEY = 'dog-neighbors:intro';
@@ -24,6 +24,7 @@ const NeighborEntry = ({ showTooltip = true, isNativeTabBarHidden = false }: Nei
   const userId = useUserStore((state) => state.user?.userId);
   const { push } = useStackNavigation();
   const client = useQueryClient();
+  const isTabFocused = useIsNativeTabFocused();
   const [hasTooltip, setHasTooltip] = useState(false);
   const tooltipTimer = useRef<number | undefined>(undefined);
   const exposureLock = useRef(false);
@@ -36,8 +37,9 @@ const NeighborEntry = ({ showTooltip = true, isNativeTabBarHidden = false }: Nei
     enabled: !!userId,
   });
 
+  // 앱은 탭 WebView를 보이기 전에 미리 마운트하므로, 탭이 실제로 포커스된 뒤에만 횟수를 올리고 4초를 센다.
   useEffect(() => {
-    if (!showTooltip) return;
+    if (!showTooltip || !isTabFocused) return;
     const count = Number(localStorage.getItem(TOOLTIP_KEY) ?? 0);
     if (count >= 3) return;
     const frame = window.requestAnimationFrame(() => {
@@ -48,8 +50,9 @@ const NeighborEntry = ({ showTooltip = true, isNativeTabBarHidden = false }: Nei
     return () => {
       window.cancelAnimationFrame(frame);
       window.clearTimeout(tooltipTimer.current);
+      setHasTooltip(false);
     };
-  }, [showTooltip]);
+  }, [showTooltip, isTabFocused]);
 
   const exposure = useMutation({
     mutationFn: postNeighborExposure,

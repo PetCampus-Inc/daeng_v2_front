@@ -18,8 +18,7 @@ import {
   trackSignUp,
   trackSignupStep,
 } from '@shared/lib/analytics';
-import { useStackNavigation } from '@shared/lib/bridge';
-import { isNativeWebView } from '@shared/lib/device';
+import { useIsNativeTabFocused, useStackNavigation } from '@shared/lib/bridge';
 import { toast } from '@shared/ui/toast';
 
 import { requiredTermsConsentContent, type RequiredTermsConsentItemId } from '../config/requiredTermsConsentContent';
@@ -29,12 +28,6 @@ import { resolveTermsConsentScreen, type TermsConsentScreen } from '../lib/resol
 import { canSubmitA, initialCheckState, isMasterChecked, setMaster, type TermsCheckState } from '../lib/termsCheckState';
 import { useTermsDetailNavigation } from '../lib/useTermsDetailNavigation';
 
-declare global {
-  interface Window {
-    __knockdogNativeTabFocused?: boolean;
-  }
-}
-
 /**
  * 네이티브 focus 이벤트가 타이밍 이슈로 누락되면 시트가 영영 안 열리고,
  * 그 안에서 소비돼야 할 가입 후 리다이렉트(초대 가입신청서 등)도 영영 소비되지 못해
@@ -42,41 +35,11 @@ declare global {
  */
 const TAB_FOCUS_FALLBACK_MS = 2_000;
 
-/** 스택 화면(권한 안내 등)이 탭 WebView를 덮는 동안 약관 시트를 열지 않는다. */
-function useIsNativeTabFocused() {
-  const [isFocused, setIsFocused] = useState(false);
-
-  useEffect(() => {
-    if (!isNativeWebView()) {
-      setIsFocused(true);
-      return;
-    }
-
-    const handleFocus = () => setIsFocused(true);
-    const handleBlur = () => setIsFocused(false);
-
-    window.addEventListener('knockdog:native-tab-focus', handleFocus);
-    window.addEventListener('knockdog:native-tab-blur', handleBlur);
-    setIsFocused(window.__knockdogNativeTabFocused === true);
-
-    const fallbackTimer = window.setTimeout(() => {
-      if (window.__knockdogNativeTabFocused !== false) setIsFocused(true);
-    }, TAB_FOCUS_FALLBACK_MS);
-
-    return () => {
-      window.removeEventListener('knockdog:native-tab-focus', handleFocus);
-      window.removeEventListener('knockdog:native-tab-blur', handleBlur);
-      window.clearTimeout(fallbackTimer);
-    };
-  }, []);
-
-  return isFocused;
-}
-
 function useTermsConsent() {
   const { reset } = useStackNavigation();
   const userId = useUserStore((state) => state.user?.userId);
-  const isNativeTabFocused = useIsNativeTabFocused();
+  // 스택 화면(권한 안내 등)이 탭 WebView를 덮는 동안 약관 시트를 열지 않는다.
+  const isNativeTabFocused = useIsNativeTabFocused({ fallbackMs: TAB_FOCUS_FALLBACK_MS });
   const { isViewingDetail, openTermsDetail } = useTermsDetailNavigation();
   const recordingSupported = useRecordingSupportStore((state) => state.supported);
   const isUpdateRequired = useForcedUpdateStore((state) => state.isRequired);
