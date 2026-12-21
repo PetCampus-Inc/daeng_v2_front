@@ -228,7 +228,7 @@ function OwnerDailyNoticeTemplateCreatePage() {
       <div ref={contentRef} className='flex min-h-0 flex-1 flex-col overflow-hidden px-4'>
         <section className='flex shrink-0 flex-col gap-2 py-4'>
           <FieldLabel label={ownerDailyNoticeTemplateCreateContent.titleSectionLabel} />
-          <TextField variant='default' className='h-x13 focus-within:!border-line-200'>
+          <TextField variant='default' className='h-x13' onClick={() => titleFieldRef.current?.focus()}>
             <TextFieldInput
               ref={titleFieldRef}
               value={title}
