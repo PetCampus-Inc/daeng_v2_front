@@ -10,10 +10,11 @@ const SAFE_AREA_INSET_BOTTOM = 'max(var(--safe-area-inset-bottom, 0px), env(safe
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const isDogNeighbors = pathname === '/dog-neighbors';
   const { topBackgroundClassName, bottomBackgroundClassName } = resolveStackSafeAreaTheme(pathname);
 
   return (
-    <SafeArea className='relative flex h-dvh flex-col' edges={['top', 'bottom']}>
+    <SafeArea className='relative flex h-dvh flex-col' edges={isDogNeighbors ? ['bottom'] : ['top', 'bottom']}>
       {topBackgroundClassName ? (
         <div
           aria-hidden
