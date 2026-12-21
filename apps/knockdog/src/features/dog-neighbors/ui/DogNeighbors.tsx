@@ -379,7 +379,10 @@ const DogNeighbors = () => {
   };
 
   return (
-    <main aria-label='킁킁 멍이웃' className='bg-bg-100 relative min-h-0 flex-1 overflow-hidden'>
+    <main
+      aria-label='킁킁 멍이웃'
+      className='bg-bg-100 relative min-h-0 flex-1 overflow-hidden [--neighbor-top-inset:max(var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px))]'
+    >
       {data && (
         <NeighborMapView
           data={data}
@@ -398,7 +401,7 @@ const DogNeighbors = () => {
       <button
         type='button'
         aria-label='내 주변으로 돌아가기'
-        className='bg-bg-0 border-line-200 absolute top-1.5 left-4 grid size-12 place-items-center rounded-full border shadow-[0_2px_6px_#0000001f]'
+        className='bg-bg-0 border-line-200 absolute top-[calc(var(--neighbor-top-inset)+0.375rem)] left-4 grid size-12 place-items-center rounded-full border shadow-[0_2px_6px_#0000001f]'
         onClick={handleBack}
       >
         <Image
@@ -410,7 +413,7 @@ const DogNeighbors = () => {
           className='-scale-x-100'
         />
       </button>
-      <div className='bg-bg-0 body2-semibold absolute top-3 left-1/2 flex h-9 max-w-[calc(100%-9rem)] -translate-x-1/2 items-center gap-1 rounded-full px-3.5 leading-[18px]! shadow-[0_2px_6px_#0000001f]'>
+      <div className='bg-bg-0 body2-semibold absolute top-[calc(var(--neighbor-top-inset)+0.75rem)] left-1/2 flex h-9 max-w-[calc(100%-9rem)] -translate-x-1/2 items-center gap-1 rounded-full px-3.5 leading-[18px]! shadow-[0_2px_6px_#0000001f]'>
         {data?.neighborhoodName && <span className='truncate'>{data.neighborhoodName}</span>}
         <span className='shrink-0'>멍이웃</span>
       </div>
@@ -441,7 +444,7 @@ const DogNeighbors = () => {
         />
       )}
       {hasBanner && !isLoading && !hasLoadError && (
-        <aside className='bg-bg-0 absolute inset-x-4 top-[68px] flex items-center gap-3 rounded-[16px] px-4 py-3.5 shadow-[0_-4px_16px_#0000001a]'>
+        <aside className='bg-bg-0 absolute inset-x-4 top-[calc(var(--neighbor-top-inset)+68px)] flex items-center gap-3 rounded-[16px] px-4 py-3.5 shadow-[0_-4px_16px_#0000001a]'>
           <div className={radius === 3 ? 'min-w-0 flex-1 space-y-1.5' : 'min-w-0 flex-1 space-y-1'}>
             <p className='body1-bold'>
               {data?.neighborCount === 0 ? '아직 근처에 멍이웃이 없어요' : '근처 멍이웃이 아직 적어요'}
