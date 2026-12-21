@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { eventBus } from '@shared/utils';
 import { STORAGE_KEYS } from '@shared/constants/storage';
 import { createSuppressibleJSONStorage } from '@shared/lib/storage';
 
@@ -28,6 +29,10 @@ const useGuardianSelectedPetStore = create<GuardianSelectedPetStore>()(
     }
   )
 );
+
+eventBus.subscribe('auth:logout', () => {
+  useGuardianSelectedPetStore.getState().setSelectedPetId(null);
+});
 
 function applySelectedPetId(petId: string | null) {
   useGuardianSelectedPetStore.getState().setSelectedPetId(petId);

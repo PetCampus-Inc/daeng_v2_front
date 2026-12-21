@@ -8,6 +8,8 @@ import {
   waitForPendingPushDeviceRegistration,
 } from '@features/push/model/pendingPushDeviceRegistration';
 
+import { clearAccountStorage } from './clearAccountStorage';
+
 /**
  * 로그아웃 함수
  *
@@ -47,6 +49,7 @@ const logout = async ({ notifyServer = true }: LogoutOptions = {}) => {
     // 로그아웃 API가 실패해도 로그아웃 처리
     tokenUtils.removeAccessToken();
     eventBus.publish('auth:logout');
+    clearAccountStorage();
     endPushDeviceLogout();
   }
 };
