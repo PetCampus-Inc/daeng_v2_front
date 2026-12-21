@@ -17,36 +17,14 @@ import { useShare } from '@shared/lib/device';
 import { parseNotificationEntrySource } from '@shared/lib/notification';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 import { PageError } from '@shared/ui/page-error';
-import { toast } from '@shared/ui/toast';
 import { Header } from '@widgets/Header';
-
-function showGuardianKindergartenNewsShareSuccessToast() {
-  const { shareSuccessToast } = guardianKindergartenNewsContent;
-
-  toast({
-    type: 'success',
-    nativeTitle: shareSuccessToast.nativeTitle,
-    titleParts: [
-      { text: '유치원 소식을 ' },
-      { text: '공유', bold: true },
-      { text: '했어요' },
-    ],
-    title: (
-      <>
-        <span className='text-text-primary-inverse'>유치원 소식을 </span>
-        <span className='body1-bold text-text-primary-inverse'>공유</span>
-        <span className='text-text-primary-inverse'>했어요</span>
-      </>
-    ),
-  });
-}
 
 /**
  * 보호자 유치원 소식 상세
  * - 원장 상세와 동일 UI (이미지 리스트/뷰어 포함)
  * - 상세 조회가 보호자 읽음 처리
  * - 수정·삭제·읽음 반응 없음
- * - 공유: OS 공유 시트 → 완료 시 accent 토스트 (스크롤 위치 유지)
+ * - 공유: OS 공유 시트 (스크롤 위치 유지)
  */
 function GuardianKindergartenNewsDetailPageContent() {
   const { detail } = guardianKindergartenNewsContent;
@@ -136,14 +114,12 @@ function GuardianKindergartenNewsDetailPageContent() {
     const shareUrl =
       typeof window !== 'undefined' ? window.location.href : route.kindergarten.news.detail.root.replace('[id]', item.id);
 
-    const shared = await share({
+    await share({
       title: item.title,
       subject: item.title,
       message: item.title,
       url: shareUrl,
     });
-
-    if (shared) showGuardianKindergartenNewsShareSuccessToast();
   }, [item, share]);
 
   if ((!schoolId && !isHomeReady) || isResolving) {

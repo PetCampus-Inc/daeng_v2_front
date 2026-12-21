@@ -163,9 +163,6 @@ const ownerKindergartenNewsContent = {
       nativeTitle: '사진을 저장하지 못했어요',
     },
   },
-  shareSuccessToast: {
-    nativeTitle: '유치원 소식을 공유했어요',
-  },
 } as const;
 
 export { ownerKindergartenNewsContent };
