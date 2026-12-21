@@ -136,6 +136,7 @@ function KindergartenMainPageContent() {
   const handleSavedModeClick = () => {
     setMapSheet(null);
     setSelectedMarkerId(null);
+    if (!isOnlyBookmarked) void setSnapIndex(2);
     toggleBookmarked();
   };
 
