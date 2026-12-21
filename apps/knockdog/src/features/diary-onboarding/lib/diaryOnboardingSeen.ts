@@ -1,6 +1,12 @@
+import { eventBus } from '@shared/utils';
+
 const DIARY_ONBOARDING_SEEN_KEY = 'diary-onboarding-seen';
 const DIARY_ONBOARDING_OPEN_DELAY_MS = 400;
 let hasMemorySeen = false;
+
+eventBus.subscribe('auth:logout', () => {
+  hasMemorySeen = false;
+});
 
 function hasSeenDiaryOnboarding() {
   if (hasMemorySeen) return true;
