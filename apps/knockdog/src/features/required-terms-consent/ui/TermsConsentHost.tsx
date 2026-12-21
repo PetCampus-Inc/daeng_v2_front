@@ -9,7 +9,7 @@ import { useSyncRequiredTermsOverlay } from '../lib/useSyncRequiredTermsOverlay'
 import { canSubmitA } from '../lib/termsCheckState';
 import { useModalFocus } from '../lib/useModalFocus';
 import { useTermsConsent } from '../model/useTermsConsent';
-import { TermsItemCheckControl, TermsMasterCheckControl } from './TermsCheckControl';
+import { TermsCheckControl } from './TermsCheckControl';
 
 /** 신규·기존 회원 공통 약관 동의 화면. 뒤로가기가 없고 탭 화면 위에 덮인다. */
 function TermsConsentHost() {
@@ -33,7 +33,6 @@ function TermsConsentHost() {
 
   if (!isOpen || !screen) return null;
 
-
   return (
     <div
       ref={dialogRef}
@@ -49,9 +48,7 @@ function TermsConsentHost() {
 
       <div className='flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-6'>
         <div className='flex flex-col gap-2'>
-          <h2 className='title2-bold text-text-primary'>
-            {requiredTermsConsentContent.title}
-          </h2>
+          <h2 className='h2-extrabold text-text-primary'>{requiredTermsConsentContent.title}</h2>
         </div>
 
         <div className='flex flex-col gap-2'>
@@ -62,8 +59,8 @@ function TermsConsentHost() {
             disabled={isSubmitting}
             onClick={() => handleMasterCheckedChange(!isAllChecked)}
           >
-            <TermsMasterCheckControl checked={isAllChecked} />
-            <span className='body1-bold text-text-secondary min-w-0 flex-1'>
+            <TermsCheckControl checked={isAllChecked} />
+            <span className='body1-bold text-text-primary min-w-0 flex-1'>
               {requiredTermsConsentContent.masterLabel}
             </span>
           </button>
@@ -74,16 +71,16 @@ function TermsConsentHost() {
               const hasDetailUrl = 'detailUrl' in item && Boolean(item.detailUrl);
 
               return (
-                <div key={item.id} className='flex items-center gap-2 px-4 py-3'>
+                <div key={item.id} className='flex items-start gap-2 px-4 py-3'>
                   <button
                     type='button'
-                    className='flex min-w-0 flex-1 items-center gap-2 text-left'
+                    className='flex min-w-0 flex-1 items-start gap-2 text-left'
                     aria-pressed={isChecked}
                     disabled={isSubmitting}
                     onClick={() => handleRequiredCheckedChange(item.id, !isChecked)}
                   >
-                    <TermsItemCheckControl checked={isChecked} />
-                    <span className='body2-semibold text-text-secondary min-w-0 flex-1'>{item.label}</span>
+                    <TermsCheckControl checked={isChecked} />
+                    <span className='body1-medium text-text-primary min-w-0 flex-1'>{item.label}</span>
                   </button>
                   {hasDetailUrl ? (
                     <button
@@ -108,16 +105,16 @@ function TermsConsentHost() {
               const config = OPTIONAL_CONSENT_CONFIG[item.type];
 
               return (
-                <div key={item.type} className='flex items-center gap-2 px-4 py-3'>
+                <div key={item.type} className='flex items-start gap-2 px-4 py-3'>
                   <button
                     type='button'
-                    className='flex min-w-0 flex-1 items-center gap-2 text-left'
+                    className='flex min-w-0 flex-1 items-start gap-2 text-left'
                     aria-pressed={isChecked}
                     disabled={isSubmitting}
                     onClick={() => handleOptionalCheckedChange(item.type, !isChecked)}
                   >
-                    <TermsItemCheckControl checked={isChecked} />
-                    <span className='body2-semibold text-text-secondary min-w-0 flex-1'>{item.title}</span>
+                    <TermsCheckControl checked={isChecked} />
+                    <span className='body1-medium text-text-primary min-w-0 flex-1'>{item.title}</span>
                   </button>
                   {config ? (
                     <button
@@ -136,9 +133,7 @@ function TermsConsentHost() {
 
           {/* "동의하지 않아도"는 선택 항목 이야기라, 필수만 보일 때는 숨긴다. */}
           {screen.optionalItems.length === 0 ? null : (
-            <p className='body3-regular text-text-tertiary px-4'>
-              {requiredTermsConsentContent.notice}
-            </p>
+            <p className='body2-regular text-primitive-neutral-500 pl-8'>{requiredTermsConsentContent.notice}</p>
           )}
         </div>
       </div>
