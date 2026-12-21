@@ -5,6 +5,7 @@ export { isValidLatLngBounds, toBounds } from './lib/map-adapter';
 export * from './model/useListOptionsUrlState';
 export * from './model/useSearchFilter';
 export { useTitleScrolledOut } from './model/useTitleScrolledOut';
+export { useIsListBookmarkPending, useListBookmarkToggle } from './model/useListBookmarkToggle';
 
 /** ui */
 export * from './ui/FilterBottomSheet';

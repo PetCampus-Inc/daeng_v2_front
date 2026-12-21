@@ -43,6 +43,8 @@ const useListBookmarkToggle = (savedMode = false) => {
           title: bookmarked ? '저장 목록에서 삭제했어요' : '저장 해제를 취소했어요',
           type: 'success',
           className: 'mx-4 w-[calc(100%-2rem)]',
+          // 실행취소가 있는 삭제 토스트는 웹에만 그려지므로, 이어지는 취소 토스트도 같은 웹 위치를 쓴다
+          isWebOnly: true,
           action: bookmarked ? {
             label: '실행취소',
             onSelect: () => mutate({ id, bookmarked: false, removed, onRestored }),
