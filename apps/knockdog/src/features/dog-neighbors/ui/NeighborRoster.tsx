@@ -220,9 +220,9 @@ const NeighborRoster = ({
                               </span>
                             )}
                           </p>
-                          {pin.pet.ageYears !== null && (
-                            <p className='caption1-regular text-text-tertiary leading-[18px]!'>{pin.pet.ageYears}살</p>
-                          )}
+                          <p className='caption1-regular text-text-tertiary leading-[18px]!'>
+                            {pin.pet.ageYears === null ? '정보 없음' : `${pin.pet.ageYears}살`}
+                          </p>
                         </div>
                         <button
                           type='button'
