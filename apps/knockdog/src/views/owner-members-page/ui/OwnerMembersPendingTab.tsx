@@ -11,6 +11,7 @@ import {
 import { formatDogName } from '@knockdog/ui/lib';
 import { ownerMembersEmptyContent } from '@views/owner-members-page/config/ownerMembersEmptyContent';
 import { hasListLoadFailed } from '@views/owner-members-page/lib/hasListLoadFailed';
+import { useDemoDb } from '@widgets/owner-tour';
 import { useOwnerRole } from '@features/role-conversion';
 
 import {
@@ -58,19 +59,24 @@ const SORT_BY_OPTION: Record<SortOption, OwnerPendingSort> = {
 interface ApprovalActionsProps {
   member: OwnerMember;
   disabled: boolean;
+  /** 체험(둘러보기) 중 테스트 대상이 아닌 원생이라 버튼을 막아야 하는지 */
+  isDemoBlocked: boolean;
   onApprove: (member: OwnerMember) => void;
   onReject: (member: OwnerMember) => void;
 }
 
-function ApprovalActions({ member, disabled, onApprove, onReject }: ApprovalActionsProps) {
+/** 거절·승인 버튼 묶음. 체험 중 테스트 대상이 아니면 `data-demo-blocked`로 막는다. */
+function ApprovalActions({ member, disabled, isDemoBlocked, onApprove, onReject }: ApprovalActionsProps) {
+  const demoAttributes = isDemoBlocked ? { 'data-demo-blocked': true } : { 'data-demo-allowed': true };
+
   return (
     <div data-testid='owner-members-pending-actions' className='gap-x1_5 flex shrink-0 items-center'>
-      <ApprovalActionButton action='reject' data-demo-allowed className='w-[63px]' disabled={disabled} onClick={() => onReject(member)} />
+      <ApprovalActionButton action='reject' {...demoAttributes} className='w-[63px]' disabled={disabled} onClick={() => onReject(member)} />
       <ApprovalActionButton
         action='approve'
         className='w-[63px]'
         data-testid='owner-members-approve-button'
-        data-demo-allowed
+        {...demoAttributes}
         disabled={disabled}
         onClick={() => onApprove(member)}
       />
@@ -91,6 +97,7 @@ function OwnerMembersPendingTab({ keyword }: OwnerMembersPendingTabProps) {
   const [sortOption, setSortOption] = useState<SortOption>('newest');
   const [approvedMember, setApprovedMember] = useState<OwnerMember | null>(null);
   const [rejectTarget, setRejectTarget] = useState<OwnerMember | null>(null);
+  const demoDb = useDemoDb();
   const { approveMutation, rejectMutation } = useOwnerMemberApprovalMutation({ userId });
   const pendingMembersQuery = useOwnerPendingMembersQuery({
     userId,
@@ -104,6 +111,13 @@ function OwnerMembersPendingTab({ keyword }: OwnerMembersPendingTabProps) {
   const isLoadFailed = hasListLoadFailed(pendingMembersQuery);
   const isInitialPending =
     !isLoadFailed && (!isResolved || pendingMembersQuery.isLoading || !pendingMembersQuery.isFetchedAfterMount);
+
+  /**
+   * 체험 중에는 말풍선이 가리키는 맨 위 원생만 누를 수 있다.
+   * 승인 체험을 이미 마쳤으면 모든 원생을 막는다.
+   */
+  const isDemoBlockedAt = (index: number) =>
+    isDemoModeActive() && !(index === 0 && demoDb?.tasks.approval === 'todo');
 
   /** 이미 취소·처리된 신청이면 안내하고, 아니면 실패 안내를 보여준다 */
   const showActionError = (error: unknown, failureTitle: string) => {
@@ -210,7 +224,7 @@ function OwnerMembersPendingTab({ keyword }: OwnerMembersPendingTabProps) {
               content={ownerMembersEmptyContent[keyword.length > 0 ? 'emptySearchResult' : 'emptyPending']}
             />
           ) : (
-            approvalRequests.map((member) => (
+            approvalRequests.map((member, index) => (
               <StudentTicketListItem
                 key={member.id}
                 name={member.dogName}
@@ -223,6 +237,7 @@ function OwnerMembersPendingTab({ keyword }: OwnerMembersPendingTabProps) {
                   <ApprovalActions
                     member={member}
                     disabled={isActionPending}
+                    isDemoBlocked={isDemoBlockedAt(index)}
                     onApprove={handleApprove}
                     onReject={handleRejectClick}
                   />
