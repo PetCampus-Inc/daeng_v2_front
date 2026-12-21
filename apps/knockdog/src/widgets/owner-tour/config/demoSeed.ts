@@ -184,7 +184,7 @@ function createDemoDb(userId: string): DemoDb {
         petId: DEMO_PET_ID_BASE + 101,
         parentId: null,
         authorType: 'GUARDIAN',
-        authorName: '김민지 보호자',
+        authorName: '김민지',
         content: '오늘도 감사합니다! 집에서는 간식을 조금 줄여볼게요. 피곤해 보이면 일찍 재울게요.',
         createdAt: `${today}T18:15:00+09:00`,
       },
