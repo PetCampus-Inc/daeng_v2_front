@@ -37,19 +37,9 @@ import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 import { PageError } from '@shared/ui/page-error';
 import { toast } from '@shared/ui/toast';
 import { Header } from '@widgets/Header';
-function showOwnerKindergartenNewsShareSuccessToast() {
-  const { shareSuccessToast } = ownerKindergartenNewsContent;
-
-  toast({
-    type: 'success',
-    nativeTitle: shareSuccessToast.nativeTitle,
-    title: shareSuccessToast.nativeTitle,
-  });
-}
-
 /**
  * 원장 유치원 소식 상세
- * - 공유: OS 공유 시트 → 완료 시 accent 토스트
+ * - 공유: OS 공유 시트
  * - 더보기: 수정/삭제 (목록과 동일)
  */
 function OwnerKindergartenNewsDetailPage() {
@@ -149,14 +139,12 @@ function OwnerKindergartenNewsDetailPage() {
         ? window.location.href
         : `/owner/news/${news.id}`;
 
-    const shared = await share({
+    await share({
       title: news.title,
       subject: news.title,
       message: news.title,
       url: shareUrl,
     });
-
-    if (shared) showOwnerKindergartenNewsShareSuccessToast();
   }, [news, share]);
 
   const handleDelete = useCallback(
