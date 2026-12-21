@@ -4,11 +4,12 @@ import { act, renderHook } from '@testing-library/react';
 import { METHODS } from '@knockdog/bridge-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useNativeTabBarDim } from './useNativeTabBarDim';
+import { useHideNativeTabBar, useNativeTabBarDim } from './useNativeTabBarDim';
 
 const mocks = vi.hoisted(() => ({
   isNativeWebView: vi.fn(),
-  request: vi.fn<(method: string, payload: { dimmed: boolean; requestId: number }) => Promise<void>>(),
+  request:
+    vi.fn<(method: string, payload: { dimmed?: boolean; visible?: boolean; requestId: number }) => Promise<void>>(),
 }));
 
 vi.mock('@shared/lib/device', () => ({ isNativeWebView: mocks.isNativeWebView }));
@@ -17,12 +18,12 @@ vi.mock('./BridgeProvider', () => {
   return { useBridge: () => bridge };
 });
 
-describe('useNativeTabBarDim', () => {
-  beforeEach(() => {
-    mocks.isNativeWebView.mockReturnValue(true);
-    mocks.request.mockReset().mockResolvedValue(undefined);
-  });
+beforeEach(() => {
+  mocks.isNativeWebView.mockReturnValue(true);
+  mocks.request.mockReset().mockResolvedValue(undefined);
+});
 
+describe('useNativeTabBarDim', () => {
   it('dims on open, restores the dim on resume, and clears it on close', () => {
     const view = renderHook(useNativeTabBarDim, { initialProps: false });
     expect(mocks.request).not.toHaveBeenCalled();
@@ -61,5 +62,27 @@ describe('useNativeTabBarDim', () => {
     view.unmount();
 
     expect(mocks.request).not.toHaveBeenCalled();
+  });
+});
+
+describe('useHideNativeTabBar', () => {
+  it('hides the tab on open and focus, then restores it on close', () => {
+    const view = renderHook((isOpen) => useHideNativeTabBar(isOpen, { rehideOnTabFocus: true }), {
+      initialProps: false,
+    });
+    expect(mocks.request).not.toHaveBeenCalled();
+
+    view.rerender(true);
+    act(() => {
+      window.dispatchEvent(new Event('knockdog:native-tab-focus'));
+    });
+    view.rerender(false);
+    window.dispatchEvent(new Event('knockdog:native-tab-focus'));
+
+    expect(mocks.request.mock.calls.map(([method, payload]) => [method, payload.visible])).toEqual([
+      [METHODS.navSetBottomTabBarVisible, false],
+      [METHODS.navSetBottomTabBarVisible, false],
+      [METHODS.navSetBottomTabBarVisible, true],
+    ]);
   });
 });

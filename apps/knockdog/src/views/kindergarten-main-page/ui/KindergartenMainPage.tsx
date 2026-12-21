@@ -119,7 +119,8 @@ function KindergartenMainPageContent() {
     setSnapIndex(0);
   }, !isCollapsed || !!pendingDetailItem);
   useNativeTabBarDim(isPermissionDialogOpen);
-  useHideNativeTabBar(isSearchResult || isFilterBottomSheetOpen || !!detailItem || !!pendingDetailItem, {
+  const isNativeTabBarHidden = isSearchResult || isFilterBottomSheetOpen || !!detailItem || !!pendingDetailItem;
+  useHideNativeTabBar(isNativeTabBarHidden, {
     rehideOnTabFocus: true,
   });
 
@@ -248,7 +249,9 @@ function KindergartenMainPageContent() {
   /** 목록 시트·유치원 바텀시트 위 16px에 붙어 같이 움직이는 플로팅 버튼들(멍이웃, 저장한 유치원, 현위치) */
   const renderFloatingButtons = (showNeighborTooltip = true) => (
     <>
-      {!isSearchResult && !isOnlyBookmarked && <NeighborEntry showTooltip={showNeighborTooltip} />}
+      {!isSearchResult && !isOnlyBookmarked && (
+        <NeighborEntry showTooltip={showNeighborTooltip} isNativeTabBarHidden={isNativeTabBarHidden} />
+      )}
       <div className='gap-x4 pointer-events-auto absolute right-4 bottom-4 flex flex-col'>
         <FloatingActionButton
           icon={isOnlyBookmarked ? 'BookmarkFill' : 'BookmarkLine'}

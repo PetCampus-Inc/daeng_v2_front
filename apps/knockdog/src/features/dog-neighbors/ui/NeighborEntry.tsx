@@ -10,16 +10,17 @@ import { NeighborPhoto, NeighborSheet } from './NeighborSheet';
 
 import { useUserStore } from '@entities/user';
 import { ApiError, REQUEST_FAILED_MESSAGE } from '@shared/api';
-import { useStackNavigation } from '@shared/lib/bridge';
+import { useHideNativeTabBar, useStackNavigation } from '@shared/lib/bridge';
 import { toast } from '@shared/ui/toast';
 
 const TOOLTIP_KEY = 'dog-neighbors:intro';
 
 interface NeighborEntryProps {
   showTooltip?: boolean;
+  isNativeTabBarHidden?: boolean;
 }
 
-const NeighborEntry = ({ showTooltip = true }: NeighborEntryProps) => {
+const NeighborEntry = ({ showTooltip = true, isNativeTabBarHidden = false }: NeighborEntryProps) => {
   const userId = useUserStore((state) => state.user?.userId);
   const { push } = useStackNavigation();
   const client = useQueryClient();
@@ -27,6 +28,8 @@ const NeighborEntry = ({ showTooltip = true }: NeighborEntryProps) => {
   const tooltipTimer = useRef<number | undefined>(undefined);
   const exposureLock = useRef(false);
   const [sheet, setSheet] = useState<'register' | 'exposure' | null>(null);
+  useHideNativeTabBar(sheet !== null && !isNativeTabBarHidden, { rehideOnTabFocus: true });
+
   const { data, refetch, isFetching } = useQuery({
     queryKey: neighborKeys.entry(userId),
     queryFn: getNeighborEntry,
