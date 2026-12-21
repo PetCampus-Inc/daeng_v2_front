@@ -2,7 +2,6 @@
 
 import {
   useCallback,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -42,7 +41,6 @@ function MemoEditSheet({ isOpen, close, initialContent = '', onSave, onDelete }:
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isComposingRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const sheetRef = useRef<HTMLDivElement>(null);
   const isEditMode = initialContent.length > 0;
   const characterCount = Math.min(countMemoCharacters(content), MEMO_INPUT_MAX_CONTENT_LENGTH);
   const canSave = normalizeMemoContent(content).length > 0 && !isSubmitting;
@@ -65,27 +63,6 @@ function MemoEditSheet({ isOpen, close, initialContent = '', onSave, onDelete }:
   useLayoutEffect(() => {
     if (textareaRef.current) fitTextareaHeight(textareaRef.current);
   }, [content, isOpen, fitTextareaHeight]);
-
-  // 키보드가 올라오면 시트를 키보드 바로 위에 붙인다. vaul의 자동 위치 조정은 끄고(repositionInputs=false),
-  // 눈에 보이는 화면(visualViewport)의 아래 끝에 맞춘다. iOS는 화면이 위로 밀려 있어도(offsetTop) 그만큼 빼야 틈이 안 생긴다.
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!isOpen || !viewport) return;
-
-    const syncKeyboardInset = () => {
-      const sheet = sheetRef.current;
-      if (!sheet) return;
-      const keyboardInset = Math.max(window.innerHeight - viewport.height - viewport.offsetTop, 0);
-      sheet.style.bottom = `${keyboardInset}px`;
-    };
-
-    viewport.addEventListener('resize', syncKeyboardInset);
-    viewport.addEventListener('scroll', syncKeyboardInset);
-    return () => {
-      viewport.removeEventListener('resize', syncKeyboardInset);
-      viewport.removeEventListener('scroll', syncKeyboardInset);
-    };
-  }, [isOpen]);
 
   const handleContentChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
     // 한글 조합 중에는 글자를 자르지 않고, 조합이 끝나는 순간 100자로 맞춘다
@@ -128,9 +105,9 @@ function MemoEditSheet({ isOpen, close, initialContent = '', onSave, onDelete }:
   };
 
   return (
-    <BottomSheet.Root open={isOpen} repositionInputs={false} onOpenChange={(open) => !open && close()}>
+    <BottomSheet.Root open={isOpen} onOpenChange={(open) => !open && close()}>
       <BottomSheet.Overlay className='z-overlay' />
-      <BottomSheet.Body ref={sheetRef} className='z-modal overflow-hidden rounded-t-[24px]'>
+      <BottomSheet.Body className='z-modal overflow-hidden rounded-t-[24px]'>
         <BottomSheet.Handle className='bg-fill-secondary-400 mb-x4 h-1' />
         <BottomSheet.Header className='pr-x5'>
           <BottomSheet.Title>메모</BottomSheet.Title>

@@ -31,7 +31,7 @@ const BreedSelector = ({ ref, className, value, required, errorMessage, onChange
   };
 
   return (
-    <BottomSheet.Root open={isOpen} onOpenChange={setIsOpen} repositionInputs={false}>
+    <BottomSheet.Root open={isOpen} onOpenChange={setIsOpen}>
       <BottomSheet.Overlay className='z-overlay' />
 
       <BottomSheet.Trigger asChild>

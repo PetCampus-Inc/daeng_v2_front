@@ -254,3 +254,17 @@
     transform: translate3d(var(--initial-transform, 100%), 0, 0);
   }
 }
+
+/* Input sheets use the visible viewport, including on iOS WebView. */
+[data-vaul-drawer][data-vaul-keyboard-open='true'] {
+  bottom: var(--vaul-keyboard-inset) !important;
+  max-height: calc(var(--vaul-keyboard-viewport-height) - var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) !important;
+  overflow-y: auto !important;
+  touch-action: pan-y !important;
+  overscroll-behavior: contain;
+}
+
+/* The overscroll filler must not become part of the keyboard scroll area. */
+[data-vaul-drawer][data-vaul-keyboard-open='true']::after {
+  content: none !important;
+}

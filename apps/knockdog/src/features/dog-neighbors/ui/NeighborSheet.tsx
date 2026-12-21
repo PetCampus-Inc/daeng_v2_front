@@ -32,10 +32,14 @@ const NeighborSheet = ({
     }}
   >
     <BottomSheet.Portal>
-      <BottomSheet.Overlay className='z-overlay bg-[rgba(15,20,26,0.7)]' />
-      <BottomSheet.Body className='z-modal mx-auto max-w-120 overflow-y-auto rounded-t-[20px]'>
+      <BottomSheet.Overlay className='z-overlay bg-[rgba(15,20,26,0.7)] data-[vaul-keyboard-open=true]:opacity-0!' />
+      <BottomSheet.Body className='group/neighbor-sheet z-modal mx-auto max-w-120 overflow-y-auto rounded-t-[20px]'>
         <BottomSheet.Handle
-          className={cn('bg-primitive-neutral-300 mt-2 h-1 w-10', layout === 'received' ? 'mb-4' : 'mb-5')}
+          className={cn(
+            'bg-primitive-neutral-300 mt-2 h-1 w-10',
+            layout === 'received' ? 'mb-4' : 'mb-5',
+            'group-data-[vaul-keyboard-compact]/neighbor-sheet:mt-1 group-data-[vaul-keyboard-compact]/neighbor-sheet:mb-0'
+          )}
         />
         <BottomSheet.Header
           className={cn(
@@ -44,7 +48,8 @@ const NeighborSheet = ({
             layout === 'entry' && headingIcon && 'gap-1.5 pt-5 pb-0',
             layout !== 'entry' && 'py-[14px] pr-5',
             (layout === 'compose' || layout === 'bubble') && 'mt-4',
-            headingIcon && 'items-center text-center'
+            headingIcon && 'items-center text-center',
+            'group-data-[vaul-keyboard-compact]/neighbor-sheet:mt-0 group-data-[vaul-keyboard-compact]/neighbor-sheet:gap-0 group-data-[vaul-keyboard-compact]/neighbor-sheet:py-1'
           )}
         >
           {headingIcon}
@@ -69,7 +74,8 @@ const NeighborSheet = ({
             layout === 'entry' && 'pt-0 pb-[max(2rem,var(--safe-area-inset-bottom,0px))]',
             layout === 'entry' && headingIcon && 'pt-5 pb-[max(34px,var(--safe-area-inset-bottom,0px))]',
             layout === 'received' && 'pb-[calc(1.25rem+var(--safe-area-inset-bottom,0px))]',
-            (layout === 'bubble' || layout === 'compose') && 'pb-[calc(4rem+var(--safe-area-inset-bottom,0px))]'
+            (layout === 'bubble' || layout === 'compose') && 'pb-[calc(4rem+var(--safe-area-inset-bottom,0px))]',
+            'group-data-[vaul-keyboard-compact]/neighbor-sheet:pt-0 group-data-[vaul-keyboard-compact]/neighbor-sheet:pb-1 group-data-[vaul-keyboard-open=true]/neighbor-sheet:pb-4'
           )}
         >
           {children}
