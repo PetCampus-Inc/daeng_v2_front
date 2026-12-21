@@ -15,6 +15,7 @@ import { OwnerPassTemplateManagementSection } from '@views/mypage/ui/OwnerPassTe
 import { Header } from '@widgets/Header';
 
 import { DogSelectSheet, NoDogPrompt } from '@features/dog-profile';
+import { OwnerTourBanner, useStartOwnerTour } from '@widgets/owner-tour';
 import {
   ownerMypageContent,
   OwnerKindergartenCard,
@@ -70,7 +71,7 @@ function MypageContent() {
   const { navigateToTab } = useTabNavigation();
   const [isSwitchingRole, setIsSwitchingRole] = useState(false);
   const user = useUserStore((state) => state.user);
-  const { data: userInfoResponse } = useUserInfoQuery(user?.userId);
+  const { data: userInfoResponse, isPending: isUserInfoPending } = useUserInfoQuery(user?.userId);
   const userInfo = userInfoResponse?.userId === user?.userId ? userInfoResponse : undefined;
   const { isOwner: isOwnerVerified, isResolved: isOwnerRoleResolved } = useOwnerRole();
   const { isOwnerView, isGuardianView, canToggleRoleView, setRoleView } = useMypageRoleView();
@@ -102,6 +103,9 @@ function MypageContent() {
       <DogSelectSheet isOpen={isOpen} close={close} dogs={petListResponse?.data || []} />
     ));
   };
+
+  const startOwnerTour = useStartOwnerTour();
+  const userId = user?.userId;
 
   const hasDogs = (petListResponse?.data?.length ?? 0) > 0;
   const shouldShowOwnerVerification = isOwnerRoleResolved && !isOwnerVerified;
@@ -331,7 +335,17 @@ function MypageContent() {
 
         {!isOwnerView && shouldShowOwnerVerification ? (
           <div className='bg-bg-0 -mt-2 px-4 pb-5'>
-            <OwnerVerificationEntry requiresLogin={false} variant='banner' />
+            {!user?.userId || userInfo?.ownerTourCompleted ? (
+              <OwnerVerificationEntry
+                requiresLogin={false}
+                variant='banner'
+                // 체험을 끝낸 계정도 안내 시트 마지막 장에서 체험에 다시 들어갈 수 있다.
+                onStartTour={userId ? () => startOwnerTour(userId) : undefined}
+              />
+            ) : isUserInfoPending ? null : (
+              // 완료 여부를 받기 전에는 배너를 그리지 않는다. 문구가 바뀌며 깜빡인다.
+              <OwnerTourBanner userId={user.userId} />
+            )}
           </div>
         ) : null}
 

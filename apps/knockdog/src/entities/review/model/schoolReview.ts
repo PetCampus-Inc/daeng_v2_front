@@ -2,6 +2,8 @@ import { resolvePublicImageSrc } from '@shared/lib';
 
 type SchoolReviewSort = 'LATEST' | 'RATING_HIGH' | 'RATING_LOW' | 'HELPFUL';
 
+type ReviewReportStatus = 'RECEIVED' | 'NO_ACTION';
+
 interface SchoolReviewItemDto {
   id?: number | null;
   schoolId?: number | string | null;
@@ -17,6 +19,7 @@ interface SchoolReviewItemDto {
   helpfulCount?: number | null;
   helpedByMe?: boolean | null;
   reportedByMe?: boolean | null;
+  myReportStatus?: ReviewReportStatus | null;
   mine?: boolean | null;
   isCurrentlyAttending?: boolean | null;
 }
@@ -43,6 +46,7 @@ interface SchoolReview {
   helpfulCount: number;
   helpedByMe: boolean;
   reportedByMe: boolean;
+  myReportStatus: ReviewReportStatus | null;
   mine: boolean;
   isCurrentlyAttending: boolean | null;
 }
@@ -201,6 +205,7 @@ function toSchoolReview(dto: SchoolReviewItemDto): SchoolReview | null {
     helpfulCount: toCount(dto.helpfulCount),
     helpedByMe: dto.helpedByMe === true,
     reportedByMe: dto.reportedByMe === true,
+    myReportStatus: dto.myReportStatus ?? null,
     mine: dto.mine === true,
     isCurrentlyAttending: dto.isCurrentlyAttending ?? null,
   };
@@ -261,6 +266,22 @@ interface SchoolReviewSummaryDto {
   distribution?: SchoolReviewSummaryDistributionDto[] | null;
   canWrite?: boolean | null;
   myReviewId?: number | string | null;
+  /** 보이는 리뷰가 3개 미만이거나 아직 요약이 만들어지지 않았으면 null */
+  aiSummary?: SchoolReviewAiSummaryDto | null;
+}
+
+interface SchoolReviewAiSummaryDto {
+  lines?: (string | null)[] | null;
+  reviewCount?: number | null;
+  generatedAt?: string | number[] | null;
+}
+
+/** AI 리뷰 요약. 화면에는 lines를 한 줄씩 보여 주고 reviewCount를 '리뷰 N개 기준'으로 쓴다. */
+interface SchoolReviewAiSummary {
+  /** 1~3줄 */
+  lines: string[];
+  reviewCount: number;
+  generatedAt: string;
 }
 
 interface SchoolReviewSummary {
@@ -271,6 +292,24 @@ interface SchoolReviewSummary {
   percentages: [number, number, number, number, number];
   canWrite: boolean;
   myReviewId: number | null;
+  aiSummary: SchoolReviewAiSummary | null;
+}
+
+const AI_SUMMARY_MAX_LINES = 3;
+
+/** 요약 문장이 하나도 없으면 요약이 없는 것으로 본다. */
+function toSchoolReviewAiSummary(dto: SchoolReviewAiSummaryDto | null | undefined): SchoolReviewAiSummary | null {
+  const lines = (dto?.lines ?? []).flatMap((line) => {
+    const text = typeof line === 'string' ? line.trim() : '';
+    return text ? [text] : [];
+  });
+  if (lines.length === 0) return null;
+
+  return {
+    lines: lines.slice(0, AI_SUMMARY_MAX_LINES),
+    reviewCount: toCount(dto?.reviewCount),
+    generatedAt: toDateTime(dto?.generatedAt),
+  };
 }
 
 function toPercent(value: number | null | undefined) {
@@ -301,6 +340,7 @@ function toSchoolReviewSummary(dto: SchoolReviewSummaryDto | null | undefined): 
     percentages,
     canWrite: dto?.canWrite !== false,
     myReviewId: parseSchoolId(dto?.myReviewId),
+    aiSummary: toSchoolReviewAiSummary(dto?.aiSummary),
   };
 }
 
@@ -333,6 +373,7 @@ export type {
   ReviewableSchool,
   ReviewableSchoolDto,
   SchoolReview,
+  SchoolReviewAiSummary,
   SchoolReviewItemDto,
   SchoolReviewListDto,
   SchoolReviewPage,

@@ -8,4 +8,7 @@ export type {
   AnalyticsSetUserIdParams,
   AnalyticsSetUserIdResult,
   AnalyticsParamValue,
+  RecordingSupportResult,
+  SetRecordingConsentParams,
+  SetRecordingConsentResult,
 } from './types';

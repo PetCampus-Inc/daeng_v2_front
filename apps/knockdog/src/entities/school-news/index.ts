@@ -12,6 +12,7 @@ export {
   postSchoolNewsImageUploadUrls,
   putSchoolNews,
   putSchoolNewsDraft,
+  putSchoolNewsNotice,
 } from './api/schoolNews';
 export {
   SCHOOL_NEWS_PREVIEW_QUERY_KEY,
@@ -37,6 +38,7 @@ export {
 } from './api/useSchoolNewsDraftQuery';
 export {
   SCHOOL_NEWS_QUERY_KEY,
+  SCHOOL_NEWS_SEARCH_QUERY_KEY,
   schoolNewsQueryKey,
   useDeleteSchoolNews,
   useRemoveSchoolNewsItem,

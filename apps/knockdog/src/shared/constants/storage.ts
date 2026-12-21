@@ -18,6 +18,9 @@ const STORAGE_KEYS = {
   OWNER_DAILY_NOTICE_DRAFT_PREFIX: 'OWNER_DAILY_NOTICE_DRAFT_',
   /** 원장 일과 탭 (등원 처리 / 오늘 등원) — WebView remount 후에도 유지 */
   OWNER_DAILY_TAB: 'OWNER_DAILY_TAB',
+  OWNER_NOTICE_RETURN_AT: 'OWNER_NOTICE_RETURN_AT',
+  /** 오늘 알림장을 모두 보낸 뒤 일과 등원목록에서 완료 토스트를 띄울 때 사용 */
+  OWNER_DAILY_ALL_SENT_TOAST: 'OWNER_DAILY_ALL_SENT_TOAST',
   /** 원장 일과 원생 프로필 왕복 시 복원할 날짜와 목록 위치 */
   OWNER_DAILY_VIEW: 'OWNER_DAILY_VIEW',
   LINKED_SOCIAL_USER: 'LINKED_SOCIAL_USER',

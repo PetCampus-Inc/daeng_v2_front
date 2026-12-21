@@ -1,5 +1,4 @@
 import type { SchoolReviewSummary } from '@entities/review';
-import { cn } from '@knockdog/ui/lib';
 
 const SCORE_LABELS = [5, 4, 3, 2, 1] as const;
 
@@ -12,10 +11,9 @@ function ReviewRatingSummary({ summary }: ReviewRatingSummaryProps) {
   const score = summary.averageRating;
   const filledStarCount = summary.filledStarCount;
   const percents = summary.percentages;
-  const maxPercent = Math.max(...percents);
 
   return (
-    <div className='flex w-full items-center gap-2'>
+    <div className='gap-x6 flex w-full items-center'>
       <div className='flex w-[114px] shrink-0 flex-col items-center gap-1.5'>
         <p className='text-text-primary w-full text-center text-[40px] leading-10 font-extrabold tracking-[-0.02em]'>
           {score.toFixed(1)}
@@ -35,29 +33,27 @@ function ReviewRatingSummary({ summary }: ReviewRatingSummaryProps) {
             </div>
           ))}
         </div>
-        <p className='caption1-semibold text-fill-secondary-500 w-full text-center'>
+        <p className='caption1-semibold text-fill-secondary-500 w-full text-center leading-[18px]'>
           리뷰 {total.toLocaleString('ko-KR')}개
         </p>
       </div>
 
-      <div className='flex min-w-0 flex-1 flex-col'>
+      <div className='gap-x1_5 flex min-w-0 flex-1 flex-col'>
         {SCORE_LABELS.map((label, index) => {
           const percent = percents[index] ?? 0;
-          const isHighlighted = maxPercent > 0 && percent === maxPercent;
 
           return (
-            <div key={label} className='flex items-center gap-2'>
-              <p className='caption1-semibold text-text-secondary w-6 text-right'>{label}</p>
-              <div className='bg-fill-secondary-300 relative h-1.5 min-w-0 flex-1 rounded-full'>
+            <div key={label} className='gap-x2 flex items-center'>
+              <p className='caption1-semibold text-fill-secondary-500 w-x2 shrink-0 leading-[18px]'>{label}</p>
+              <div className='bg-fill-secondary-100 h-x1_5 relative min-w-0 flex-1 overflow-clip rounded-full'>
                 <div
-                  className={cn(
-                    'absolute inset-y-0 left-0 rounded-full',
-                    isHighlighted ? 'bg-fill-primary-500' : 'bg-fill-secondary-400'
-                  )}
+                  className='bg-fill-primary-500 absolute inset-y-0 left-0 rounded-full'
                   style={{ width: `${percent}%` }}
                 />
               </div>
-              <p className='caption1-semibold text-text-secondary w-9 text-right'>{percent}%</p>
+              <p className='caption1-regular text-text-caption w-[30px] shrink-0 text-right leading-[18px]'>
+                {percent}%
+              </p>
             </div>
           );
         })}

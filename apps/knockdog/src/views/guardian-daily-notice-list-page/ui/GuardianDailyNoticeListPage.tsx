@@ -1,36 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Icon } from '@knockdog/ui';
-import { overlay } from 'overlay-kit';
-
 import { useGuardianSchoolConnectionSchoolsQuery, useGuardianSchoolConnectionsQuery } from '@entities/guardian-home';
 import { useUserStore } from '@entities/user';
-import { GuardianAlbumMonthPickerSheet } from '@views/guardian-album-page/ui/GuardianAlbumMonthPickerSheet';
-import { GuardianAlbumScrollTopButton } from '@views/guardian-album-page/ui/GuardianAlbumScrollTopButton';
-import { guardianDailyNoticeListContent } from '@views/guardian-daily-notice-list-page/config/guardianDailyNoticeListContent';
-import { isDisconnectedListMock } from '@views/guardian-daily-notice-list-page/config/guardianDailyNoticeListMock';
-import { useGuardianDailyNoticeMonthList } from '@views/guardian-daily-notice-list-page/model/useGuardianDailyNoticeMonthList';
-import { GuardianDailyNoticeListMonthEmpty } from '@views/guardian-daily-notice-list-page/ui/GuardianDailyNoticeListMonthEmpty';
-import { GuardianDailyNoticeListMonthList } from '@views/guardian-daily-notice-list-page/ui/GuardianDailyNoticeListMonthList';
-import { GuardianDailyNoticeListMonthNav } from '@views/guardian-daily-notice-list-page/ui/GuardianDailyNoticeListMonthNav';
-import { SafeArea } from '@shared/ui/safe-area';
 import { useGuardianSelectedPet } from '@views/guardian-kindergarten-page/model/useGuardianSelectedPet';
-import { useGuardianKindergartenHome } from '@views/guardian-kindergarten-page/model/useGuardianKindergartenHome';
-import {
-  toKindergartenSelectOptions,
-  toKindergartenSelectOptionsFromConnections,
-  toMonthEndDateKey,
-} from '@views/guardian-kindergarten-page/model/toKindergartenSelectOptions';
+import { GuardianNoticeMonth } from '@views/guardian-kindergarten-page/ui/GuardianNoticeMonth';
 import { pushGuardianDailyNoticeDetail } from '@views/guardian-kindergarten-page/lib/pushGuardianDailyNoticeDetail';
 import { Header } from '@widgets/Header';
 import { route } from '@shared/constants/route';
 import { useStackNavigation, useTabNavigation, useNativeBackHandler } from '@shared/lib/bridge';
-import { addMonths, startOfDay } from '@shared/lib/calendar-date';
-import { KindergartenSelectSheet } from '@shared/ui/kindergarten-select-sheet';
+import { startOfDay } from '@shared/lib/calendar-date';
+import { SafeArea } from '@shared/ui/safe-area';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
-import { toast } from '@shared/ui/toast';
+import { getNoticeMonths, sortNoticeSchools } from '../model/noticeSchools';
+import { GuardianDailyNoticeListMonthEmpty } from './GuardianDailyNoticeListMonthEmpty';
+import { NoticeSchoolSelector } from './NoticeSchoolSelector';
 
 function startOfMonth(date: Date) {
   return startOfDay(new Date(date.getFullYear(), date.getMonth(), 1));
@@ -45,147 +30,24 @@ function parseMonthQuery(value: string | null) {
   return startOfMonth(new Date(year, month - 1, 1));
 }
 
-function parseDateKey(dateKey: string) {
-  const [year, month, day] = dateKey.split('-');
-  return startOfDay(new Date(Number(year), Number(month) - 1, Number(day)));
-}
-
-function parseSchoolIdQuery(value: string | null) {
-  return value?.trim() ? value : null;
-}
-
-function GuardianDailyNoticeListPage() {
-  const content = guardianDailyNoticeListContent;
+export const GuardianDailyNoticeListPage = () => {
   const searchParams = useSearchParams();
   const { navigateToTab } = useTabNavigation();
   const { push, back } = useStackNavigation();
-  const { selectedPetId, isPetsReady } = useGuardianSelectedPet();
-  const { firstAttendedAt, linkedKindergarten, status } = useGuardianKindergartenHome();
+  const { selectedPetId, isPetsReady, isPetsError, refetchPets } = useGuardianSelectedPet();
   const userId = useUserStore((state) => state.user?.userId);
-  const { data: connections, isPending: isMembershipPending } = useGuardianSchoolConnectionSchoolsQuery({
-    userId,
-    petId: selectedPetId,
-    enabled: Boolean(userId) && Boolean(selectedPetId),
-  });
-  const { data: connectionHistory } = useGuardianSchoolConnectionsQuery({
-    userId,
-    petId: selectedPetId,
-    enabled: Boolean(userId) && Boolean(selectedPetId),
-  });
-  const isMockMode = isDisconnectedListMock(searchParams.get('mock'));
-  const schoolIdFromQuery = parseSchoolIdQuery(searchParams.get('schoolId'));
+  const params = { userId, petId: selectedPetId, enabled: Boolean(userId && selectedPetId) };
+  const schoolsQuery = useGuardianSchoolConnectionSchoolsQuery(params);
+  const historyQuery = useGuardianSchoolConnectionsQuery(params);
+  const schoolIdFromQuery = searchParams.get('schoolId')?.trim() || null;
   const noticeReturnDate = searchParams.get('date')?.trim() || null;
   const isFromNoticeDetail = searchParams.get('from') === 'notice' && Boolean(noticeReturnDate);
-
-  const isDisconnected = status === 'disconnected' || isMockMode;
-
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [selectedKindergartenId, setSelectedKindergartenId] = useState<string | null>(null);
-  const [requestedMonth, setRequestedMonth] = useState(
-    () => parseMonthQuery(searchParams.get('month')) ?? startOfMonth(new Date())
-  );
-  const [isScrollTopVisible, setIsScrollTopVisible] = useState(false);
-
-  const disconnectedUntilKey = isDisconnected ? toMonthEndDateKey(new Date()) : null;
-
-  /** 학교 단위 목록. 없으면 home 현재 연결 1건 */
-  const kindergartens = useMemo(() => {
-    const fromConnections = toKindergartenSelectOptionsFromConnections(connections ?? []);
-    if (fromConnections.length > 0) return fromConnections;
-    return toKindergartenSelectOptions(linkedKindergarten, disconnectedUntilKey);
-  }, [connections, disconnectedUntilKey, linkedKindergarten]);
-  const canSelectKindergarten = kindergartens.length > 1;
-  const defaultKindergartenId =
-    kindergartens.find((item) => item.attendedUntil == null)?.id ?? kindergartens[0]?.id ?? null;
-  const queryKindergartenId = useMemo(() => {
-    if (!schoolIdFromQuery) return null;
-    return (
-      kindergartens.find(
-        (item) => item.schoolId === schoolIdFromQuery || item.id === schoolIdFromQuery
-      )?.id ?? null
-    );
-  }, [kindergartens, schoolIdFromQuery]);
-
-  const resolvedKindergartenId =
-    selectedKindergartenId ?? queryKindergartenId ?? defaultKindergartenId;
-  const selectedKindergarten =
-    kindergartens.find((item) => item.id === resolvedKindergartenId) ??
-    kindergartens[0] ??
-    null;
-  const selectedAttendedUntilKey = selectedKindergarten?.attendedUntil ?? null;
-  const selectedAttendedFromKey = selectedKindergarten?.attendedFrom ?? null;
-  const selectedAttendedUntil = useMemo(
-    () => (selectedAttendedUntilKey ? parseDateKey(selectedAttendedUntilKey) : null),
-    [selectedAttendedUntilKey]
-  );
-  const selectedAttendedFrom = useMemo(
-    () => (selectedAttendedFromKey ? parseDateKey(selectedAttendedFromKey) : null),
-    [selectedAttendedFromKey]
-  );
-  const selectedSchoolId = selectedKindergarten?.schoolId ?? selectedKindergarten?.id ?? null;
-  const isSelectedDisconnected = selectedAttendedUntil != null || isDisconnected;
-
-  const membershipPeriods = useMemo(() => {
-    if (!selectedSchoolId) return [];
-
-    return (connectionHistory ?? [])
-      .filter((connection) => connection.schoolId === selectedSchoolId && connection.connectedAt)
-      .map((connection) => ({
-        connectedAt: connection.connectedAt!,
-        disconnectedAt: connection.disconnectedAt,
-      }))
-      .sort((left, right) => right.connectedAt.getTime() - left.connectedAt.getTime());
-  }, [connectionHistory, selectedSchoolId]);
-
-  const {
-    timeline,
-    effectiveFirstAttendedAt,
-    lastAvailableMonth,
-    isPending,
-  } = useGuardianDailyNoticeMonthList({
-    schoolId: selectedSchoolId,
-    petId: selectedPetId,
-    selectedMonth: requestedMonth,
-    firstAttendedAt,
-    attendedFrom: selectedAttendedFrom,
-    attendedUntil: selectedAttendedUntil,
-    isDisconnected: isSelectedDisconnected,
-    isPetsReady,
-    isMembershipPending,
-    membershipPeriods,
-  });
-
-  const selectedMonth = useMemo(() => {
-    if (!isSelectedDisconnected || !lastAvailableMonth) return requestedMonth;
-    const cap = startOfMonth(lastAvailableMonth);
-    return requestedMonth.getTime() > cap.getTime() ? cap : requestedMonth;
-  }, [isSelectedDisconnected, lastAvailableMonth, requestedMonth]);
-
-  const minMonth = useMemo(
-    () =>
-      startOfMonth(
-        // records firstAvailableMonth(전체 이력) > schools 최신 connectedAt
-        effectiveFirstAttendedAt ?? selectedAttendedFrom ?? firstAttendedAt ?? new Date(2020, 0, 1)
-      ),
-    [effectiveFirstAttendedAt, firstAttendedAt, selectedAttendedFrom]
-  );
-  const maxMonth = useMemo(
-    () =>
-      startOfMonth(
-        // 다니는 중이면 lastAvailableMonth=null → 이번 달까지
-        lastAvailableMonth ?? selectedAttendedUntil ?? new Date()
-      ),
-    [lastAvailableMonth, selectedAttendedUntil]
-  );
-  /** 최초 연결월(하한)에 있을 때만 이전 달 이동 차단 — 재연결 월 배너와 무관 */
-  const canGoPrevMonth = selectedMonth.getTime() > minMonth.getTime();
-  const canGoNextMonth = selectedMonth.getTime() < maxMonth.getTime();
-
-  const title = selectedKindergarten?.name ?? linkedKindergarten?.name ?? '';
-
-  const hasRows = timeline.length > 0;
-  /** 펫/상세 조회 끝나기 전 empty 일러스트가 스치지 않게 */
-  const isListLoading = isPending;
+  const [selectedId, setSelectedId] = useState(schoolIdFromQuery);
+  const [requestedMonth, setRequestedMonth] = useState(() => parseMonthQuery(searchParams.get('month')));
+  const [isList, setIsList] = useState(true);
+  const history = historyQuery.data ?? [];
+  const schools = sortNoticeSchools(schoolsQuery.data?.length ? schoolsQuery.data : history);
+  const selected = schools.find((item) => item.schoolId === selectedId) ?? schools[0];
 
   const handleBack = useCallback(() => {
     if (isFromNoticeDetail && noticeReturnDate) {
@@ -208,172 +70,69 @@ function GuardianDailyNoticeListPage() {
 
   useNativeBackHandler(handleBack);
 
-  // 강아지 전환으로 연결 유치원이 없어지면 빈 리스트에 머물지 않고 유치원 홈으로
-  useEffect(() => {
-    if (!isPetsReady || isMembershipPending || isMockMode) return;
-    if (kindergartens.length > 0) return;
-    void navigateToTab('/kindergarten');
-  }, [isMembershipPending, isMockMode, isPetsReady, kindergartens.length, navigateToTab]);
-
-  const handleKindergartenSelect = useCallback(
-    (kindergartenId: string) => {
-      const next = kindergartens.find((item) => item.id === kindergartenId) ?? null;
-      setSelectedKindergartenId(kindergartenId);
-      setIsScrollTopVisible(false);
-      if (next?.attendedUntil != null) {
-        setRequestedMonth(startOfMonth(parseDateKey(next.attendedUntil)));
-        return;
-      }
-      setRequestedMonth(startOfMonth(new Date()));
-    },
-    [kindergartens]
-  );
-
-  const handleKindergartenSelectClick = () => {
-    if (!canSelectKindergarten) return;
-
-    overlay.open(({ isOpen, close }) => (
-      <KindergartenSelectSheet
-        isOpen={isOpen}
-        close={close}
-        kindergartens={kindergartens}
-        currentKindergartenId={resolvedKindergartenId}
-        onSelect={handleKindergartenSelect}
-      />
-    ));
+  const handleSchoolSelect = (id: string) => {
+    setSelectedId(id);
+    setRequestedMonth(null);
   };
-
-  const handleScroll = () => {
-    const node = scrollRef.current;
-    if (!node) return;
-    setIsScrollTopVisible(node.scrollTop > 120);
+  const handleRetry = () => {
+    if (isPetsError) void refetchPets();
+    if (schoolsQuery.isError) void schoolsQuery.refetch();
+    if (historyQuery.isError) void historyQuery.refetch();
   };
-
-  const handleScrollTop = () => {
-    scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handlePrevMonth = () => {
-    if (!canGoPrevMonth) {
-      const { noMoreNoticeToastPrefix, noMoreNoticeToastAccent, noMoreNoticeToastSuffix } =
-        content.monthNav;
-      toast({
-        nativeTitle: `${noMoreNoticeToastPrefix}${noMoreNoticeToastAccent}${noMoreNoticeToastSuffix}`,
-        titleParts: [
-          { text: noMoreNoticeToastPrefix },
-          { text: noMoreNoticeToastAccent, bold: true },
-          { text: noMoreNoticeToastSuffix },
-        ],
-        title: (
-          <>
-            <span className='body1-medium text-text-primary-inverse'>
-              {noMoreNoticeToastPrefix}
-            </span>
-            <span className='body1-bold text-text-primary-inverse'>{noMoreNoticeToastAccent}</span>
-            <span className='body1-medium text-text-primary-inverse'>
-              {noMoreNoticeToastSuffix}
-            </span>
-          </>
-        ),
-      });
-      return;
-    }
-    setRequestedMonth((prev) => startOfMonth(addMonths(prev, -1)));
-    setIsScrollTopVisible(false);
-  };
-
-  const handleNextMonth = () => {
-    if (!canGoNextMonth) {
-      toast({ title: content.monthNav.maxMonthToast });
-      return;
-    }
-    setRequestedMonth((prev) => startOfMonth(addMonths(prev, 1)));
-    setIsScrollTopVisible(false);
-  };
-
-  const handleYearMonthClick = () => {
-    overlay.open(({ isOpen, close }) => (
-      <GuardianAlbumMonthPickerSheet
-        isOpen={isOpen}
-        close={close}
-        currentMonth={selectedMonth}
-        minMonth={minMonth}
-        maxMonth={maxMonth}
-        onConfirm={(month) => {
-          setRequestedMonth(startOfMonth(month));
-          setIsScrollTopVisible(false);
-        }}
-      />
-    ));
-  };
-
-  return (
-    <SafeArea className='bg-bg-50 relative flex h-dvh flex-col' edges={['top', 'bottom']}>
+  const hasError = isPetsError || schoolsQuery.isError || historyQuery.isError;
+  const isLoading = !isPetsReady || Boolean(selectedPetId && (schoolsQuery.isPending || historyQuery.isPending));
+  const renderHistory = () => {
+    if (hasError)
+      return (
+        <button type='button' className='m-auto' onClick={handleRetry}>
+          지난 알림장 다시 불러오기
+        </button>
+      );
+    if (isLoading) return <DelayedLoadingSpinner isLoading layout='content' />;
+    if (!selected || !selectedPetId)
+      return <p className='body2-regular text-text-secondary m-auto'>연결했던 유치원이 없어요.</p>;
+    const { available, initial } = getNoticeMonths(selected, history, new Date());
+    const month = available.find((item) => item.getTime() === requestedMonth?.getTime()) ?? initial;
+    const handleMonthChange = (next: Date) => {
+      const index = available.indexOf(month) + (next > month ? 1 : -1);
+      const target = available[index];
+      if (target) setRequestedMonth(target);
+    };
+    return (
       <div
-        aria-hidden
-        className='bg-bg-0 pointer-events-none absolute inset-x-0 top-0'
-        style={{ height: 'max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px))' }}
-      />
-      <div className='sticky top-0 z-10 shrink-0'>
-        <div className='bg-bg-0'>
-          <Header className='border-b-0'>
-            <Header.LeftSection>
-              <Header.BackButton onClick={handleBack} />
-            </Header.LeftSection>
-            {canSelectKindergarten ? (
-              <button
-                type='button'
-                className='h3-extrabold text-text-primary gap-x1 flex min-w-0 flex-1 items-center text-left'
-                aria-label={content.kindergartenSelectAriaLabel}
-                onClick={handleKindergartenSelectClick}
-              >
-                <span className='truncate'>{title}</span>
-                <Icon icon='ChevronBottom' className='text-text-primary size-5 shrink-0' aria-hidden='true' />
-              </button>
-            ) : (
-              <Header.Title>{title}</Header.Title>
-            )}
-          </Header>
-        </div>
-
-        <GuardianDailyNoticeListMonthNav
-          month={selectedMonth}
-          canGoPrevMonth={canGoPrevMonth}
-          canGoNextMonth={canGoNextMonth}
-          onPrevMonth={handlePrevMonth}
-          onNextMonth={handleNextMonth}
-          onYearMonthClick={handleYearMonthClick}
+        key={selected.schoolId}
+        className='web:pb-(--bottom-bar-height) flex min-h-0 flex-1 flex-col overflow-y-auto'
+      >
+        <NoticeSchoolSelector schools={schools} selected={selected} onSelect={handleSchoolSelect} />
+        <GuardianNoticeMonth
+          kindergarten={{ id: selected.schoolId, name: selected.name }}
+          connections={history}
+          historyView={{
+            petId: selectedPetId,
+            month,
+            minMonth: available[0]!,
+            maxMonth: available[available.length - 1]!,
+            isList,
+            onListChange: setIsList,
+            onMonthChange: handleMonthChange,
+            emptyList: <GuardianDailyNoticeListMonthEmpty />,
+          }}
+          onOpen={(date) =>
+            pushGuardianDailyNoticeDetail(push, date, { schoolId: selected.schoolId, petId: selectedPetId })
+          }
         />
       </div>
-
-      <div className='relative min-h-0 flex-1'>
-        <div
-          ref={scrollRef}
-          className='bg-bg-50 web:pb-(--bottom-bar-height) flex h-full flex-col overflow-y-auto'
-          onScroll={handleScroll}
-          aria-label={content.listAriaLabel}
-        >
-          {isListLoading && !hasRows ? (
-            <DelayedLoadingSpinner isLoading={isListLoading} layout='content' />
-          ) : hasRows ? (
-            <GuardianDailyNoticeListMonthList
-              timeline={timeline}
-              onItemClick={(item) => {
-                if (!selectedSchoolId) return;
-                pushGuardianDailyNoticeDetail(push, item.date, { schoolId: selectedSchoolId });
-              }}
-            />
-          ) : (
-            <GuardianDailyNoticeListMonthEmpty />
-          )}
-        </div>
-        <GuardianAlbumScrollTopButton
-          visible={isScrollTopVisible}
-          onClick={handleScrollTop}
-        />
-      </div>
+    );
+  };
+  return (
+    <SafeArea className='bg-bg-0 flex h-dvh flex-col' edges={['top', 'bottom']}>
+      <Header className='shrink-0'>
+        <Header.LeftSection>
+          <Header.BackButton onClick={handleBack} />
+        </Header.LeftSection>
+        <Header.Title>지난 알림장 보기</Header.Title>
+      </Header>
+      {renderHistory()}
     </SafeArea>
   );
-}
-
-export { GuardianDailyNoticeListPage };
+};

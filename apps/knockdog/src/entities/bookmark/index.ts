@@ -12,3 +12,4 @@ export type { BookmarkResponse, BookmarkItem, LocalDateTime, DistanceInfo } from
 
 /** ui */
 export { BookmarkToggleIcon } from './ui/BookmarkToggleIcon';
+export type { BookmarkRemoveConfirmation } from './ui/BookmarkToggleIcon';

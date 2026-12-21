@@ -28,16 +28,7 @@ function showSaveSuccessToast() {
   toast({
     type: 'success',
     nativeTitle: imageViewer.saveSuccessToast.nativeTitle,
-    titleParts: [
-      { text: '사진', bold: true },
-      { text: '을 저장했어요' },
-    ],
-    title: (
-      <>
-        <span className='body1-bold text-text-primary-inverse'>사진</span>
-        <span className='text-text-primary-inverse'>을 저장했어요</span>
-      </>
-    ),
+    title: imageViewer.saveSuccessToast.nativeTitle,
     duration: 3000,
   });
 }
@@ -48,6 +39,7 @@ function showSaveFailedToast() {
   toast({
     nativeTitle: imageViewer.saveFailedToast.nativeTitle,
     title: imageViewer.saveFailedToast.nativeTitle,
+    icon: 'info',
   });
 }
 
@@ -218,16 +210,11 @@ function OwnerKindergartenNewsImageViewer({
         className='bg-bg-50 z-modal fixed inset-0 flex flex-col'
       >
         <div className='bg-bg-0 z-20 shrink-0 pt-(--safe-area-inset-top,0px)'>
-          <Header>
+          <Header className='pl-4!' innerClassName='gap-x-1'>
             <Header.LeftSection>
               <Header.CloseButton onClick={close} aria-label={imageViewer.closeAriaLabel} />
             </Header.LeftSection>
-            <Header.CenterSection>
-              <p className='h3-extrabold'>
-                <span className='text-text-accent'>{current}</span>
-                <span className='text-text-primary'>{` / ${total}`}</span>
-              </p>
-            </Header.CenterSection>
+            <Header.Title>{imageViewer.title}</Header.Title>
             <Header.RightSection>
               <button
                 type='button'
@@ -236,9 +223,11 @@ function OwnerKindergartenNewsImageViewer({
                 }}
                 disabled={isSaving}
                 aria-label={imageViewer.saveAriaLabel}
+                data-demo-blocked
                 className='inline-flex size-6 items-center justify-center disabled:opacity-50'
               >
-                <Icon icon='Download' className='text-fill-secondary-700 size-6' />
+                {/* eslint-disable-next-line @next/next/no-img-element -- Figma 사진 저장 아이콘 */}
+                <img src='/images/ico_owner_kindergarten_news_download.svg' alt='' width={24} height={24} />
               </button>
             </Header.RightSection>
           </Header>
@@ -259,6 +248,7 @@ function OwnerKindergartenNewsImageViewer({
                   {shouldMount ? (
                     <ZoomableAlbumPhoto
                       src={url}
+                      fullWidth
                       isActive={index === activeIndex}
                       onSwipeEdge={handleSwipeEdge}
                       canSwipePrev={activeIndex > 0}
@@ -274,7 +264,7 @@ function OwnerKindergartenNewsImageViewer({
         </div>
 
         <div className='bg-bg-0 z-20 shrink-0 pb-(--safe-area-inset-bottom,0px)'>
-          <div className='scrollbar-hide flex justify-center gap-2 overflow-x-auto px-4 py-5'>
+          <div className='scrollbar-hide flex gap-2 overflow-x-auto px-4 pt-5 pb-3'>
             {imageUrls.map((url, index) => {
               const isSelected = index === activeIndex;
 
@@ -305,6 +295,10 @@ function OwnerKindergartenNewsImageViewer({
               );
             })}
           </div>
+          <p className='label-medium text-text-secondary flex items-center justify-center gap-2 pb-5'>
+            <Icon icon='AlbumNav' className='size-4' aria-hidden />
+            {current}/{total}
+          </p>
         </div>
       </div>
     </RemoveScroll>

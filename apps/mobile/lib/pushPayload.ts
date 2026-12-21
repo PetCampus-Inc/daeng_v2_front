@@ -1,5 +1,16 @@
 export type PushDestination =
+  | { kind: 'receivedNeighborKnocks'; dedupeKey: string }
   | { kind: 'guardianKindergarten'; petId: string; date?: string; dedupeKey: string }
+  | {
+      kind: 'attendanceComment';
+      audience: 'OWNER' | 'GUARDIAN';
+      petId: string;
+      schoolId: string;
+      date: string;
+      attendanceRecordId: string;
+      commentId: string;
+      dedupeKey: string;
+    }
   | { kind: 'attendanceRecord'; petId: string; date: string; dedupeKey: string }
   | { kind: 'ownerMemberApprovals'; dedupeKey: string }
   | { kind: 'connectionApplyStatus'; dedupeKey: string }
@@ -11,6 +22,9 @@ export type PushDestination =
   | { kind: 'guardianConnectionHistory'; dedupeKey: string }
   | { kind: 'ownerMembers'; dedupeKey: string }
   | { kind: 'ownerExpiringMembers'; dedupeKey: string }
+  | { kind: 'inquiryDetail'; inquiryId: string; dedupeKey: string }
+  | { kind: 'ownerDailyAttendanceList'; date?: string; dedupeKey: string }
+  | { kind: 'ownerNoticeWrite'; petId: string; date?: string; dedupeKey: string }
   | { kind: 'fallback' };
 
 type UnknownRecord = Record<string, unknown>;
@@ -62,6 +76,8 @@ const RESERVATION_DETAIL_TYPES = new Set(['RESERVATION_REMINDER']);
 
 const OWNER_TICKET_EXPIRING_TYPES = new Set(['PET_TICKET_EXPIRING_OWNER']);
 
+const INQUIRY_DETAIL_TYPES = new Set(['INQUIRY_REPLIED']);
+
 function isRecord(value: unknown): value is UnknownRecord {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
@@ -95,7 +111,8 @@ function normalizePushPayload(value: unknown): UnknownRecord | null {
     .map(parseJsonRecord)
     .filter((item): item is UnknownRecord => item !== null);
 
-  return nested.reduce((merged, item) => ({ ...item, ...merged }), flattened);
+  const merged = nested.reduce((result, item) => ({ ...item, ...result }), flattened);
+  return { ...parseJsonRecord(merged.payload), ...merged };
 }
 
 function toPositiveId(value: unknown): string | null {
@@ -109,7 +126,9 @@ function toDateKey(value: unknown): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   const [yearText, monthText, dayText] = day.split('-');
   const date = new Date(Number(yearText), Number(monthText) - 1, Number(dayText));
-  return date.getFullYear() === Number(yearText) && date.getMonth() === Number(monthText) - 1 && date.getDate() === Number(dayText)
+  return date.getFullYear() === Number(yearText) &&
+    date.getMonth() === Number(monthText) - 1 &&
+    date.getDate() === Number(dayText)
     ? day
     : null;
 }
@@ -129,6 +148,11 @@ export function resolvePushDestination(value: unknown): PushDestination {
     return { kind: 'fallback' };
   }
 
+  if (payload.type === 'NEIGHBOR_KNOCK' || payload.type === 'NEIGHBOR_KNOCK_BATCH') {
+    const id = toPositiveId(payload.type === 'NEIGHBOR_KNOCK' ? payload.knockId : payload.windowId);
+    return id ? { kind: 'receivedNeighborKnocks', dedupeKey: `${payload.type}:${id}` } : { kind: 'fallback' };
+  }
+
   if (ATTENDANCE_STATUS_TYPES.has(payload.type)) {
     const petId = toPositiveId(payload.petId);
     const date = toDateKey(payload.date);
@@ -138,6 +162,33 @@ export function resolvePushDestination(value: unknown): PushDestination {
       : { kind: 'fallback' };
   }
 
+  if (payload.type === 'ATTENDANCE_COMMENT_CREATED') {
+    const petId = toPositiveId(payload.petId),
+      date = toDateKey(payload.date),
+      schoolId = toPositiveId(payload.schoolId);
+    const attendanceRecordId = toPositiveId(payload.attendanceRecordId),
+      commentId = toPositiveId(payload.commentId);
+    const audience = payload.audience;
+    if (
+      !petId ||
+      !date ||
+      !schoolId ||
+      !attendanceRecordId ||
+      !commentId ||
+      (audience !== 'OWNER' && audience !== 'GUARDIAN')
+    )
+      return { kind: 'fallback' };
+    return {
+      kind: 'attendanceComment',
+      audience,
+      petId,
+      date,
+      schoolId,
+      attendanceRecordId,
+      commentId,
+      dedupeKey: 'attendanceComment:' + audience + ':' + commentId,
+    };
+  }
   if (ATTENDANCE_RECORD_TYPES.has(payload.type)) {
     const petId = toPositiveId(payload.petId);
     const date = toDateKey(payload.date);
@@ -223,6 +274,30 @@ export function resolvePushDestination(value: unknown): PushDestination {
 
   if (OWNER_TICKET_EXPIRING_TYPES.has(payload.type)) {
     return { kind: 'ownerExpiringMembers', dedupeKey: payload.type };
+  }
+
+  if (INQUIRY_DETAIL_TYPES.has(payload.type)) {
+    const inquiryId = toPositiveId(payload.inquiryId);
+    return inquiryId
+      ? { kind: 'inquiryDetail', inquiryId, dedupeKey: `${payload.type}:${inquiryId}` }
+      : { kind: 'fallback' };
+  }
+
+  if (payload.type === 'ATTENDANCE_RECORD_UNSENT_REMINDER') {
+    const date = toDateKey(payload.date);
+    return {
+      kind: 'ownerDailyAttendanceList',
+      date: date ?? undefined,
+      dedupeKey: `${payload.type}:${date ?? 'today'}`,
+    };
+  }
+
+  if (payload.type === 'ATTENDANCE_RECORD_SCHEDULE_FAILED') {
+    const petId = toPositiveId(payload.petId);
+    const date = toDateKey(payload.date);
+    return petId
+      ? { kind: 'ownerNoticeWrite', petId, date: date ?? undefined, dedupeKey: `${payload.type}:${petId}:${date ?? ''}` }
+      : { kind: 'fallback' };
   }
 
   return { kind: 'fallback' };

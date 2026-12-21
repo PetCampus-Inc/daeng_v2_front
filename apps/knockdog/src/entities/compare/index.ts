@@ -45,7 +45,7 @@ export type {
 } from './model/types';
 
 /** api */
-export { deleteComparisonHistory } from './api/comparisons';
+export { deleteComparisonHistories } from './api/comparisons';
 export type { ComparisonHistoryItem } from './api/comparisons';
 
 /** ui */

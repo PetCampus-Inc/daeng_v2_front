@@ -25,6 +25,7 @@ function useInquiryDetailQuery({ userId, inquiryId, enabled = true }: UseInquiry
       return response.data;
     },
     enabled: enabled && Boolean(userId) && inquiryId != null,
+    staleTime: 0,
   });
 }
 

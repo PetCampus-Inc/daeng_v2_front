@@ -30,7 +30,19 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
+  window.history.replaceState(null, '', '/');
   vi.useRealTimers();
+});
+
+it('Android에서 history.state 주입 전에 인증 사진 인자를 읽는다', async () => {
+  const { result } = renderHook(useStackNavigation);
+  const walkMission = { walkMissionId: 72, photoKey: 'mission-photo', photoUrl: 'https://example.test/photo.jpg' };
+  await result.current.push({ pathname: '/kindergarten/diary/write', params: { walkMission } });
+  window.history.replaceState({ __NA: true }, '', '/kindergarten/diary/write?_txId=test-route-id');
+
+  expect(result.current.getParams()).toEqual({ walkMission });
+  expect(result.current.getParams()).toBeNull();
 });
 
 it('앱에서 결과를 선택하지 않고 뒤로 가면 결과 없이 완료한다', async () => {

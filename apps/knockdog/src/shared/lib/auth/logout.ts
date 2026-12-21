@@ -11,6 +11,8 @@ import {
   waitForPendingPushDeviceRegistration,
 } from '@features/push/model/pendingPushDeviceRegistration';
 
+import { clearAccountStorage } from './clearAccountStorage';
+
 /**
  * 로그아웃 함수
  *
@@ -97,6 +99,7 @@ const performLogout = async ({ notifyServer = true, cause }: LogoutOptions) => {
     } finally {
       tokenUtils.removeAccessToken();
       eventBus.publish('auth:logout');
+      clearAccountStorage();
       endPushDeviceLogout();
     }
   }

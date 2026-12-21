@@ -21,8 +21,8 @@ export function createOperatingScheduleSlide(
     },
     {
       label: '휴무',
-      left: { value: getClosedDaysText(left) },
-      right: { value: getClosedDaysText(right) },
+      left: { value: leftSchedule?.closedDays?.length === 0 ? '휴무 없음' : getClosedDaysText(left) },
+      right: { value: rightSchedule?.closedDays?.length === 0 ? '휴무 없음' : getClosedDaysText(right) },
     },
   ];
 }

@@ -1,96 +1,65 @@
 'use client';
 
-import { Avatar, AvatarFallback, AvatarImage, Icon } from '@knockdog/ui';
-import { useDeleteComparisonHistoryMutation } from '../api/useDeleteComparisonHistoryMutation';
-import { KindergartenShortInfo, s3ToUrl, CTAG_MAP } from '@entities/compare';
+import { Avatar, AvatarFallback, AvatarImage, Checkbox, Icon } from '@knockdog/ui';
+import { s3ToUrl, type KindergartenShortInfo } from '@entities/compare';
 import { useStackNavigation } from '@shared/lib/bridge';
 
 interface ComparisonHistoryCardProps {
-  id: number;
   kindergartens: [KindergartenShortInfo, KindergartenShortInfo];
-  className?: string;
+  date: string;
+  selection?: {
+    checked: boolean;
+    disabled: boolean;
+    onChange: (checked: boolean) => void;
+  };
 }
 
-function ComparisonHistoryCard({ id, kindergartens, className = '' }: ComparisonHistoryCardProps) {
-  const [left, right] = kindergartens;
+function ComparisonHistoryCard({ kindergartens: [left, right], date, selection }: ComparisonHistoryCardProps) {
   const { push } = useStackNavigation();
-  const { mutate: deleteHistory } = useDeleteComparisonHistoryMutation();
+  const title = `${left.name} · ${right.name}`;
+  const content = (
+    <>
+      <div aria-hidden className='relative h-14 w-15 shrink-0'>
+        <Avatar className='bg-fill-secondary-300 absolute top-1/2 right-0 size-[46px] -translate-y-1/2 rounded-[10px]'>
+          <AvatarImage className='object-cover' src={s3ToUrl(right.thumbnailS3Key)} alt='' />
+        </Avatar>
+        <Avatar className='border-line-200 absolute top-0 left-0 size-14 rounded-[10px] border'>
+          <AvatarImage className='object-cover' src={s3ToUrl(left.thumbnailS3Key)} alt='' />
+          <AvatarFallback className='bg-primitive-neutral-100'>
+            <Icon icon='Kindergarten' className='text-fill-secondary-400 size-7' />
+          </AvatarFallback>
+        </Avatar>
+      </div>
+      <div className='flex min-w-0 flex-1 flex-col gap-1'>
+        <span className='body1-medium text-text-primary truncate'>{title}</span>
+        <span className='body2-medium text-text-tertiary'>{date}</span>
+      </div>
+    </>
+  );
 
-  function handleDelete(e: React.MouseEvent) {
-    e.stopPropagation();
-    deleteHistory(id);
+  if (selection) {
+    return (
+      <Checkbox
+        size='sm'
+        checked={selection.checked}
+        disabled={selection.disabled}
+        onCheckedChange={selection.onChange}
+        className='w-full cursor-pointer gap-3 py-4 text-left [&_[data-slot=checkbox-indicator]]:rounded-full [&_[data-slot=checkbox-indicator][data-checked]]:border-fill-primary-500 [&_[data-slot=checkbox-indicator][data-checked]]:bg-fill-primary-500'
+      >
+        {content}
+      </Checkbox>
+    );
   }
-
-  function handleCardClick() {
-    if (!left?.id || !right?.id) return;
-    const ids = [String(left.id), String(right.id)];
-    push({ pathname: `/compare-complete`, query: { ids } });
-  }
-
-  function getCategoryLabels(categories: string[]): string {
-    if (!categories || !Array.isArray(categories)) return '';
-    return categories
-      .map((category) => CTAG_MAP[category as keyof typeof CTAG_MAP])
-      .filter((label) => label !== undefined)
-      .join(' ・ ');
-  }
-
-  if (!left || !right) return null;
 
   return (
-    <div
-      className={`bg-fill-secondary-0 border-line-100 flex cursor-pointer flex-col rounded-lg border p-4 shadow-sm transition-opacity hover:opacity-80 ${className}`}
-      onClick={handleCardClick}
+    <button
+      type='button'
+      className='flex w-full items-center gap-3 py-4 text-left'
+      onClick={() => void push({ pathname: '/compare-complete', query: { ids: [String(left.id), String(right.id)] } })}
     >
-      <button className='mb-2 ml-auto flex items-center justify-end gap-1' onClick={handleDelete} type='button'>
-        <span className='label-semibold text-text-tertiary'>삭제</span>
-        <Icon className='size-x4 text-fill-secondary-400' icon='Close' />
-      </button>
-      <div className='flex flex-col gap-3'>
-        <div className='flex items-center gap-2'>
-          <div className='aspect-4/3 flex-1'>
-            <Avatar className='h-full w-full rounded-lg'>
-              <AvatarImage
-                className='object-cover'
-                src={s3ToUrl(left.thumbnailS3Key)}
-                alt={`${left.name} 이미지`}
-              />
-              <AvatarFallback>
-                <div className='flex h-full w-full items-center justify-center bg-primitive-neutral-100'>
-                  <Icon icon='Kindergarten' className='text-fill-neutral-100 h-15 w-15' />
-                </div>
-              </AvatarFallback>
-            </Avatar>
-          </div>
-          <span className='h3-extrabold shrink-0'>:</span>
-          <div className='aspect-4/3 flex-1'>
-            <Avatar className='h-full w-full rounded-lg'>
-              <AvatarImage
-                className='object-cover'
-                src={s3ToUrl(right.thumbnailS3Key)}
-                alt={`${right.name} 이미지`}
-              />
-              <AvatarFallback>
-                <div className='flex h-full w-full items-center justify-center bg-primitive-neutral-100'>
-                  <Icon icon='Kindergarten' className='text-fill-neutral-100 h-15 w-15' />
-                </div>
-              </AvatarFallback>
-            </Avatar>
-          </div>
-        </div>
-        <div className='flex gap-3'>
-          <div className='flex min-w-0 flex-1 flex-col'>
-            <h3 className='body1-extrabold truncate'>{left.name}</h3>
-            <span className='label-medium text-text-tertiary line-clamp-1'>{getCategoryLabels(left.categories)}</span>
-          </div>
-          <div className='shrink-0' />
-          <div className='flex min-w-0 flex-1 flex-col'>
-            <h3 className='body1-extrabold truncate'>{right.name}</h3>
-            <span className='label-medium text-text-tertiary line-clamp-1'>{getCategoryLabels(right.categories)}</span>
-          </div>
-        </div>
-      </div>
-    </div>
+      {content}
+      <Icon icon='ChevronRight' className='text-text-tertiary size-6 shrink-0' />
+    </button>
   );
 }
 

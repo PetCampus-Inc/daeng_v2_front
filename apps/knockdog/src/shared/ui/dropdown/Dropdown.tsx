@@ -32,6 +32,9 @@ interface DropdownProps<T> {
   menuClassName?: string;
   labelClassName?: string;
   iconClassName?: string;
+  ariaLabel?: string;
+  showSelectionIcon?: boolean;
+  optionClassName?: string;
 }
 
 function Dropdown<T>({
@@ -43,6 +46,9 @@ function Dropdown<T>({
   menuClassName = '',
   labelClassName = '',
   iconClassName = '',
+  ariaLabel,
+  showSelectionIcon = true,
+  optionClassName,
 }: DropdownProps<T>) {
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
@@ -100,6 +106,7 @@ function Dropdown<T>({
         {...getReferenceProps()}
         type='button'
         role='combobox'
+        aria-label={ariaLabel}
         aria-expanded={isOpen}
         className={cn(`relative flex shrink-0 items-center justify-center gap-1 py-2 pl-3 ${triggerClassName}`)}
       >
@@ -134,12 +141,14 @@ function Dropdown<T>({
                       role: 'option',
                       'aria-selected': index === selectedIndex,
                     })}
-                    className={`flex cursor-pointer items-center gap-1 ${
-                      index === selectedIndex ? 'body2-bold text-text-accent' : 'body2-regular text-text-primary'
-                    }`}
+                    className={cn(
+                      'flex cursor-pointer items-center gap-1',
+                      index === selectedIndex ? 'body2-bold text-text-accent' : 'body2-regular text-text-primary',
+                      index !== selectedIndex && optionClassName
+                    )}
                   >
                     <span className='truncate'>{option.label}</span>
-                    {index === selectedIndex && <Icon icon='Check' className='text-fill-primary-500 h-4 w-4' />}
+                    {showSelectionIcon && index === selectedIndex && <Icon icon='Check' className='text-fill-primary-500 h-4 w-4' />}
                   </li>
                 ))}
               </ul>

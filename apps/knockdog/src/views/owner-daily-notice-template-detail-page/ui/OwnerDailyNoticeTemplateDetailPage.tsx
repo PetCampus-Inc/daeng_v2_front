@@ -1,11 +1,10 @@
 'use client';
 
 import { useParams, useSearchParams } from 'next/navigation';
+import { useState } from 'react';
 import { overlay } from 'overlay-kit';
 
-import {
-  ActionButton,
-} from '@knockdog/ui';
+import { Icon } from '@knockdog/ui';
 
 import {
   useOwnerNoticeTemplateDetailQuery,
@@ -13,7 +12,10 @@ import {
 } from '@entities/owner-notice-template';
 import { useUserStore } from '@entities/user';
 import { ownerDailyNoticeTemplateDetailContent } from '@views/owner-daily-notice-template-detail-page/config/ownerDailyNoticeTemplateDetailContent';
-import { useExpiredNoticeDialog } from '@views/owner-daily-notice-write-page/lib/useExpiredNoticeDialog';
+import {
+  useExpiredNoticeDialog,
+  useReturnToOwnerDailyToday,
+} from '@views/owner-daily-notice-write-page/lib/useExpiredNoticeDialog';
 
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 import { Header } from '@widgets/Header';
@@ -22,7 +24,6 @@ import { route } from '@shared/constants/route';
 import { openConfirmDialog, useStackNavigation } from '@shared/lib/bridge';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { toast } from '@shared/ui/toast';
-import { BottomCta } from '@shared/ui/bottom-cta';
 
 interface FieldLabelProps {
   label: string;
@@ -48,6 +49,7 @@ function OwnerDailyNoticeTemplateDetailPage() {
   const isExpired = searchParams.get('expired') === 'true';
   const userId = useUserStore((state) => state.user?.userId);
   const { back, push } = useStackNavigation();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { deleteMutation } = useOwnerNoticeTemplateMutation();
   const { data: template, isLoading } = useOwnerNoticeTemplateDetailQuery({
     templateId,
@@ -55,9 +57,11 @@ function OwnerDailyNoticeTemplateDetailPage() {
     enabled: Boolean(templateId) && !isExpired,
   });
 
-  useExpiredNoticeDialog(isExpired, back);
+  const returnToToday = useReturnToOwnerDailyToday();
+  useExpiredNoticeDialog(isExpired, returnToToday);
 
   const handleDeleteClick = () => {
+    setIsMenuOpen(false);
     if (isExpired) return;
     if (!templateId) return;
 
@@ -70,6 +74,13 @@ function OwnerDailyNoticeTemplateDetailPage() {
     const deleteTemplate = async () => {
       try {
         await deleteMutation.mutateAsync(templateId);
+        toast({
+          type: 'success',
+          shape: 'rounded',
+          position: 'bottom',
+          nativeTitle: ownerDailyNoticeTemplateDetailContent.deletedToast,
+          title: ownerDailyNoticeTemplateDetailContent.deletedToast,
+        });
         back();
       } catch {
         toast({
@@ -109,6 +120,7 @@ function OwnerDailyNoticeTemplateDetailPage() {
   };
 
   const handleEditClick = () => {
+    setIsMenuOpen(false);
     if (isExpired) return;
     if (!noticeId || !templateId) return;
 
@@ -149,51 +161,65 @@ function OwnerDailyNoticeTemplateDetailPage() {
   }
 
   return (
-    <div className='bg-bg-50 flex min-h-0 flex-1 flex-col'>
-      <Header className='bg-bg-50'>
-        <Header.LeftSection>
-          <Header.BackButton />
-        </Header.LeftSection>
-        <Header.Title>{ownerDailyNoticeTemplateDetailContent.pageTitle}</Header.Title>
-      </Header>
+    <div className='bg-bg-0 flex min-h-0 flex-1 flex-col'>
+      <div className='relative shrink-0'>
+        <Header>
+          <Header.LeftSection>
+            <Header.BackButton />
+          </Header.LeftSection>
+          <Header.Title>{ownerDailyNoticeTemplateDetailContent.pageTitle}</Header.Title>
+          <Header.RightSection>
+            <Header.MenuButton
+              aria-label='더보기'
+              aria-expanded={isMenuOpen}
+              onClick={() => setIsMenuOpen((open) => !open)}
+            />
+          </Header.RightSection>
+        </Header>
+        {isMenuOpen ? (
+          <>
+            <button
+              type='button'
+              aria-label='메뉴 닫기'
+              className='fixed inset-0 z-20'
+              onClick={() => setIsMenuOpen(false)}
+            />
+            <div className='bg-bg-0 border-line-200 radius-r2 absolute top-[58px] right-4 z-30 flex w-[120px] flex-col gap-4 border p-3'>
+              <button
+                type='button'
+                className='body2-semibold text-text-primary flex items-center justify-between'
+                onClick={handleEditClick}
+              >
+                {ownerDailyNoticeTemplateDetailContent.editButtonLabel}
+                <Icon icon='Edit' className='size-4' />
+              </button>
+              <button
+                type='button'
+                className='body2-semibold text-error flex items-center justify-between'
+                disabled={deleteMutation.isPending}
+                onClick={handleDeleteClick}
+              >
+                {ownerDailyNoticeTemplateDetailContent.deleteButtonLabel}
+                <Icon icon='Trash' className='text-error size-4' />
+              </button>
+            </div>
+          </>
+        ) : null}
+      </div>
 
       <div className='flex min-h-0 flex-1 flex-col px-4'>
-        <section className='flex shrink-0 flex-col gap-2 py-2'>
+        <section className='flex shrink-0 flex-col gap-2 py-3'>
           <FieldLabel label={ownerDailyNoticeTemplateDetailContent.titleSectionLabel} />
-          <div className='bg-fill-secondary-50 border-line-200 radius-r2 flex items-center border px-4 py-[14px]'>
+          <div className='bg-fill-secondary-50 border-line-200 radius-r2 flex items-center border px-4 py-3'>
             <p className='body1-regular text-text-secondary'>{template.title}</p>
           </div>
         </section>
 
         <section className='flex min-h-0 flex-1 flex-col py-3'>
           <div className='bg-fill-secondary-50 border-line-200 radius-r2 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain border px-4 py-3'>
-            <p className='body1-regular text-text-tertiary whitespace-pre-wrap'>{template.content}</p>
+            <p className='body1-regular text-text-secondary whitespace-pre-wrap'>{template.content}</p>
           </div>
         </section>
-
-        <BottomCta className='bg-bg-50 shrink-0'>
-          <div className='flex gap-2 pt-5'>
-            <ActionButton
-              type='button'
-              variant='secondaryLine'
-              size='large'
-              className='flex-1'
-              onClick={handleDeleteClick}
-              disabled={deleteMutation.isPending}
-            >
-              {ownerDailyNoticeTemplateDetailContent.deleteButtonLabel}
-            </ActionButton>
-            <ActionButton
-              type='button'
-              variant='secondaryFill'
-              size='large'
-              className='flex-1'
-              onClick={handleEditClick}
-            >
-              {ownerDailyNoticeTemplateDetailContent.editButtonLabel}
-            </ActionButton>
-          </div>
-        </BottomCta>
       </div>
     </div>
   );

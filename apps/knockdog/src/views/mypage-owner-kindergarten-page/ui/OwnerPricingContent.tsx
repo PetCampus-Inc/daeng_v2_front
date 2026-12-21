@@ -1,6 +1,6 @@
 'use client';
 
-import { ProductTypeSection, PriceImageSlider, usePricingQuery } from '@features/pricing';
+import { ProductTypeSection, ServicePriceSection, PriceImageSlider, usePricingQuery } from '@features/pricing';
 import { ownerMypageContent } from '@features/role-conversion';
 import { formatLastUpdatedAt } from '@entities/owner-school';
 import type { ProductType } from '@entities/pricing';
@@ -19,69 +19,25 @@ interface OwnerPricingContentProps {
 }
 
 function OwnerPricingContent({ kindergartenId, pricing }: OwnerPricingContentProps) {
-  const { data: placePricing } = usePricingQuery(kindergartenId ?? '', {
+  const { data: placePricing, isLoading } = usePricingQuery(kindergartenId ?? '', {
     enabled: Boolean(kindergartenId),
   });
+
+  // 불러오는 중에 '등록된 정보가 없어요'가 잠깐 보이지 않도록 응답이 올 때까지 비워 둔다
+  if (isLoading) return null;
 
   const productType = placePricing?.productType ?? pricing?.productType ?? [];
   const productCategories = placePricing?.productCategories ?? [];
   const priceImages = placePricing?.priceImages ?? pricing?.priceImages ?? [];
   const lastUpdatedAt = placePricing?.lastUpdatedAt ?? pricing?.lastUpdatedAt;
-  const hasPriceImages = priceImages.length > 0;
-  const hasProductCategories = productCategories.length > 0;
 
   return (
-    <div className='flex flex-col gap-5 px-4 pt-5 pb-4'>
-      <ProductTypeSection
-        productType={productType}
-        title={ownerMypageContent.kindergartenPricingProductTypeTitle}
-      />
+    <div className='gap-x8 px-x4 pt-x6 pb-x8 flex flex-col'>
+      <ProductTypeSection productType={productType} />
 
-      {hasPriceImages ? (
-        <PriceImageSlider images={priceImages} thumbnailSize={80} />
-      ) : (
-        <div className='flex flex-col gap-4'>
-          <span className='body1-bold text-text-primary'>
-            {ownerMypageContent.kindergartenPricingPriceListTitle}
-          </span>
-          <p className='body2-semibold text-text-secondary'>
-            {ownerMypageContent.kindergartenPricingPriceListEmptyText}
-          </p>
-        </div>
-      )}
+      <ServicePriceSection productCategories={productCategories} />
 
-      <div className='flex flex-col gap-4'>
-        <span className='body1-bold text-text-primary'>
-          {ownerMypageContent.kindergartenPricingServiceTitle}
-        </span>
-
-        {hasProductCategories ? (
-          productCategories.map((category) => (
-            <div key={category.productName} className='flex flex-col gap-4'>
-              <span className='body1-bold text-text-primary'>{category.productName}</span>
-
-              <div className='bg-fill-secondary-50 flex flex-col gap-3 rounded-lg p-4'>
-                {category.products.map((product, index) => (
-                  <div
-                    className='body2-regular text-text-primary grid grid-cols-3'
-                    key={`${category.productName}-${product.weightSection}-${product.count}-${index}`}
-                  >
-                    <span className='body2-semibold truncate text-left'>
-                      {product.weightSection || product.name || ''}
-                    </span>
-                    <span className='truncate text-center'>{product.count}</span>
-                    <span className='truncate text-right'>{product.price}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))
-        ) : (
-          <p className='body2-semibold text-text-secondary pb-4'>
-            {ownerMypageContent.kindergartenPricingServiceEmptyText}
-          </p>
-        )}
-      </div>
+      <PriceImageSlider images={priceImages} />
 
       <div className='flex flex-col gap-0.5'>
         <span className='body1-bold text-text-primary'>

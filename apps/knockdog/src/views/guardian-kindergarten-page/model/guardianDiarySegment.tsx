@@ -13,6 +13,10 @@ interface GuardianDiarySegmentContextValue {
   dogName?: string;
   petId?: string | null;
   schoolId?: string | null;
+  logMonth?: Date;
+  setLogMonth?: (date: Date) => void;
+  isList?: boolean;
+  setIsList?: (value: boolean) => void;
   selectSegment: (segment: DiarySegment) => void;
 }
 
@@ -23,6 +27,12 @@ const GuardianDiarySegmentContext = createContext<GuardianDiarySegmentContextVal
 
 function resolveDefaultDiarySegment(isUnlinkedDog: boolean): DiarySegment {
   return isUnlinkedDog ? DIARY_SEGMENT.diary : DIARY_SEGMENT.kindergarten;
+}
+
+function readSavedDiarySegment(storageKey: string, fallback: DiarySegment): DiarySegment {
+  if (typeof window === 'undefined') return fallback;
+  const saved = window.sessionStorage.getItem(storageKey);
+  return saved === DIARY_SEGMENT.diary || saved === DIARY_SEGMENT.kindergarten ? saved : fallback;
 }
 
 interface GuardianDiarySegmentProviderProps {
@@ -42,21 +52,18 @@ function GuardianDiarySegmentProvider({
   diaryReturnDate,
   children,
 }: GuardianDiarySegmentProviderProps) {
-  const [segment, setSegment] = useState<DiarySegment>(defaultSegment);
-  const storageKey = `${DIARY_SEGMENT_KEY}:${petId ?? ''}`;
+  const [logMonth, setLogMonth] = useState(() => new Date());
+  const [isList, setIsList] = useState(false);
+
+  const [segment, setSegment] = useState<DiarySegment>(() => readSavedDiarySegment(DIARY_SEGMENT_KEY, defaultSegment));
   const selectSegment = useCallback((next: DiarySegment) => {
     setSegment(next);
-    window.sessionStorage.setItem(storageKey, next);
-  }, [storageKey]);
+    window.sessionStorage.setItem(DIARY_SEGMENT_KEY, next);
+  }, []);
 
   useEffect(() => {
-    const savedSegment = window.sessionStorage.getItem(storageKey);
-    setSegment(
-      savedSegment === DIARY_SEGMENT.diary || savedSegment === DIARY_SEGMENT.kindergarten
-        ? savedSegment
-        : defaultSegment
-    );
-  }, [defaultSegment, storageKey]);
+    window.sessionStorage.setItem(DIARY_SEGMENT_KEY, segment);
+  }, [segment]);
 
   useEffect(() => {
     const applyReturnDate = () => {
@@ -101,7 +108,9 @@ function GuardianDiarySegmentProvider({
   }, [selectSegment]);
 
   return (
-    <GuardianDiarySegmentContext.Provider value={{ segment, dogName, petId, schoolId, selectSegment }}>
+    <GuardianDiarySegmentContext.Provider
+      value={{ logMonth, setLogMonth, isList, setIsList, segment, dogName, petId, schoolId, selectSegment }}
+    >
       {children}
     </GuardianDiarySegmentContext.Provider>
   );

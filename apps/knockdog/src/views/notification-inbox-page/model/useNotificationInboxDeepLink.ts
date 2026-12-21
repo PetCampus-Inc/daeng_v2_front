@@ -54,11 +54,13 @@ const useNotificationInboxDeepLink = () => {
   const openNotification = (item: NotificationInboxItem) => {
     const destination = resolveNotificationInboxDestination(item.type, item.payload, {
       isTargetUnavailable: item.isTargetUnavailable,
+      audience: item.audience,
     });
     const destinationPetId = 'petId' in destination ? destination.petId : undefined;
     const canValidatePetList = isPetsReady && !isPetsError;
 
     if (
+      !(destination.kind === 'attendanceComment' && destination.audience === 'OWNER') &&
       destinationPetId &&
       canValidatePetList &&
       !isPetIdInList(pets, destinationPetId)
@@ -68,9 +70,22 @@ const useNotificationInboxDeepLink = () => {
     }
 
     switch (destination.kind) {
+      case 'receivedNeighborKnocks':
+        void push({ pathname: '/dog-neighbors', query: { received: '1' } });
+        return;
       case 'home':
         void navigateToTab('/');
         return;
+      case 'attendanceComment': {
+        const { audience, petId, date, schoolId, attendanceRecordId, commentId } = destination;
+        const pathname =
+          audience === 'OWNER'
+            ? route.owner.daily.notice.write.root.replace('[id]', petId)
+            : route.kindergarten.notice.root;
+        applyGuardianViewForPath(pathname);
+        void push({ pathname, query: { petId, date, schoolId, attendanceRecordId, commentId, source: 'inbox' } });
+        return;
+      }
       case 'attendanceRecord':
         pushGuardianDailyNoticeDetail(push, parseLocalDateKey(destination.date), {
           petId: destination.petId,
@@ -149,6 +164,9 @@ const useNotificationInboxDeepLink = () => {
         applyGuardianViewForPath(route.kindergarten.connectionHistory.root);
         void push({ pathname: route.kindergarten.connectionHistory.root });
         return;
+      case 'petProfileEdit':
+        void push({ pathname: '/mypage/pet-edit', query: { petId: destination.petId } });
+        return;
       case 'ownerDailyLate':
         applyGuardianViewForPath(route.owner.daily.root);
         void navigateToTab('/owner/daily', {
@@ -157,9 +175,26 @@ const useNotificationInboxDeepLink = () => {
           source: 'inbox',
         });
         return;
+      case 'ownerDailyAttendanceList':
+        applyGuardianViewForPath(route.owner.daily.root);
+        void navigateToTab('/owner/daily', {
+          tab: 'attendance-list',
+          ...(destination.date ? { date: destination.date } : {}),
+          source: 'inbox',
+        });
+        return;
+      case 'ownerNoticeWrite': {
+        applyGuardianViewForPath(route.owner.daily.notice.write.root);
+        const pathname = route.owner.daily.notice.write.root.replace('[id]', destination.petId);
+        void push(destination.date ? { pathname, query: { date: destination.date } } : { pathname });
+        return;
+      }
       case 'ownerExpiringMembers':
         applyGuardianViewForPath(route.owner.members.root);
         void navigateToTab('/owner/members', { filter: 'expiring', source: 'inbox' });
+        return;
+      case 'inquiryDetail':
+        void push({ pathname: route.mypage.inquiry.detail.root.replace('[id]', destination.inquiryId) });
         return;
       default:
         toast(notificationInboxContent.pageNotFoundToast);

@@ -62,7 +62,11 @@ function pushGuardState() {
  * 모바일 브라우저(한글 IME)는 pushState 직후 다음 글자에서 popstate를 보낸다.
  * 그 popstate만 이탈로 보지 않고 가드를 다시 건다.
  */
-function useUnsavedBrowserBackGuard(isDirty: boolean, onAttemptLeave: () => void) {
+function useUnsavedBrowserBackGuard(
+  isDirty: boolean,
+  onAttemptLeave: () => void,
+  { immediate = false }: { immediate?: boolean } = {}
+) {
   const onAttemptLeaveRef = useRef(onAttemptLeave);
   onAttemptLeaveRef.current = onAttemptLeave;
 
@@ -72,7 +76,7 @@ function useUnsavedBrowserBackGuard(isDirty: boolean, onAttemptLeave: () => void
 
   // 입력이 잠잠해진 뒤의 값으로만 판단한다. 상단 뒤로가기 등 화면이 직접 보는 isDirty에는 영향 없다.
   const settledIsDirty = useDebounced(isDirty, DIRTY_SETTLE_DELAY_MS);
-  const shouldArm = settledIsDirty && !isSuspended;
+  const shouldArm = (immediate ? isDirty : settledIsDirty) && !isSuspended;
 
   const releaseAndLeave = useCallback((leave: () => void) => {
     if (!isGuardHistoryState(window.history.state)) {
@@ -142,7 +146,9 @@ function useUnsavedBrowserBackGuard(isDirty: boolean, onAttemptLeave: () => void
       if (cancelled || detachPopState) return;
 
       isComposing = false;
-      pushGuardState();
+      // 가드를 건 화면에서 다음 화면으로 갔다가 돌아오면 이미 가드 위다. 겹쳐 쌓으면 뒤로가기 한 번이 헛돈다.
+      // 가드를 걷는 `history.back()`이 아직 안 끝났으면 곧 사라질 자리라 새로 쌓는다.
+      if (bypassRef.current || !isGuardHistoryState(window.history.state)) pushGuardState();
       window.addEventListener('popstate', onPopState);
       detachPopState = () => window.removeEventListener('popstate', onPopState);
     };

@@ -18,6 +18,8 @@ interface GuardianSchoolConnectionDto {
   status?: string | null;
   connectedAt?: GuardianHomeDateTime | null;
   disconnectedAt?: GuardianHomeDateTime | null;
+  firstConnectedAt?: GuardianHomeDateTime | null;
+  lastAttendedDate?: GuardianHomeDateTime | null;
   attendedDays?: number | null;
   canWriteReview?: boolean | null;
 }
@@ -39,6 +41,8 @@ interface GuardianSchoolConnection {
   status: GuardianSchoolConnectionStatus;
   connectedAt: Date | null;
   disconnectedAt: Date | null;
+  firstConnectedAt?: Date | null;
+  lastAttendedDate?: Date | null;
   attendedDays: number;
   canWriteReview: boolean;
 }
@@ -88,6 +92,8 @@ function toGuardianSchoolConnection(
     status: toConnectionStatus(dto.status),
     connectedAt: parseApiDateTime(dto.connectedAt),
     disconnectedAt: parseApiDateTime(dto.disconnectedAt),
+    firstConnectedAt: parseApiDateTime(dto.firstConnectedAt),
+    lastAttendedDate: parseApiDateTime(dto.lastAttendedDate),
     attendedDays: Number.isFinite(dto.attendedDays) ? Number(dto.attendedDays) : 0,
     canWriteReview: dto.canWriteReview === true,
   };

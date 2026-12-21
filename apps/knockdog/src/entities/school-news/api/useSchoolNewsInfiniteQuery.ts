@@ -17,6 +17,8 @@ import {
   type SchoolNewsPage,
 } from '../model/schoolNews';
 import { deleteSchoolNews, getSchoolNews, getSchoolNewsSearch } from './schoolNews';
+import { schoolNewsDetailQueryKey } from './useSchoolNewsDetailQuery';
+import { schoolNewsPreviewQueryKey } from './useSchoolNewsPreviewQuery';
 
 const SCHOOL_NEWS_QUERY_KEY = 'schoolNews';
 
@@ -95,7 +97,31 @@ function useDeleteSchoolNews(schoolId?: string | number | null) {
   const { mutateAsync } = useMutation({
     mutationKey,
     mutationFn: deleteSchoolNews,
-    onSuccess: (_data, { newsId }) => removeNewsItem(String(newsId)),
+    onSuccess: async (_data, { schoolId, newsId }) => {
+      removeNewsItem(String(newsId));
+      const queryCache = queryClient.getQueryCache();
+      const detailQueries = queryCache.findAll({ queryKey: schoolNewsDetailQueryKey(schoolId, newsId) });
+      for (const query of detailQueries) {
+        if (query.getObserversCount() === 0) {
+          queryCache.remove(query);
+          continue;
+        }
+
+        // 화면 이동으로 상세 구독이 끝난 뒤 캐시를 제거한다.
+        const unsubscribe = queryCache.subscribe((event) => {
+          if (event.query !== query) return;
+          if (event.type === 'removed') unsubscribe();
+          if (event.type === 'observerRemoved' && query.getObserversCount() === 0) {
+            unsubscribe();
+            queryCache.remove(query);
+          }
+        });
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: schoolNewsPreviewQueryKey(schoolId) }),
+        queryClient.invalidateQueries({ queryKey: [SCHOOL_NEWS_SEARCH_QUERY_KEY, schoolId] }),
+      ]);
+    },
   });
 
   return async (newsId: string) => {
@@ -185,22 +211,31 @@ function useSchoolNewsSearchSource(schoolId: string | number | null | undefined,
 
   useEffect(() => {
     if (!active || reachedPageCap) return;
-    if (!hasNextPage || isFetching || isFetchingNextPage) return;
+    if (!hasNextPage || isFetching || isFetchingNextPage || query.isFetchNextPageError) return;
     fetchNextPage().catch(() => undefined);
-  }, [active, fetchNextPage, hasNextPage, isFetching, isFetchingNextPage, reachedPageCap]);
+  }, [active, fetchNextPage, hasNextPage, isFetching, isFetchingNextPage, query.isFetchNextPageError, reachedPageCap]);
 
   const items = useMemo(() => (active ? flattenSchoolNewsItems(data) : []), [active, data]);
   const isSearching =
     active &&
     (query.isLoading ||
       query.isFetchingNextPage ||
-      (Boolean(query.hasNextPage) && !reachedPageCap));
+      (Boolean(query.hasNextPage) && !reachedPageCap && !query.isFetchNextPageError));
 
-  return { items, isSearching };
+  return {
+    items,
+    isSearching,
+    isError: query.isError,
+    isFetching,
+    isFetchNextPageError: query.isFetchNextPageError,
+    refetch: query.refetch,
+    fetchNextPage,
+  };
 }
 
 export {
   SCHOOL_NEWS_QUERY_KEY,
+  SCHOOL_NEWS_SEARCH_QUERY_KEY,
   schoolNewsQueryKey,
   useDeleteSchoolNews,
   useRemoveSchoolNewsItem,

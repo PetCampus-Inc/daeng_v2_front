@@ -4,7 +4,7 @@ import { Icon } from '@knockdog/ui';
 
 interface RecentSearchKeywordSectionProps {
   keywords: string[];
-  onSelect: (keyword: string) => void;
+  onSelect: (keyword: string, index: number) => void;
   onRemove: (index: number) => void;
   onClearAll: () => void;
   title?: string;
@@ -48,7 +48,7 @@ function RecentSearchKeywordSection({
             <button
               type='button'
               className='body2-regular text-text-primary gap-x-x1 px-x2 py-x1 inline-flex min-w-0 flex-1 cursor-pointer items-center text-left'
-              onClick={() => onSelect(keyword)}
+              onClick={() => onSelect(keyword, index)}
             >
               <Icon icon='Time' className='text-fill-secondary-400 size-x5 shrink-0' />
               <span className='truncate'>{keyword}</span>

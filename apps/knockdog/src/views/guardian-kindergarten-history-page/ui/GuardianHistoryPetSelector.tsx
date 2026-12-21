@@ -9,6 +9,7 @@ import { formatAge, type Pet } from '@entities/pet';
 import { DogProfileAvatar } from '@shared/ui/dog-profile-avatar';
 
 interface GuardianHistoryPetSelectorProps {
+  showIcon?: boolean;
   pets: Pet[];
   selectedPet: Pet;
   isOpen: boolean;
@@ -29,6 +30,7 @@ const PetAvatar = ({ pet }: { pet: Pet }) => (
 
 /** 연결 이력 위쪽 강아지 선택. 예약 탭과 같은 카드 시트 */
 const GuardianHistoryPetSelector = ({
+  showIcon = false,
   pets,
   selectedPet,
   isOpen,
@@ -60,7 +62,7 @@ const GuardianHistoryPetSelector = ({
       >
         <SelectDogCard
           isExpanded={isListOpen}
-          showIcon={false}
+          showIcon={showIcon && canSelect}
           name={selectedPet.name}
           breed={selectedPet.breed}
           age={formatAge(selectedPet.birthYear)}

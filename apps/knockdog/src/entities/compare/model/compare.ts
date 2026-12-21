@@ -19,6 +19,7 @@ interface KindergartenComparison {
   thumbnailS3Key: string;
   pricing: Pricing;
   service: string[]; // 프로젝트에선 FilterOption[], 여기선 string으로 충분
+  serviceTags?: string[];
   distance: Distance[];
   operatingSchedule: OperatingSchedule;
 }

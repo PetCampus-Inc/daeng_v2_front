@@ -41,7 +41,7 @@ function formatOwnerKindergartenNewsDetailPublishedAt(publishedAt: Date, now = n
   const yearPrefix =
     publishedParts.year === nowParts.year ? '' : `${publishedParts.year}년 `;
 
-  return `${yearPrefix}${publishedParts.month}월 ${publishedParts.day}일 ${formatKstDayLabel(publishedAt)} ${formatKstTimeLabel(publishedAt)}`;
+  return `${yearPrefix}${publishedParts.month}월 ${publishedParts.day}일${formatKstDayLabel(publishedAt)} ${formatKstTimeLabel(publishedAt)}`;
 }
 
 /** 업로드 시각 기준 KST 3일(72h) 이내면 새소식 배지 */

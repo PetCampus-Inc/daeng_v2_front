@@ -72,7 +72,7 @@ function OwnerMemberProfilePage() {
               isPhoneReady={!isGuardianLoading}
             />
             <TabsList className='mt-5'>
-              <TabsTrigger value={TAB.USAGE}>{ownerMemberProfileContent.usageTabLabel}</TabsTrigger>
+              <TabsTrigger value={TAB.USAGE} data-demo-allowed>{ownerMemberProfileContent.usageTabLabel}</TabsTrigger>
               <TabsTrigger value={TAB.GUARDIAN}>
                 {ownerMemberProfileContent.guardianTabLabel}
               </TabsTrigger>

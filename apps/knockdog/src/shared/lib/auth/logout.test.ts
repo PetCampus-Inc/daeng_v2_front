@@ -2,6 +2,8 @@
 
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import { STORAGE_KEYS } from '@shared/constants/storage';
+
 import { logout } from './logout';
 
 const mocks = vi.hoisted(() => ({
@@ -34,6 +36,8 @@ beforeEach(() => {
 });
 
 it('서버 요청이 실패해도 직접 로그아웃을 세션 정리 직전에 한 번 기록한다', async () => {
+  localStorage.setItem(STORAGE_KEYS.OWNER_DAILY_TAB, 'attendance-list');
+  sessionStorage.setItem(STORAGE_KEYS.OWNER_DAILY_TAB, 'attendance-list');
   const error = new Error('Network failure');
   mocks.postLogout.mockRejectedValueOnce(error);
   const first = logout();
@@ -53,6 +57,8 @@ it('서버 요청이 실패해도 직접 로그아웃을 세션 정리 직전에
     mocks.removeAccessToken.mock.invocationCallOrder[0]!
   );
   expect(mocks.publish).toHaveBeenCalledExactlyOnceWith('auth:logout');
+  expect(localStorage.getItem(STORAGE_KEYS.OWNER_DAILY_TAB)).toBeNull();
+  expect(sessionStorage.getItem(STORAGE_KEYS.OWNER_DAILY_TAB)).toBeNull();
 });
 
 it('토큰 갱신 실패의 서버 코드와 요청 경로를 자동 로그아웃에 기록한다', async () => {

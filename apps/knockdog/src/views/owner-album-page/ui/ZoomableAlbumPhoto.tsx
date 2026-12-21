@@ -27,6 +27,7 @@ interface ZoomableAlbumPhotoProps {
   canSwipePrev?: boolean;
   canSwipeNext?: boolean;
   onLoadError?: () => void;
+  fullWidth?: boolean;
 }
 
 function getContainSize(naturalWidth: number, naturalHeight: number, maxWidth: number, maxHeight: number) {
@@ -54,6 +55,7 @@ function ZoomableAlbumPhotoInner({
   canSwipePrev = false,
   canSwipeNext = false,
   onLoadError,
+  fullWidth = false,
 }: ZoomableAlbumPhotoProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const naturalSizeRef = useRef({ width: 0, height: 0 });
@@ -137,7 +139,7 @@ function ZoomableAlbumPhotoInner({
     // 뷰포트 = 회색 배경 전체. 확대 최대 = 이 영역을 cover
     // 이미지는 CSS scale() 대신 width/height로 키움 (GPU 흰 실선 방지)
     <div {...getContainerProps()} className='bg-bg-50 relative h-full w-full touch-none overflow-hidden'>
-      <div className='h-full w-full px-4'>
+      <div className={fullWidth ? 'h-full w-full' : 'h-full w-full px-4'}>
         <div ref={viewportRef} className='flex h-full w-full items-center justify-center'>
           <div
             {...getFrameProps()}

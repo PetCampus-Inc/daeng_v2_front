@@ -9,6 +9,7 @@ import { formatOwnerDailyDateLabel } from '@views/owner-daily-page/lib/ownerDail
 import { scrollToFirstFocusCard } from '@views/owner-daily-page/lib/ownerDailyFocus';
 import { toOwnerDailySummaryView } from '@views/owner-daily-page/lib/ownerDailySummary';
 import { useOwnerDailyActions } from '@views/owner-daily-page/model/useOwnerDailyActions';
+import { useOwnerDailyAllSentToast } from '@views/owner-daily-page/model/useOwnerDailyAllSentToast';
 import { useOwnerDailyCancelDialog } from '@views/owner-daily-page/model/useOwnerDailyCancelDialog';
 import { useOwnerDailyPage } from '@views/owner-daily-page/model/useOwnerDailyPage';
 import { OwnerDailyAttendanceCheckTab } from '@views/owner-daily-page/ui/OwnerDailyAttendanceCheckTab';
@@ -34,6 +35,7 @@ import { Header } from '@widgets/Header';
 import { useHasUnreadNotificationQuery } from '@entities/notification';
 import { useUserStore } from '@entities/user';
 
+import { isDemoModeActive } from '@shared/lib/demo-mode';
 import { REQUEST_FAILED_MESSAGE } from '@shared/api';
 import { route } from '@shared/constants/route';
 import { useStackNavigation } from '@shared/lib/bridge';
@@ -93,6 +95,7 @@ const OwnerDailyPage = () => {
     handleTabChange,
     clearFocusStatus,
   } = useOwnerDailyPage();
+  useOwnerDailyAllSentToast(dayKind === 'today' && selectedTab === 'attendance-list');
   const {
     pendingPetIds,
     handleCheckIn,
@@ -102,6 +105,11 @@ const OwnerDailyPage = () => {
     handleCancelAbsent,
     handleCancelCheckOut,
   } = useOwnerDailyActions({ userId, dateKey: selectedDateKey });
+  /** 둘러보기는 등원 처리 다음에 알림장을 쓰므로, 처리하면 `등원목록` 탭으로 옮긴다. */
+  const handleCheckInAndContinue = async (member: Parameters<typeof handleCheckIn>[0]) => {
+    await handleCheckIn(member);
+    if (isDemoModeActive()) handleTabChange('attendance-list');
+  };
   const { openCancelDialog } = useOwnerDailyCancelDialog({
     onCancelCheckIn: handleCancelCheckIn,
     onCancelAbsent: handleCancelAbsent,
@@ -145,7 +153,7 @@ const OwnerDailyPage = () => {
    * 이 화면은 오늘 알림장이 발송됐으면 읽기 전용(발송된 알림장 상세)으로 열린다.
    */
   const handleNoticeClick = ({ petId }: { petId: string }) => {
-    pushOrToastFailure(route.owner.daily.notice.write.root.replace('[id]', petId));
+    pushOrToastFailure(route.owner.daily.notice.write.root.replace('[id]', petId), { from: 'attendance-list' });
   };
 
   /** `설정하기`를 누르면 예약 설정 화면으로 이동한다. */
@@ -240,6 +248,7 @@ const OwnerDailyPage = () => {
             <TabsList className='bg-bg-0 h-x12 sticky top-0 z-10 shrink-0 border-b-0 shadow-[inset_0_-1px_0_0_var(--color-line-200)]'>
               <TabsTrigger
                 value='attendance-check'
+                data-demo-allowed
                 data-testid='owner-daily-tab-attendance-check'
                 className={TAB_TRIGGER_CLASS_NAME}
               >
@@ -247,6 +256,7 @@ const OwnerDailyPage = () => {
               </TabsTrigger>
               <TabsTrigger
                 value='attendance-list'
+                data-demo-allowed
                 data-testid='owner-daily-tab-today-attendance'
                 className={TAB_TRIGGER_CLASS_NAME}
               >
@@ -265,7 +275,7 @@ const OwnerDailyPage = () => {
                   onLateOnlyChange={setLateOnly}
                   pendingPetIds={pendingPetIds}
                   onMemberClick={handleMemberClick}
-                  onCheckIn={handleCheckIn}
+                  onCheckIn={handleCheckInAndContinue}
                   onAbsent={handleAbsent}
                   onCancelCheckIn={(item) => openCancelDialog('checkIn', item)}
                   onCancelAbsent={(item) => openCancelDialog('absent', item)}

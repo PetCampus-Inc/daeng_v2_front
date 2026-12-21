@@ -11,6 +11,7 @@ import {
   hasKnockdogReviewReport,
   KnockdogReviewList,
   KnockdogReviewSortButton,
+  ReviewAiSummary,
   ReviewCard,
   ReviewRatingSummary,
   sortKnockdogReviews,
@@ -69,25 +70,19 @@ function ReviewSourceLabel({ label, count }: { label: string; count: number | nu
 }
 
 /** `?tab=후기&knockdogReview=1` 이면 리뷰 목록과 작성 화면 플로우를 보여 준다. */
-function KnockdogReviewEmpty({
-  onWriteClick,
-  writeLabel,
-}: {
-  onWriteClick: () => void;
-  writeLabel: string | null;
-}) {
+function KnockdogReviewEmpty({ onWriteClick, writeLabel }: { onWriteClick: () => void; writeLabel: string | null }) {
   return (
-    <div className='flex flex-col items-center gap-7 px-4'>
-      <div className='mt-8 flex size-[200px] items-center justify-center'>
+    <div className='gap-x4 flex flex-col items-center px-4'>
+      <div className='mt-x3 flex size-[200px] items-center justify-center'>
         {/* eslint-disable-next-line @next/next/no-img-element -- 빈 후기 일러스트 SVG */}
         <img src='/images/img_empty_knockdog_review.svg' alt='' />
       </div>
-      <div className='flex flex-col items-center gap-1 text-center'>
+      <div className='gap-x1 flex flex-col items-center text-center'>
         <p className='body1-bold text-text-primary'>유치원 이용 후기를 남겨 주세요!</p>
         <p className='body2-regular text-text-secondary'>리뷰가 다른 보호자에게 도움이 될 수 있어요.</p>
       </div>
       {writeLabel ? (
-        <ActionButton type='button' onClick={onWriteClick}>
+        <ActionButton type='button' className='body2-bold! radius-r2! w-auto' onClick={onWriteClick}>
           {writeLabel}
         </ActionButton>
       ) : null}
@@ -119,7 +114,7 @@ function KnockdogReviewHeader({
   sort,
   onSortChange,
   onWriteClick,
-  writeLabel,
+  bannerLabel,
 }: {
   summary: SchoolReviewSummary | null;
   isSummaryPending: boolean;
@@ -129,35 +124,42 @@ function KnockdogReviewHeader({
   sort: KnockdogReviewSort;
   onSortChange: (sort: KnockdogReviewSort) => void;
   onWriteClick: () => void;
-  writeLabel: string | null;
+  /** 리뷰 작성 배너 버튼 문구. null이면 배너를 그리지 않는다. */
+  bannerLabel: string | null;
 }) {
   return (
     <>
-      <div className='flex flex-col gap-4 px-4 pb-4'>
+      <div className='gap-x6 flex flex-col px-4'>
         {summary ? (
-          <ReviewRatingSummary summary={summary} />
+          <>
+            <ReviewRatingSummary summary={summary} />
+            <ReviewAiSummary summary={summary} />
+          </>
         ) : isSummaryFailed ? (
           <ReviewSummaryError isRetrying={isSummaryRetrying} onRetry={onRetrySummary} />
         ) : isSummaryPending ? (
           <ReviewSummaryPending />
         ) : null}
-        <div className='flex items-center gap-2'>
-          <div className='min-w-0 flex-1'>
-            <p className='caption1-semibold text-text-primary'>유치원 이용 후기를 남겨 주세요!</p>
-            <p className='caption1-regular text-text-secondary'>작성한 리뷰가 다른 보호자에게 도움이 될 수 있어요.</p>
-          </div>
-          {writeLabel ? (
-            <ActionButton type='button' size='small' className='shrink-0' onClick={onWriteClick}>
-              {writeLabel}
+        {bannerLabel ? (
+          <div className='radius-r3 bg-fill-primary-50 gap-x2 p-x4 flex items-center'>
+            <div className='gap-x1 flex min-w-0 flex-1 flex-col justify-center'>
+              <p className='label-semibold text-text-primary'>다녀온 유치원이라면 리뷰를 남겨 주세요!</p>
+              <p className='caption1-regular text-text-secondary'>작성한 리뷰가 다른 보호자에게 도움이 될 수 있어요.</p>
+            </div>
+            <ActionButton
+              type='button'
+              size='small'
+              className='caption2-semibold! radius-r2! h-[30px]! shrink-0'
+              onClick={onWriteClick}
+            >
+              {bannerLabel}
             </ActionButton>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
-      <div className='flex items-center justify-between px-4 py-2'>
+      <div className='mt-x6 flex items-center justify-between px-4 py-2'>
         {summary ? (
-          <p className='label-medium text-fill-secondary-500'>
-            총 {summary.totalCount.toLocaleString('ko-KR')}개 리뷰
-          </p>
+          <p className='label-medium text-fill-secondary-500'>총 {summary.totalCount.toLocaleString('ko-KR')}개 리뷰</p>
         ) : (
           <span />
         )}
@@ -216,8 +218,15 @@ export const ReviewSection = function ReviewSection({ kindergartenId, schoolId, 
   const knockdogReviews = useKnockdogReviews();
   const knockdogRatingCountsFromStore = useKnockdogRatingCounts();
   const {
-    data, isLoading, isError, isFetching, isFetchNextPageError, hasNextPage,
-    isFetchingNextPage, fetchNextPage, refetch,
+    data,
+    isLoading,
+    isError,
+    isFetching,
+    isFetchNextPageError,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    refetch,
   } = useReviewQuery(id);
   const { lastElementCallback } = useInfiniteScroll({
     hasNextPage: hasNextPage && !isFetchNextPageError,
@@ -261,15 +270,16 @@ export const ReviewSection = function ReviewSection({ kindergartenId, schoolId, 
     : !hasSchool
       ? 0
       : (summary?.totalCount ?? null);
+  const canWriteNew = !isManaged && (showKnockdogReviewMock || !hasSchool || summary?.canWrite === true);
   const writeLabel = isManaged
     ? null
-    : showKnockdogReviewMock || !hasSchool
-    ? '리뷰 작성하기'
-    : summary?.canWrite
+    : canWriteNew
       ? '리뷰 작성하기'
       : summary?.myReviewId != null
         ? '리뷰 수정하기'
         : null;
+  /** 리뷰 작성 배너는 새로 쓸 수 있을 때만 보여 준다. (이미 쓴 리뷰의 수정은 내 리뷰 더보기 메뉴에서 한다.) */
+  const bannerLabel = canWriteNew ? '리뷰 쓰기' : null;
   const handleRetrySummary = () => {
     void refetchSchoolReviewSummary();
   };
@@ -396,7 +406,12 @@ export const ReviewSection = function ReviewSection({ kindergartenId, schoolId, 
     if (!showKnockdogReviewMock && isSchoolReviewLoading && !schoolReviewData) return <LoadingState isLoading />;
     if (!showKnockdogReviewMock && isSchoolReviewError) return <ErrorState />;
 
-    const reviews = showKnockdogReviewMock ? sortedKnockdogReviews : schoolReviews;
+    const reviews = showKnockdogReviewMock
+      ? sortedKnockdogReviews.map((review) => ({
+          ...review,
+          reportedByMe: review.reportedByMe || hasKnockdogReviewReport(review.id, reporterId),
+        }))
+      : schoolReviews;
     if (reviews.length === 0) {
       return (
         <>
@@ -423,7 +438,7 @@ export const ReviewSection = function ReviewSection({ kindergartenId, schoolId, 
           sort={knockdogReviewSort}
           onSortChange={setKnockdogReviewSort}
           onWriteClick={handleWriteReview}
-          writeLabel={writeLabel}
+          bannerLabel={bannerLabel}
         />
         <KnockdogReviewList
           reviews={reviews}
@@ -498,7 +513,7 @@ export const ReviewSection = function ReviewSection({ kindergartenId, schoolId, 
 
   return (
     <div className='flex flex-col pb-12'>
-      <div className='px-4 pt-5 pb-4'>
+      <div className='px-4 pt-6 pb-6'>
         <SegmentedControl value={source} onValueChange={handleSourceChange}>
           <SegmentedControlItem value='knockdog'>
             <ReviewSourceLabel label='똑독 리뷰' count={knockdogReviewCount} />

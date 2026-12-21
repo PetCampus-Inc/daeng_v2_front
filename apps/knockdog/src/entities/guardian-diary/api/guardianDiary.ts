@@ -22,6 +22,7 @@ interface PostDiaryGenerationParams {
   photoKeys: string[];
   text?: string;
   attendanceRecordId?: string | null;
+  walkMissionId?: number;
 }
 
 /** `GET` - 선택 날짜의 일기, 알림장, 남은 생성 횟수 */
@@ -41,13 +42,14 @@ function postDiaryPhotoUploadUrls(files: DiaryPhotoUploadFile[]) {
 }
 
 /** `POST` - AI 일기 생성. 같은 Idempotency-Key 재시도는 최초 응답을 다시 받는다 */
-function postDiaryGeneration({ petId, date, idempotencyKey, photoKeys, text, attendanceRecordId }: PostDiaryGenerationParams) {
+function postDiaryGeneration({ petId, date, idempotencyKey, photoKeys, text, attendanceRecordId, walkMissionId }: PostDiaryGenerationParams) {
   return api
     .post(`guardian/pets/${encodeURIComponent(petId)}/diaries/${encodeURIComponent(date)}/generations`, {
       json: {
         photoKeys,
         ...(text ? { text } : {}),
         ...(attendanceRecordId ? { attendanceRecordId: Number(attendanceRecordId) } : {}),
+        ...(walkMissionId !== undefined ? { walkMissionId } : {}),
       },
       headers: { 'Idempotency-Key': idempotencyKey },
     })

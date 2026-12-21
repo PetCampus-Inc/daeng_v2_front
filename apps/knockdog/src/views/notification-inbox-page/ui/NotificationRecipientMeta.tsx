@@ -23,8 +23,14 @@ function NotificationRecipientMeta({
         </>
       ) : (
         petName
-      )}{' '}
-      <span aria-hidden>∙</span> {relativeTime}
+      )}
+      {isOwnerRecipient || petName ? (
+        <>
+          {' '}
+          <span aria-hidden>∙</span>{' '}
+        </>
+      ) : null}
+      {relativeTime}
     </p>
   );
 }

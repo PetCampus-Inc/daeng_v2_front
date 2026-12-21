@@ -13,6 +13,7 @@ interface WebViewScreenProps {
   uri: string;
   webviewRef?: AnyWebViewRef;
   initialState?: InitialState;
+  onLoadEnd?: () => void;
   onNavigationStateChange?: (navState: WebViewNavigation) => void;
 }
 
@@ -30,6 +31,7 @@ export default function WebViewScreen({
   uri,
   webviewRef,
   initialState,
+  onLoadEnd,
   onNavigationStateChange,
 }: WebViewScreenProps) {
   const isFocusedRef = useRef(false);
@@ -59,7 +61,8 @@ export default function WebViewScreen({
   const handleLoadEnd = useCallback(() => {
     applyPendingQuery();
     injectNativeTabFocus(resolveWebView(), isFocusedRef.current);
-  }, [applyPendingQuery, resolveWebView]);
+    onLoadEnd?.();
+  }, [applyPendingQuery, onLoadEnd, resolveWebView]);
 
   return (
     <BridgeWebView

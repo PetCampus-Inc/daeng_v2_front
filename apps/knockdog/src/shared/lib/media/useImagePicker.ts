@@ -315,6 +315,7 @@ async function pickImageWeb(
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/jpeg,image/jpg,image/png,image/heic,image/heif,.jpg,.jpeg,.png,.heic,.heif';
+    if (params?.source === 'camera') input.capture = 'environment';
     input.multiple = params?.allowsMultipleSelection ?? false;
 
     input.onchange = async (e) => {
@@ -518,6 +519,7 @@ function useImagePicker() {
           selectionLimit: params?.selectionLimit,
           skipUpload: params?.skipUpload,
           includePreview: params?.includePreview,
+          previewMaxEdge: params?.previewMaxEdge,
         });
       });
     },

@@ -44,6 +44,8 @@ import {
   useNavigationResult,
   useStackNavigation,
 } from '@shared/lib/bridge';
+import { DEMO_FROM_APPROVAL_QUERY_KEY, isDemoModeActive } from '@shared/lib/demo-mode';
+import { route } from '@shared/constants/route';
 import { useUnsavedBrowserBackGuard } from '@shared/lib/useUnsavedBrowserBackGuard';
 import { toast } from '@shared/ui/toast';
 import { BottomCta } from '@shared/ui/bottom-cta';
@@ -78,7 +80,7 @@ function MemberTicketChargePage() {
   const content = memberTicketChargeContent;
   const params = useParams<{ id: string }>();
   const petId = params?.id ?? '';
-  const { back } = useStackNavigation();
+  const { back, replace } = useStackNavigation();
   const { send } = useNavigationResult<boolean>();
   const chargeTicket = useChargePetTicketMutation(petId);
   const templatesQuery = useOwnerPassTemplatesQuery();
@@ -215,6 +217,9 @@ function MemberTicketChargePage() {
   };
 
   const showSuccessToast = () => {
+    // 체험 중에는 체험 안내 토스트가 대신 뜬다.
+    if (isDemoModeActive()) return;
+
     toast({
       type: 'success',
       shape: 'rounded',
@@ -269,6 +274,11 @@ function MemberTicketChargePage() {
           // popstate 안에서 바로 back() 하면 브라우저가 두 번째 이동을 버려서 가드만 빠진다
           releaseAndLeave(() => {
             requestAnimationFrame(() => {
+              // 체험에서 승인 완료 창으로 바로 온 경우에는 충전한 이용권이 보이는 원생 프로필로 보낸다.
+              if (isDemoModeActive() && new URLSearchParams(window.location.search).has(DEMO_FROM_APPROVAL_QUERY_KEY)) {
+                void replace({ pathname: route.owner.members.detail.root.replace('[id]', petId) });
+                return;
+              }
               back()
                 .then((wentBack) => {
                   if (!wentBack) stayAfterCharge();
@@ -286,7 +296,7 @@ function MemberTicketChargePage() {
   };
 
   return (
-    <div className='flex h-full flex-col bg-white'>
+    <div data-demo-allowed className='flex h-full flex-col bg-white'>
       <Header>
         <Header.LeftSection>
           <Header.BackButton onClick={handleBack} />
@@ -392,7 +402,8 @@ function MemberTicketChargePage() {
           type='button'
           variant='primaryFill'
           size='large'
-          className='body1-bold'
+          className='font-bold'
+          data-tour='submit-charge'
           disabled={!canSubmit}
           onClick={handleCharge}
         >

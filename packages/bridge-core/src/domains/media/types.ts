@@ -47,6 +47,8 @@ type PickImageParams = {
   skipUpload?: boolean;
   /** skipUpload 시 WebView에서 표시할 썸네일을 함께 반환한다. */
   includePreview?: boolean;
+  /** 미리보기 긴 변 상한. 없으면 240. */
+  previewMaxEdge?: number;
 }
 
 interface ImageAsset  {

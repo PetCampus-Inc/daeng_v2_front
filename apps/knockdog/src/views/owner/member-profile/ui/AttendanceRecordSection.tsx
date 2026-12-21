@@ -30,6 +30,7 @@ const CONDITION_LABELS: Record<AttendanceRecordCondition, string> = {
   ENERGETIC: '활력 넘치게 지냈어요',
   USUAL: '평소와 비슷했어요',
   RESTED: '차분히 휴식했어요',
+  LOW_ENERGY: '기운이 없어 보였어요',
   WATCH_AFTER_RETURN: '귀가 후 확인이 필요해요',
 };
 
@@ -53,18 +54,14 @@ function AttendanceDayCard({ date, record }: AttendanceDayCardProps) {
         <div className='bg-bg-50 radius-r2 flex flex-1 flex-col gap-1 px-4 py-2'>
           <div className='flex items-center gap-0.5'>
             <Icon icon='Time' className='text-text-tertiary size-4' />
-            <span className='caption1-semibold text-text-tertiary'>
-              {ownerMemberProfileContent.checkInLabel}
-            </span>
+            <span className='caption1-semibold text-text-tertiary'>{ownerMemberProfileContent.checkInLabel}</span>
           </div>
           <span className='body2-bold text-text-secondary'>{record.checkIn || EMPTY_VALUE}</span>
         </div>
         <div className='bg-bg-50 radius-r2 flex flex-1 flex-col justify-center gap-1 px-4 py-2'>
           <div className='flex items-center gap-0.5'>
             <Icon icon='Time' className='text-text-tertiary size-4' />
-            <span className='caption1-semibold text-text-tertiary'>
-              {ownerMemberProfileContent.checkOutLabel}
-            </span>
+            <span className='caption1-semibold text-text-tertiary'>{ownerMemberProfileContent.checkOutLabel}</span>
           </div>
           <span className='body2-bold text-text-secondary'>{record.checkOut || EMPTY_VALUE}</span>
         </div>
@@ -72,9 +69,7 @@ function AttendanceDayCard({ date, record }: AttendanceDayCardProps) {
 
       <div className='flex flex-col gap-4'>
         <div className='flex flex-col gap-2'>
-          <span className='body2-regular text-text-secondary'>
-            {ownerMemberProfileContent.conditionLabel}
-          </span>
+          <span className='body2-regular text-text-secondary'>{ownerMemberProfileContent.conditionLabel}</span>
           <p className='body1-medium text-text-primary'>
             {record.condition ? (CONDITION_LABELS[record.condition] ?? record.condition) : EMPTY_VALUE}
           </p>
@@ -83,23 +78,22 @@ function AttendanceDayCard({ date, record }: AttendanceDayCardProps) {
         <Divider />
 
         <div className='flex flex-col gap-2'>
-          <span className='body2-regular text-text-secondary'>
-            {ownerMemberProfileContent.snackLabel}
-          </span>
-          <p className='body1-medium text-text-primary whitespace-pre-wrap'>
-            {record.snack || EMPTY_VALUE}
-          </p>
+          <span className='body2-regular text-text-secondary'>{ownerMemberProfileContent.snackLabel}</span>
+          <p className='body1-medium text-text-primary whitespace-pre-wrap'>{record.snack || EMPTY_VALUE}</p>
         </div>
 
         <Divider />
 
         <div className='flex flex-col gap-2'>
-          <span className='body2-regular text-text-secondary'>
-            {ownerMemberProfileContent.stoolStatusLabel}
-          </span>
-          {record.poop ? <StoolStatusBadge status={record.poop} /> : (
+          <span className='body2-regular text-text-secondary'>{ownerMemberProfileContent.stoolStatusLabel}</span>
+          {record.poop ? (
+            <StoolStatusBadge status={record.poop} />
+          ) : (
             <p className='body1-medium text-text-primary'>{EMPTY_VALUE}</p>
           )}
+          {record.poopMemo.trim() ? (
+            <p className='body1-medium text-text-primary whitespace-pre-wrap'>{record.poopMemo.trim()}</p>
+          ) : null}
         </div>
 
         {record.note && (
@@ -114,11 +108,7 @@ function AttendanceDayCard({ date, record }: AttendanceDayCardProps) {
 }
 
 /** 화면에 실제로 보이는 날짜 범위 — 월 경계 주/그리드의 인접 달 날짜 포함 */
-function getVisibleRecordDateRange(options: {
-  isMonthlyExpanded: boolean;
-  selectedDate: Date;
-  viewMonth: Date;
-}) {
+function getVisibleRecordDateRange(options: { isMonthlyExpanded: boolean; selectedDate: Date; viewMonth: Date }) {
   if (options.isMonthlyExpanded) {
     const grid = getMonthGridDates(options.viewMonth);
     return {
@@ -138,9 +128,7 @@ function AttendanceRecordSection({ petId }: AttendanceRecordSectionProps) {
   const today = useMemo(() => startOfDay(new Date()), []);
   const [isMonthlyExpanded, setIsMonthlyExpanded] = useState(false);
   const [selectedDate, setSelectedDate] = useState(() => today);
-  const [viewMonth, setViewMonth] = useState(() =>
-    startOfDay(new Date(today.getFullYear(), today.getMonth(), 1)),
-  );
+  const [viewMonth, setViewMonth] = useState(() => startOfDay(new Date(today.getFullYear(), today.getMonth(), 1)));
 
   const selectedDateKey = formatDateKey(selectedDate);
   const { from, to } = useMemo(
@@ -150,7 +138,7 @@ function AttendanceRecordSection({ petId }: AttendanceRecordSectionProps) {
         selectedDate,
         viewMonth,
       }),
-    [isMonthlyExpanded, selectedDate, viewMonth],
+    [isMonthlyExpanded, selectedDate, viewMonth]
   );
 
   const { data: recordDateSet } = useAttendanceRecordDatesQuery({
@@ -222,9 +210,7 @@ function AttendanceRecordSection({ petId }: AttendanceRecordSectionProps) {
         ) : (
           <div className='bg-bg-0 radius-r3 flex w-full flex-col gap-4 px-4 py-5'>
             <h3 className='body1-extrabold text-text-primary'>{formatDayTitle(selectedDate)}</h3>
-            <p className='body1-medium text-text-tertiary'>
-              {ownerMemberProfileContent.attendanceEmptyText}
-            </p>
+            <p className='body1-medium text-text-tertiary'>{ownerMemberProfileContent.attendanceEmptyText}</p>
           </div>
         )}
       </div>
@@ -232,4 +218,4 @@ function AttendanceRecordSection({ petId }: AttendanceRecordSectionProps) {
   );
 }
 
-export { AttendanceRecordSection };
+export { AttendanceRecordSection, AttendanceDayCard };

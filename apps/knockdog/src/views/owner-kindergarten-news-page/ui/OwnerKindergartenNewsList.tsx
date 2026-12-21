@@ -10,7 +10,6 @@ interface OwnerKindergartenNewsListProps {
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   fetchNextPage: () => void;
-  onDelete: (newsId: string) => Promise<boolean>;
 }
 
 function OwnerKindergartenNewsList({
@@ -18,7 +17,6 @@ function OwnerKindergartenNewsList({
   hasNextPage,
   isFetchingNextPage,
   fetchNextPage,
-  onDelete,
 }: OwnerKindergartenNewsListProps) {
   const { lastElementCallback } = useInfiniteScroll({
     hasNextPage,
@@ -29,7 +27,7 @@ function OwnerKindergartenNewsList({
   return (
     <div className='flex w-full flex-col pb-[68px]'>
       {items.map((item) => (
-        <OwnerKindergartenNewsListItem key={item.id} item={item} onDelete={onDelete} />
+        <OwnerKindergartenNewsListItem key={item.id} item={item} />
       ))}
       <InfiniteScrollFooter
         hasNextPage={hasNextPage}

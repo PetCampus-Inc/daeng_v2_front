@@ -9,6 +9,15 @@ import type { TabName } from '@/bridges/lib/tabRoutes';
 import { API_URL } from '@/constants/apiUrl';
 import { resolvePushDestination, type PushDestination } from './pushPayload';
 
+function kstDateKey(date = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
 function toStackWebUrl(path: string) {
   const base = (API_URL ?? '').replace(/\/$/, '');
   const normalized = path.startsWith('/') ? path : `/${path}`;
@@ -122,11 +131,29 @@ class PushCoordinator {
   }
 
   private flushNavigation() {
-    if (!this.pendingDestination || !this.navigationReady || !this.activeWebView?.current || !navigationRef.isReady()) return;
+    if (!this.pendingDestination || !this.navigationReady || !this.activeWebView?.current || !navigationRef.isReady())
+      return;
 
     const destination = this.pendingDestination;
     this.pendingDestination = null;
 
+    if (destination.kind === 'receivedNeighborKnocks') {
+      navigationRef.navigate('Tabs', { screen: 'Explore' });
+      this.applyGuardianViewForDestination('Explore');
+      navigationRef.dispatch(StackActions.push('Stack', { path: toStackWebUrl('/dog-neighbors?received=1') }));
+      return;
+    }
+
+    if (destination.kind === 'attendanceComment') {
+      const { audience, petId, date, schoolId, attendanceRecordId, commentId } = destination;
+      const path = audience === 'OWNER' ? '/owner/daily/notice/' + petId : '/kindergarten/notice';
+      const params = new URLSearchParams({ petId, date, schoolId, attendanceRecordId, commentId, source: 'push' });
+      const tabName = audience === 'OWNER' ? 'OwnerDaily' : 'Kindergarten';
+      navigationRef.navigate('Tabs', { screen: tabName });
+      this.applyGuardianViewForDestination(tabName, path);
+      navigationRef.dispatch(StackActions.push('Stack', { path: toStackWebUrl(path + '?' + params) }));
+      return;
+    }
     if (destination.kind === 'attendanceRecord') {
       const params = new URLSearchParams({
         petId: destination.petId,
@@ -187,9 +214,7 @@ class PushCoordinator {
         reservationId: destination.reservationId,
       });
       navigationRef.navigate('Tabs', { screen: 'Reserve' });
-      navigationRef.dispatch(
-        StackActions.push('Stack', { path: toStackWebUrl(`/reservation/detail?${params}`) })
-      );
+      navigationRef.dispatch(StackActions.push('Stack', { path: toStackWebUrl(`/reservation/detail?${params}`) }));
       this.applyGuardianViewForDestination('Reserve');
       this.setSelectedGuardianPet('Reserve', destination.petId);
       return;
@@ -210,9 +235,7 @@ class PushCoordinator {
 
     if (destination.kind === 'guardianConnectionHistory') {
       navigationRef.navigate('Tabs', { screen: 'Kindergarten' });
-      navigationRef.dispatch(
-        StackActions.push('Stack', { path: toStackWebUrl('/kindergarten/connection-history') })
-      );
+      navigationRef.dispatch(StackActions.push('Stack', { path: toStackWebUrl('/kindergarten/connection-history') }));
       this.applyGuardianViewForDestination('Kindergarten');
       return;
     }
@@ -227,6 +250,38 @@ class PushCoordinator {
       navigationRef.navigate('Tabs', { screen: 'OwnerMembers' });
       this.applyGuardianViewForDestination('OwnerMembers');
       this.replaceTabQuery('OwnerMembers', { filter: 'expiring', source: 'push' });
+      return;
+    }
+
+    if (destination.kind === 'ownerDailyAttendanceList') {
+      navigationRef.navigate('Tabs', { screen: 'OwnerDaily' });
+      this.applyGuardianViewForDestination('OwnerDaily');
+      this.replaceTabQuery('OwnerDaily', {
+        tab: 'attendance-list',
+        date: destination.date ?? null,
+        source: 'push',
+      });
+      return;
+    }
+
+    if (destination.kind === 'ownerNoticeWrite') {
+      const params = new URLSearchParams();
+      if (destination.date) {
+        params.set('date', destination.date);
+        if (destination.date < kstDateKey()) params.set('expired', 'true');
+      }
+      const query = params.toString();
+      const path = `/owner/daily/notice/${destination.petId}${query ? `?${query}` : ''}`;
+      navigationRef.navigate('Tabs', { screen: 'OwnerDaily' });
+      navigationRef.dispatch(StackActions.push('Stack', { path: toStackWebUrl(path) }));
+      this.applyGuardianViewForDestination('OwnerDaily', path);
+      return;
+    }
+
+    if (destination.kind === 'inquiryDetail') {
+      navigationRef.dispatch(
+        StackActions.push('Stack', { path: toStackWebUrl(`/mypage/inquiry/${destination.inquiryId}`) })
+      );
       return;
     }
 
@@ -248,7 +303,7 @@ class PushCoordinator {
   }
 
   /** 알림함(useNotificationInboxDeepLink)과 같은 쿼리. filter=expiring. */
-  private replaceTabQuery(tabName: TabName, query: Record<string, string>, attempt = 0) {
+  private replaceTabQuery(tabName: TabName, query: Record<string, string | null>, attempt = 0) {
     const webView = tabWebViewStore.get(tabName)?.current;
     if (webView) {
       const serializedQuery = serializeForJS(query);
@@ -257,7 +312,8 @@ class PushCoordinator {
           var query = ${serializedQuery};
           var url = new URL(window.location.href);
           Object.keys(query).forEach(function(key) {
-            url.searchParams.set(key, query[key]);
+            if (query[key] == null || query[key] === '') url.searchParams.delete(key);
+            else url.searchParams.set(key, query[key]);
           });
           history.replaceState(null, '', url.pathname + url.search + url.hash);
           window.dispatchEvent(new PopStateEvent('popstate', { state: null }));

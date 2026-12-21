@@ -37,6 +37,23 @@ function PhotoCountIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export const DiaryPhoto = ({ image, photoCount = 0 }: Pick<DiaryThumbnailProps, 'image' | 'photoCount'>) => (
+  <div className='relative h-[87px] w-[84px] shrink-0'>
+    {photoCount > 1 ? (
+      <span className='bg-primitive-neutral-300 radius-r3 absolute top-[-1px] left-[6px] h-[84px] w-[72px]' />
+    ) : null}
+    <div className='border-bg-0 radius-r3 absolute top-[3px] left-0 size-[84px] overflow-hidden border-2'>
+      {image}
+      {photoCount > 0 && (
+        <span className='bg-text-primary/60 px-x2 py-x0_5 absolute right-[6px] bottom-1 flex items-center gap-[3px] rounded-full'>
+          <PhotoCountIcon className='text-fill-secondary-100' />
+          <span className='caption1-semibold text-text-primary-inverse'>{photoCount}</span>
+        </span>
+      )}
+    </div>
+  </div>
+);
+
 /** V4 / Dog Diary / Diary Thumbnail */
 function DiaryThumbnail({
   title = '공원에서 신나게 낙엽 밟기',
@@ -56,18 +73,7 @@ function DiaryThumbnail({
         </button>
       </div>
       <div className='gap-x3 flex items-center'>
-        <div className='relative h-[87px] w-[84px] shrink-0'>
-          {photoCount > 1 ? (
-            <span className='bg-primitive-neutral-300 radius-r3 absolute top-[-1px] left-[6px] h-[84px] w-[72px]' />
-          ) : null}
-          <div className='border-bg-0 radius-r3 absolute top-[3px] left-0 size-[84px] overflow-hidden border-2'>
-            {image}
-            <span className='bg-text-primary/60 absolute right-[6px] bottom-1 flex items-center gap-[3px] rounded-full px-x2 py-x0_5'>
-              <PhotoCountIcon className='text-fill-secondary-100' />
-              <span className='caption1-semibold text-text-primary-inverse'>{photoCount}</span>
-            </span>
-          </div>
-        </div>
+        <DiaryPhoto image={image} photoCount={photoCount} />
         <p className='body2-regular text-text-secondary line-clamp-3 min-w-0 flex-1'>{body}</p>
       </div>
     </article>

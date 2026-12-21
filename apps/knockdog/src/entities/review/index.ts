@@ -44,6 +44,7 @@ export type {
   MySchoolReviewPage,
   ReviewableSchool,
   SchoolReview,
+  SchoolReviewAiSummary,
   SchoolReviewPage,
   SchoolReviewPhoto,
   SchoolReviewSort,

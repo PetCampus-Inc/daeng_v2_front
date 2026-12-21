@@ -1,12 +1,15 @@
-import React, { type ComponentProps, useMemo, useRef, useState } from 'react';
+import React, { type ComponentProps, useRef, useState } from 'react';
 import { RemoveScroll } from 'react-remove-scroll';
 import { cn } from '@knockdog/ui/lib';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { useBottomSheetSnapIndex, useIsomorphicLayoutEffect } from '@shared/lib';
 
-// 최소 스냅포인트: 149px(바텀시트 최소 높이) + 68px(바텀바 높이)
-// 최대 스냅포인트: 화면높이 - 64px(검색 헤더바 높이) - 16px (Handle 높이)
+const MID_SNAP_HEIGHT = 252;
+const SNAP_POINTS = [80, MID_SNAP_HEIGHT, 1];
+const SEARCH_SNAP_POINTS = [113, 320, 1];
+
 interface KindergartenListSheetProps {
+  searchResult?: boolean;
   fabSlot: React.ReactNode;
   children: React.ReactNode;
   addressGroupCount?: number;
@@ -14,11 +17,10 @@ interface KindergartenListSheetProps {
   hidden?: boolean;
 }
 
-export function KindergartenListSheet({ fabSlot, children, addressGroupCount, onCollapse, hidden }: KindergartenListSheetProps) {
-  const MIN_SNAP_POINT = 141;
-  const snapPoints = useMemo(() => [MIN_SNAP_POINT, 0.5, 1], [MIN_SNAP_POINT]);
+export function KindergartenListSheet({ fabSlot, children, searchResult = false, addressGroupCount, onCollapse, hidden }: KindergartenListSheetProps) {
   const { snapIndex, setSnapIndex, isFullExtended } = useBottomSheetSnapIndex();
 
+  const snapPoints = searchResult ? SEARCH_SNAP_POINTS : SNAP_POINTS;
   const containerRef = useRef<HTMLDivElement>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
 
@@ -40,7 +42,10 @@ export function KindergartenListSheet({ fabSlot, children, addressGroupCount, on
   return (
     <div
       ref={containerRef}
-      className='pointer-events-none absolute bottom-0 h-[calc(100%-var(--top-bar-height)-var(--safe-area-inset-top,0px))] w-full overflow-hidden'
+      className={cn(
+        'pointer-events-none absolute bottom-0 w-full overflow-hidden',
+        searchResult ? 'h-[calc(100%-77px-var(--safe-area-inset-top,0px))]' : 'h-[calc(100%-18px-var(--safe-area-inset-top,0px))]'
+      )}
     >
       <BottomSheet.Root
         defaultOpen
@@ -55,21 +60,19 @@ export function KindergartenListSheet({ fabSlot, children, addressGroupCount, on
           <BottomSheet.Body
             data-testid='kindergarten-list-sheet'
             className={cn(
-              'pointer-events-auto absolute inset-x-0 h-full max-h-[calc(100dvh-64px)] shadow-[0px_-2px_10px] shadow-black/6 focus-visible:outline-none',
+              'pointer-events-auto absolute inset-x-0 flex h-full max-h-none flex-col rounded-t-[24px] shadow-[0px_-2px_10px] shadow-black/6 focus-visible:outline-none',
               hidden && 'hidden',
-              isFullExtended && 'rounded-none shadow-none'
+              isFullExtended && (searchResult ? 'shadow-none' : 'shadow-[0_-4px_16px] shadow-black/10')
             )}
           >
-            {!isFullExtended && (
-              <>
-                {fabSlot}
-                <BottomSheet.Handle className='mt-x3 mb-x1' />
-              </>
-            )}
+            {!isFullExtended && fabSlot}
+            {(!searchResult || !isFullExtended) && <div className='flex h-7 shrink-0 justify-center pt-x3'>
+              <BottomSheet.Handle className='m-0 h-[5px] w-9 bg-primitive-neutral-400' />
+            </div>}
             <BottomSheet.Title className='sr-only'>
               {addressGroupCount == null ? '강아지 유치원 목록' : `이 건물 유치원 ${addressGroupCount}곳`}
             </BottomSheet.Title>
-            <div className={addressGroupCount != null && snapIndex === 1 ? 'h-[calc(50%-1.5rem)]' : 'h-full'}>
+            <div className={cn('min-h-0', snapIndex === 1 ? searchResult ? 'h-[292px] shrink-0' : 'h-[224px] shrink-0' : 'flex-1')}>
               {children}
             </div>
           </BottomSheet.Body>

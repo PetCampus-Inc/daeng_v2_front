@@ -43,11 +43,11 @@ const MAX_REVIEW_LENGTH = 2000;
 const MAX_PHOTO_COUNT = 10;
 const SCROLLBAR_THUMB_WIDTH = 50;
 
-const REVIEW_PLACEHOLDER =
-  '유치원 이용에 대한 경험과 팁을 작성해 주세요. 적절하지 않은 내용은 삭제될 수 있어요.';
+const REVIEW_PLACEHOLDER = '유치원 이용에 대한 경험과 팁을 작성해 주세요. 적절하지 않은 내용은 삭제될 수 있어요.';
 const REVIEW_NOTICES = [
   '유치원 경험과 관련된 내용만 작성해 주세요.',
   '개인정보, 허위사실, 비방∙욕설, 광고성 내용, 무단 복사한 사진이나 글이 포함되면 숨김 또는 삭제될 수 있어요.',
+  '작성한 리뷰 내용은 AI 리뷰 요약 기능에 활용될 수 있어요.',
 ] as const;
 const INVALID_PHOTO_MESSAGE = '20MB 이하의 JPG, JPEG, PNG, HEIC, HEIF 사진만 올릴 수 있어요.';
 const PHOTO_NETWORK_MESSAGE = '사진을 올리지 못했어요. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.';
@@ -362,7 +362,8 @@ export function WriteReviewPage() {
   };
 
   const handlePickPhoto = async () => {
-    if (isPickingPhotoRef.current || isSubmittingRef.current || (!isEdit && (!isOwnerRoleResolved || isManaged))) return;
+    if (isPickingPhotoRef.current || isSubmittingRef.current || (!isEdit && (!isOwnerRoleResolved || isManaged)))
+      return;
 
     const remaining = MAX_PHOTO_COUNT - photosRef.current.length;
     if (remaining <= 0) {
@@ -410,9 +411,8 @@ export function WriteReviewPage() {
       if (excludedCount > 0 || nextPhotos.length === 0) {
         const notice = nextPhotos.length === 0 ? '올릴 수 있는 사진이 없어요.' : '';
         const excluded = excludedCount > 0 ? `사진 ${excludedCount}장을 제외했어요.` : '';
-        const format = invalidCount > 0 || (nextPhotos.length === 0 && excludedCount === 0)
-          ? INVALID_PHOTO_MESSAGE
-          : '';
+        const format =
+          invalidCount > 0 || (nextPhotos.length === 0 && excludedCount === 0) ? INVALID_PHOTO_MESSAGE : '';
         const unreadable = unreadableCount > 0 ? '읽을 수 없는 사진이 포함되어 있어요.' : '';
         showPhotoToast([notice, excluded, format, unreadable].filter(Boolean).join(' '));
       }
@@ -677,6 +677,7 @@ export function WriteReviewPage() {
         <ActionButton
           type='button'
           size='large'
+          className='body1-bold! radius-r2!'
           disabled={!canSubmit || isUploadingPhotos || (!editingReview && isKindergartenPending)}
           onClick={() => {
             if (isEdit) {

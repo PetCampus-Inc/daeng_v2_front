@@ -1,7 +1,14 @@
+export const OPERATING_HOUR_FILTER_LABELS = {
+  WEEKEND_OPEN: '주말 영업',
+  EARLY_DROP_OFF: '이른 등원',
+  LATE_PICK_UP: '늦은 하원',
+} as const;
+
 export const FILTER_OPTIONS = {
   // 영업 시간
   OPEN_NOW: '영업중',
   OPEN_HOLIDAY: '공휴일 영업',
+  ...OPERATING_HOUR_FILTER_LABELS,
 
   // 견종 조건
   ALL_BREEDS: '견종 무관',
@@ -42,7 +49,7 @@ export const FILTER_OPTIONS = {
 } as const;
 
 export const FILTER_CONFIG = {
-  '영업 시간': ['OPEN_NOW', 'OPEN_HOLIDAY'],
+  '영업 시간': ['OPEN_NOW', 'WEEKEND_OPEN', 'EARLY_DROP_OFF', 'LATE_PICK_UP'],
   '견종 조건': ['ALL_BREEDS', 'SMALL_DOG_ONLY', 'MEDIUM_LARGE_DOG_ONLY'],
   '강아지 서비스': [
     'DAYCARE',

@@ -41,6 +41,8 @@ interface UserInfo extends Omit<User, 'profileImageUrl'>, GuardianProfile {
   profileImage: string;
   infoRcvEmail: string;
   loginProvider?: SocialLoginProvider | null;
+  /** 원장 둘러보기를 한 번이라도 끝낸 계정이면 true */
+  ownerTourCompleted?: boolean;
 }
 
 // WORK는 더 이상 쓰지 않는다. 과거(2026-08-21 이전)에 WORK로 저장된 레거시 주소가
@@ -90,6 +92,10 @@ const getUserInfo = async () => {
   const response = await api.get(`mypage/getUserInfo`).json<ApiResponse<UserInfo>>();
   return normalizeUserInfoResponse(response);
 };
+
+/** `POST` - 원장 둘러보기를 끝냈다고 계정에 기록. 이미 기록돼 있어도 성공한다. */
+const postCompleteOwnerTour = () =>
+  api.post(`mypage/owner-tour/complete`, { timeout: 3000 }).json<ApiResponse<void>>();
 
 interface UpdateGuardianProfileRequest {
   name: string;
@@ -214,6 +220,7 @@ export {
   postRegisterUser,
   postWithdraw,
   getUserInfo,
+  postCompleteOwnerTour,
   toUser,
   postUpdateGuardianProfile,
   postUpdateUserNickname,

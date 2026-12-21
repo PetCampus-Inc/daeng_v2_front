@@ -7,6 +7,8 @@ import { setFakeUrl } from '@views/owner-daily-page/lib/fakeNextNavigation';
 import { createFakePet, fakeAttendanceServer } from '@views/owner-daily-page/lib/ownerDailyFakeServer';
 import { renderOwnerDaily } from '@views/owner-daily-page/lib/renderOwnerDaily';
 import { OwnerDailyPage } from '@views/owner-daily-page/ui/OwnerDailyPage';
+import { STORAGE_KEYS } from '@shared/constants/storage';
+import { safeLocalStorage } from '@shared/lib/storage';
 
 vi.mock('@entities/owner-attendance-checkinout/api/attendanceCheckinout', async () => {
   const { fakeAttendanceApi: api } = await import('@views/owner-daily-page/lib/ownerDailyFakeServer');
@@ -77,10 +79,24 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  safeLocalStorage.remove(STORAGE_KEYS.OWNER_NOTICE_RETURN_AT);
   vi.useRealTimers();
 });
 
 describe('일과 화면 상태를 주소로 유지', () => {
+  test('알림장 복귀 시 탭 정보가 누락돼도 오늘 등원목록을 한 번만 연다', async () => {
+    safeLocalStorage.set(STORAGE_KEYS.OWNER_NOTICE_RETURN_AT, String(Date.now()));
+    renderOwnerDaily(<OwnerDailyPage />, { url: '/owner/daily' });
+    await screen.findByRole('tab', { name: '등원목록', selected: true });
+    expect(getUrlParams().get('tab')).toBe('attendance-list');
+
+    await user.click(screen.getByRole('tab', { name: '등원처리' }));
+    act(() => {
+      window.dispatchEvent(new Event('knockdog:native-tab-focus'));
+    });
+    expect(screen.getByRole('tab', { name: '등원처리', selected: true })).toBeTruthy();
+  });
+
   test('탭을 바꾸고 뒤로가기로 돌아오면 그 탭이 그대로 열린다', async () => {
     renderOwnerDaily(<OwnerDailyPage />);
     await user.click(await screen.findByRole('tab', { name: '등원목록' }));

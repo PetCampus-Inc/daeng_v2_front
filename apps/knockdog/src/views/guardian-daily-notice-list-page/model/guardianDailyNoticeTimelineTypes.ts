@@ -7,6 +7,7 @@ interface GuardianDailyNoticeMonthItem {
   checkInAt: Date | null;
   checkOutAt: Date | null;
   dailyNotice: GuardianCalendarDailyNotice | null;
+  albumPhotoCount?: number;
   thumbnailUrl: string | null;
 }
 

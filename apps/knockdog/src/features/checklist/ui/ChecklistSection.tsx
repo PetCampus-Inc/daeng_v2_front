@@ -5,7 +5,7 @@ import { cn } from '@knockdog/ui/lib';
 import { useParams } from 'next/navigation';
 import { useStackNavigation } from '@shared/lib/bridge';
 import { formatKstDateLabel, formatKstDayLabel, formatKstTimeLabel, getKstDateParts } from '@shared/lib/calendar-date';
-import { getChecklistChip } from '@entities/checklist';
+import { toAnsweredChecklistSections } from '@entities/checklist';
 import { useUserStore } from '@entities/user/model/store/useUserStore';
 import { useChecklistAnswersQuery } from '../api/useChecklistQuery';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
@@ -47,20 +47,7 @@ function CheckListSection({ kindergartenId }: CheckListSectionProps) {
   // @TODO: 화면 이동 경우 상수 이용할것
   const handleEditChecklist = () => push({ pathname: `/kindergarten/${id}/edit-checklist` });
 
-  const answeredSections =
-    checklist?.sections
-      ?.map((section) => ({
-        ...section,
-        chips: section.answers.flatMap((answer) => {
-          const chip = getChecklistChip(answer.questionId, answer.question, String(answer.value ?? ''));
-          return chip ? [{ ...chip, key: answer.questionId }] : [];
-        }),
-        memos: section.answers.flatMap((answer) => {
-          const memo = answer.memo?.trim() ?? '';
-          return memo ? [{ key: answer.questionId, question: answer.question, memo }] : [];
-        }),
-      }))
-      .filter((section) => section.chips.length > 0 || section.memos.length > 0) ?? [];
+  const answeredSections = toAnsweredChecklistSections(checklist);
   const writtenAtLabel = formatChecklistWrittenAt(checklist?.updatedAt);
   // 체크리스트 미작성 시 API가 에러로 응답하는 경우도 빈 상태로 처리
   const isEmpty = !isLoading && (!!error || answeredSections.length === 0);

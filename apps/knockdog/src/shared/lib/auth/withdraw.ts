@@ -4,6 +4,8 @@ import { tokenUtils } from '@shared/utils';
 import { eventBus } from '@shared/utils';
 import { clearPushDeviceRegistration } from '@features/push/model/pushDeviceStorage';
 
+import { clearAccountStorage } from './clearAccountStorage';
+
 /**
  * 탈퇴 함수
  *
@@ -19,6 +21,7 @@ const withdraw = async (request: WithdrawRequest) => {
   clearPushDeviceRegistration(currentUserId);
   tokenUtils.removeAccessToken();
   eventBus.publish('auth:logout');
+  clearAccountStorage();
 };
 
 export { withdraw };

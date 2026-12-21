@@ -9,6 +9,7 @@ import {
   tokenRefreshInterceptor,
   transformErrorInterceptor,
 } from '../interceptor';
+import { demoRequestInterceptor } from '../../lib/demo-mode/demoRequest';
 
 if (!process.env.NEXT_PUBLIC_API_BASE_URL) throw new Error('NEXT_PUBLIC_API_BASE_URL is not defined');
 
@@ -23,7 +24,8 @@ const api = ky.create({
   retry: 0,
   timeout: API_TIMEOUT_MS.default,
   hooks: {
-    beforeRequest: [insertAuthHeaderInterceptor],
+    // 체험 중이면 가짜 서버가 응답하고 요청은 서버로 가지 않는다.
+    beforeRequest: [demoRequestInterceptor, insertAuthHeaderInterceptor],
     afterResponse: [tokenRefreshInterceptor, updateAccessTokenInterceptor],
     beforeError: [transformErrorInterceptor],
   },

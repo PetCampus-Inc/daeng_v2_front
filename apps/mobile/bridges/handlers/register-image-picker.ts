@@ -141,8 +141,41 @@ async function compressForUpload(asset: PickedImage, targetSizeBytes?: number) {
   };
 }
 
+const DEFAULT_PREVIEW_MAX_EDGE = 240;
+const PREVIEW_EDGE_LIMIT = 4096;
+
+function resolvePreviewEdge(width: number, height: number, previewMaxEdge?: number) {
+  const requested =
+    previewMaxEdge && previewMaxEdge > 0 ? Math.min(Math.floor(previewMaxEdge), PREVIEW_EDGE_LIMIT) : DEFAULT_PREVIEW_MAX_EDGE;
+  const longEdge = Math.max(width, height);
+  return Math.max(1, Math.min(requested, longEdge || requested));
+}
+
+async function createPreviewDataUrl(uri: string, width: number, height: number, previewMaxEdge?: number) {
+  const edge = resolvePreviewEdge(width, height, previewMaxEdge);
+  const longEdge = Math.max(width, height);
+  if (longEdge <= edge) {
+    const base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+    return `data:image/jpeg;base64,${base64}`;
+  }
+
+  const resize = width >= height ? { width: edge } : { height: edge };
+  const thumbnail = await ImageManipulator.manipulateAsync(uri, [{ resize }], {
+    compress: 0.7,
+    format: ImageManipulator.SaveFormat.JPEG,
+    base64: true,
+  });
+  if (!thumbnail.base64) throw new Error('Could not generate image preview');
+  return `data:image/jpeg;base64,${thumbnail.base64}`;
+}
+
 /** 렌더링한 JPEG만 반환해 원본 EXIF가 전달되지 않게 하고, Android content:// 직접 PUT을 피한다. */
-async function prepareSkipUploadAsset(asset: PickedImage, maxBytes?: number, includePreview = false): Promise<ImageAsset> {
+async function prepareSkipUploadAsset(
+  asset: PickedImage,
+  maxBytes?: number,
+  includePreview = false,
+  previewMaxEdge?: number
+): Promise<ImageAsset> {
   const compressed = await compressForUpload(asset, maxBytes);
   const info = await FileSystem.getInfoAsync(compressed.uri, { size: true });
   const fileSize = info.exists && typeof info.size === 'number' ? info.size : undefined;
@@ -150,17 +183,9 @@ async function prepareSkipUploadAsset(asset: PickedImage, maxBytes?: number, inc
   const originalName = asset.fileName ?? `album-${Date.now()}.jpg`;
   const baseName = originalName.replace(/\.[^.]+$/, '') || `album-${Date.now()}`;
 
-  let previewUrl: string | undefined;
-  if (includePreview) {
-    const resize = compressed.width >= compressed.height ? { width: 240 } : { height: 240 };
-    const thumbnail = await ImageManipulator.manipulateAsync(compressed.uri, [{ resize }], {
-      compress: 0.7,
-      format: ImageManipulator.SaveFormat.JPEG,
-      base64: true,
-    });
-    if (!thumbnail.base64) throw new Error('Could not generate image preview');
-    previewUrl = `data:image/jpeg;base64,${thumbnail.base64}`;
-  }
+  const previewUrl = includePreview
+    ? await createPreviewDataUrl(compressed.uri, compressed.width, compressed.height, previewMaxEdge)
+    : undefined;
 
   return {
     key: '',
@@ -216,6 +241,7 @@ export function registerImagePickerHandlers(options: ImagePickerOptions) {
       selectionLimit,
       skipUpload = false,
       includePreview = false,
+      previewMaxEdge,
       allowsFileSelection = false,
     } = payload;
 
@@ -341,7 +367,12 @@ export function registerImagePickerHandlers(options: ImagePickerOptions) {
 
         if (skipUpload) {
           try {
-            const prepared = await prepareSkipUploadAsset(pickedAsset, resizeThresholdBytes, includePreview);
+            const prepared = await prepareSkipUploadAsset(
+              pickedAsset,
+              resizeThresholdBytes,
+              includePreview,
+              previewMaxEdge
+            );
             if (!prepared.fileSize || prepared.fileSize <= 0) {
               unreadableCount += 1;
               continue;
@@ -414,7 +445,8 @@ export function registerImagePickerHandlers(options: ImagePickerOptions) {
         requestId,
         cancelled: false,
         assets: [],
-        failure: 'network',
+        failure: skipUpload ? 'none_valid' : 'network',
+        skipped: skipUpload ? { invalidSpecCount: 0, unreadableCount: 1 } : undefined,
       });
     } finally {
       await Promise.allSettled(documentUris.map((uri) => FileSystem.deleteAsync(uri, { idempotent: true })));

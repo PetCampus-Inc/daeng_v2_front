@@ -58,18 +58,16 @@ export function ListMode({ bookmarks, filterState, searchQuery, isLoading, onCom
           />
 
           {/* 비교하기 플로팅 버튼 — 앱 컨테이너(max-w-120) 기준 absolute */}
-          {bookmarks.length > 0 && (
-            <div className='absolute right-6 bottom-6 z-50'>
-              <FloatingActionButton
-                icon='CompareNav'
-                label='비교하기'
-                variant='neutralSolid'
-                size='medium'
-                extended
-                onClick={onCompareClick}
-              />
-            </div>
-          )}
+          <div className='absolute right-6 bottom-6 z-50'>
+            <FloatingActionButton
+              icon='CompareNav'
+              label='비교하기'
+              variant='neutralSolid'
+              size='medium'
+              extended
+              onClick={onCompareClick}
+            />
+          </div>
         </>
       )}
     </div>

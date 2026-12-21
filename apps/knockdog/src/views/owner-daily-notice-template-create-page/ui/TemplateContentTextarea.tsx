@@ -59,7 +59,8 @@ function TemplateContentTextarea({
     <div className='flex h-full min-h-0 w-full flex-col overscroll-none [&_>div]:flex [&_>div]:h-full [&_>div]:min-h-0 [&_>div]:w-full [&_>div]:flex-col'>
       <Textarea
         variant='secondary'
-        className='flex h-full min-h-0 w-full flex-1 flex-col gap-6 overflow-hidden focus-within:!border-line-200'
+        className='flex h-full min-h-0 w-full flex-1 flex-col gap-6 overflow-hidden'
+        onClick={() => fieldRef.current?.focus()}
       >
         <TextareaInput
           ref={fieldRef}
@@ -75,8 +76,9 @@ function TemplateContentTextarea({
           spellCheck={false}
           className='touch-manipulation !h-auto min-h-0 w-full flex-1 resize-none overflow-y-auto overscroll-contain'
         />
-        <p className='body2-regular text-text-caption shrink-0'>
-          {value.length}/{maxLength}
+        <p className='body2-regular w-full shrink-0 text-right'>
+          <span className='text-text-accent'>{value.length}</span>
+          <span className='text-text-caption'>/{maxLength}</span>
         </p>
       </Textarea>
     </div>

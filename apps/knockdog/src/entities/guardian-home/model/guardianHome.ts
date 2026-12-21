@@ -1,5 +1,5 @@
 /**
- * 보호자 유치원 홈 API DTO 
+ * 보호자 유치원 홈 API DTO
  * `GET /api/v0/guardian/school/home`
  */
 
@@ -36,6 +36,7 @@ interface GuardianHomeDto {
   school?: GuardianHomeSchoolDto | null;
   checkInAt?: GuardianHomeDateTime | null;
   checkOutAt?: GuardianHomeDateTime | null;
+  todayNote?: { id?: number | string; read?: boolean } | null;
   todayNoteArrived?: boolean | null;
   todayAlbumPreview?: GuardianHomeAlbumPreviewDto[] | null;
   /** 해당 유치원 첫 등원일 — 캘린더 주황점 기준 */
@@ -68,6 +69,7 @@ interface GuardianHome {
   checkOutAt: Date | null;
   /** 해당 유치원 첫 등원일 (없으면 null) */
   firstAttendedAt: Date | null;
+  todayNote?: { id: string; read: boolean } | null;
   todayNoteArrived: boolean;
   todayAlbumPreview: GuardianHomeAlbumPreview[];
 }
@@ -130,8 +132,7 @@ function parseApiDateTime(value: GuardianHomeDateTime | null | undefined): Date 
     return null;
   }
 
-  const millisecond =
-    typeof nano === 'number' && Number.isFinite(nano) ? Math.floor(nano / 1_000_000) : 0;
+  const millisecond = typeof nano === 'number' && Number.isFinite(nano) ? Math.floor(nano / 1_000_000) : 0;
 
   // LocalDate `[y,m,d]` — 캘린더 일자만 보존 (KST 자정)
   if (value.length === 3) {
@@ -140,25 +141,12 @@ function parseApiDateTime(value: GuardianHomeDateTime | null | undefined): Date 
   }
 
   // LocalDateTime — API 계약 타임존(KST) wall time → UTC instant
-  if (
-    typeof hour !== 'number' ||
-    typeof minute !== 'number' ||
-    !Number.isFinite(hour) ||
-    !Number.isFinite(minute)
-  ) {
+  if (typeof hour !== 'number' || typeof minute !== 'number' || !Number.isFinite(hour) || !Number.isFinite(minute)) {
     return null;
   }
 
   const date = new Date(
-    Date.UTC(
-      year,
-      month - 1,
-      day,
-      hour - 9,
-      minute,
-      typeof second === 'number' ? second : 0,
-      millisecond
-    )
+    Date.UTC(year, month - 1, day, hour - 9, minute, typeof second === 'number' ? second : 0, millisecond)
   );
 
   return Number.isNaN(date.getTime()) ? null : date;
@@ -169,9 +157,7 @@ function toIsoStringOrNull(value: GuardianHomeDateTime | null | undefined): stri
   return date ? date.toISOString() : null;
 }
 
-function toAlbumPreview(
-  dto: GuardianHomeAlbumPreviewDto | null | undefined
-): GuardianHomeAlbumPreview | null {
+function toAlbumPreview(dto: GuardianHomeAlbumPreviewDto | null | undefined): GuardianHomeAlbumPreview | null {
   if (!dto) return null;
   const imageUrl = toAbsoluteImageUrl(dto.imageUrl);
   if (!imageUrl) return null;
@@ -192,16 +178,13 @@ function toGuardianHomeSchool(dto: GuardianHomeSchoolDto | null | undefined): Gu
   const schoolId = dto.schoolId;
   if (schoolId == null || schoolId === '') return null;
 
-  const placeId =
-    dto.placeId == null || dto.placeId === '' ? dto.kindergartenPlaceId : dto.placeId;
+  const placeId = dto.placeId == null || dto.placeId === '' ? dto.kindergartenPlaceId : dto.placeId;
   return {
     id: String(schoolId),
     placeId: placeId == null || placeId === '' ? null : String(placeId),
     name: dto.name ?? '',
     address: dto.address ?? '',
-    imageUrl: toAbsoluteImageUrl(
-      dto.thumbnailImageUrl ?? dto.imageUrl ?? dto.thumbnailUrl ?? dto.thumbnailS3Key
-    ),
+    imageUrl: toAbsoluteImageUrl(dto.thumbnailImageUrl ?? dto.imageUrl ?? dto.thumbnailUrl ?? dto.thumbnailS3Key),
   };
 }
 
@@ -231,8 +214,7 @@ function toGuardianHome(dto: GuardianHomeDto | null | undefined): GuardianHome {
     .filter((item): item is GuardianHomeAlbumPreview => item != null);
 
   // 미연결/승인대기/미등원이면 프리뷰 무시 — 백엔드가 stale preview를 줘도 UI에 안 그림
-  const canShowTodayAlbumPreview =
-    (status === 'approved' || status === 'disconnected') && checkInAt != null;
+  const canShowTodayAlbumPreview = (status === 'approved' || status === 'disconnected') && checkInAt != null;
 
   return {
     status,
@@ -240,6 +222,10 @@ function toGuardianHome(dto: GuardianHomeDto | null | undefined): GuardianHome {
     checkInAt,
     checkOutAt: parseApiDateTime(dto?.checkOutAt),
     firstAttendedAt: parseFirstAttendedAt(dto),
+    todayNote:
+      dto?.todayNote?.id != null && typeof dto.todayNote.read === 'boolean'
+        ? { id: String(dto.todayNote.id), read: dto.todayNote.read }
+        : null,
     todayNoteArrived: Boolean(dto?.todayNoteArrived),
     todayAlbumPreview: canShowTodayAlbumPreview ? rawTodayAlbumPreview : [],
   };

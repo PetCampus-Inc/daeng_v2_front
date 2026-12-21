@@ -8,17 +8,29 @@ import type {
 import type { ReactNode } from 'react';
 import type { ToastStore } from './store';
 
+interface ToastAction {
+  label: string;
+  onSelect: () => void;
+  /** 버튼 글자색 등을 바꿀 때 (기본은 밝은 회색) */
+  className?: string;
+}
+
 /**
  * 웹 로컬 Toast Item
  */
 export type ToastItem = {
+  action?: ToastAction;
   id: string;
   title?: ReactNode;
   description?: string;
   duration: number;
+  /** true면 옆으로 밀어서 닫을 수 없다 */
+  isSwipeDisabled?: boolean;
   className?: string;
   shape?: ToastShape;
   type?: ToastType;
+  icon?: ToastIcon;
+  iconAccent?: boolean;
   open: boolean;
   onOpen?: () => void;
   onClose?: () => void;
@@ -32,6 +44,7 @@ export type Store = ToastStore;
  * title은 웹에서 ReactNode 하이라이트 가능, 네이티브는 string/titleParts 전송
  */
 export type ToastOptions = {
+  action?: ToastAction;
   id?: string;
   title?: ReactNode;
   /** 네이티브 bridge 전송용. title이 ReactNode일 때 사용 */
@@ -40,6 +53,10 @@ export type ToastOptions = {
   titleParts?: ToastTitlePart[];
   description?: string;
   duration?: number;
+  /** 앱에서도 네이티브 토스트 대신 웹 토스트를 그린다. 앱 토스트가 못 그리는 모양일 때 쓴다. */
+  isWebOnly?: boolean;
+  /** 웹 토스트를 옆으로 밀어서 닫지 못하게 한다 */
+  isSwipeDisabled?: boolean;
   className?: string;
   shape?: ToastShape;
   type?: ToastType;

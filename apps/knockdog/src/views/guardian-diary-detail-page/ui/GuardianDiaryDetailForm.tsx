@@ -9,6 +9,7 @@ import {
   DiaryTopBar,
 } from '@knockdog/ui';
 
+import { DiaryWalkMissionCard } from '@entities/walk-mission';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { DIARY_DELETE_CANCEL, DIARY_DELETE_LINES, DIARY_DELETE_TITLE } from '../lib/diaryDetail';
 
@@ -18,6 +19,7 @@ interface GuardianDiaryDetailFormProps {
   dateLabel: string;
   photos: string[];
   body: string;
+  walkMission?: readonly [string, string];
   isEditing: boolean;
   isMenuOpen: boolean;
   isDeleteOpen: boolean;
@@ -36,6 +38,7 @@ function GuardianDiaryDetailForm({
   dateLabel,
   photos,
   body,
+  walkMission,
   isEditing,
   isMenuOpen,
   isDeleteOpen,
@@ -79,6 +82,7 @@ function GuardianDiaryDetailForm({
         ) : (
           <p className='body1-regular text-text-primary px-x2 py-x4 whitespace-pre-line'>{body}</p>
         )}
+        {walkMission && <div className='pt-2 pb-6'><DiaryWalkMissionCard mission={walkMission} /></div>}
       </div>
       {!isEditing && body && (
         <div className='px-x6 pt-x3 pb-x2 flex shrink-0 justify-end'>

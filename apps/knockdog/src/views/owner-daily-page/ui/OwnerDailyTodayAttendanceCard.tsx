@@ -12,6 +12,7 @@ import {
 import type { AttendanceCheckinoutTodayItem } from '@entities/owner-attendance-checkinout';
 
 import { formatKstTimeLabel } from '@shared/lib/calendar-date';
+import { toScheduleClockLabel } from '@shared/lib/owner-notice-schedule/noticeSchedule';
 import { DogMetaLine } from '@shared/ui/dog-meta-line';
 
 interface OwnerDailyTodayAttendanceCardProps {
@@ -75,6 +76,10 @@ const OwnerDailyTodayAttendanceCard = ({
     recordSent: item.attendanceRecordSent,
     disconnected: item.disconnected,
   });
+  const scheduleClock =
+    !item.attendanceRecordSent && item.attendanceRecordStatus !== 'SENT'
+      ? toScheduleClockLabel(item.scheduledAt)
+      : null;
   const tagView = TAG_VIEW[tag];
   const genderIcon = item.gender === 'MALE' ? 'Male' : item.gender === 'FEMALE' ? 'Female' : null;
   const attendanceTimes = [
@@ -125,10 +130,10 @@ const OwnerDailyTodayAttendanceCard = ({
               <span
                 className={cn(
                   'caption1-semibold radius-r2 px-x2 inline-flex h-[25px] shrink-0 items-center justify-center',
-                  tagView.className
+                  scheduleClock ? 'bg-info-light text-info' : tagView.className
                 )}
               >
-                {tagView.label}
+                {scheduleClock ? `${scheduleClock} 발송 예약` : tagView.label}
               </span>
             </div>
             <DogMetaLine
@@ -163,9 +168,11 @@ const OwnerDailyTodayAttendanceCard = ({
               size='large'
               className='flex-1 font-bold'
               disabled={isPending}
+              data-tour={button.kind === 'writeRecord' ? 'write-record' : undefined}
+              data-demo-allowed={button.kind === 'writeRecord' || button.kind === 'viewRecord' ? '' : undefined}
               onClick={() => handleButtonClick(button.kind)}
             >
-              {BUTTON_LABEL[button.kind]}
+              {button.kind === 'writeRecord' && scheduleClock ? BUTTON_LABEL.viewRecord : BUTTON_LABEL[button.kind]}
             </ActionButton>
           ))}
         </div>

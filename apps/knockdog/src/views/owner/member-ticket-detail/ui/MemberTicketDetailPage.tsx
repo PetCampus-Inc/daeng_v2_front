@@ -192,7 +192,13 @@ function MemberTicketDetailPage() {
         <Header.Title>{detail?.name ?? ''}</Header.Title>
         <Header.RightSection>
           {detail && !isDeleted ? (
-            <button type='button' aria-label={content.deleteLabel} className='text-text-accent' onClick={handleDeleteClick}>
+            <button
+              type='button'
+              aria-label={content.deleteLabel}
+              data-demo-blocked
+              className='text-text-accent'
+              onClick={handleDeleteClick}
+            >
               <TrashV4 />
             </button>
           ) : null}
@@ -238,7 +244,9 @@ function MemberTicketDetailPage() {
             <DetailFact label={content.chargedOn} value={detail.chargedOn} />
             <div className='bg-line-100 h-px w-full' />
             {detail.endsOn && detail.status !== 'expired' ? (
-              <ExpirationDateRow date={detail.endsOn} onClick={() => setIsExpiryOpen(true)} />
+              <div data-demo-blocked>
+                <ExpirationDateRow date={detail.endsOn} onClick={() => setIsExpiryOpen(true)} />
+              </div>
             ) : (
               <DetailFact label={content.expiresOn} value={detail.endsOn ?? content.noExpiry} />
             )}
@@ -253,6 +261,7 @@ function MemberTicketDetailPage() {
           </div>
           <ActionButton
             type='button'
+            data-demo-blocked
             variant={isHoldDisabled ? 'primaryFill' : 'secondaryLine'}
             size='large'
             disabled={isHoldDisabled}
