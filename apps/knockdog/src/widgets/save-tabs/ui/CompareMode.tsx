@@ -12,7 +12,7 @@ import { createKindergartenMainQueryOptions, toKindergartenMain } from '@entitie
 import { memoQueries } from '@entities/memo';
 import { useUserStore } from '@entities/user';
 import { useCompareStore } from '@shared/store';
-import { useNativeBackHandler, useStackNavigation } from '@shared/lib/bridge';
+import { openConfirmDialog, useNativeBackHandler, useStackNavigation, type ConfirmDialogOptions } from '@shared/lib/bridge';
 import { webViewSyncChannel } from '@shared/lib/sync-webview-query';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { LoadingSpinner } from '@shared/ui/loading-spinner';
@@ -47,9 +47,12 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
   const toggle = useCompareStore((state) => state.toggle);
   const [filters, setFilters] = useState<CompareServiceFilter[]>([]);
   const [showHistory, setShowHistory] = useState(false);
-  const [confirmExit, setConfirmExit] = useState(false);
+  const [exitDialog, setExitDialog] = useState<
+    (ConfirmDialogOptions & { confirmLabel: string }) | null
+  >(null);
   const [hasMore, setHasMore] = useState(false);
   const isLeaving = useRef(false);
+  const isConfirmingExit = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const { data: memos } = useQuery(memoQueries.list());
@@ -130,10 +133,28 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
     else setShowHistory(false);
   };
 
+  const handleConfirmExit = async () => {
+    if (isConfirmingExit.current || isLeaving.current) return;
+    isConfirmingExit.current = true;
+    try {
+      const dialog = {
+        title: '유치원 선택을 그만할까요?',
+        description: '지금 나가면 선택한 유치원은 초기화돼요.',
+        cancelLabel: '닫기',
+        confirmLabel: '나가기',
+      };
+      const result = await openConfirmDialog(dialog);
+      if (result.status === 'unavailable') setExitDialog(dialog);
+      else if (result.status === 'resolved' && result.action === 'confirm') leave();
+    } finally {
+      isConfirmingExit.current = false;
+    }
+  };
+
   const handleClose = () => {
-    if (confirmExit) setConfirmExit(false);
+    if (exitDialog) setExitDialog(null);
     else if (showHistory) handleCloseHistory();
-    else if (selected.length) setConfirmExit(true);
+    else if (selected.length) void handleConfirmExit();
     else leave();
   };
 
@@ -321,15 +342,14 @@ export function CompareMode({ bookmarks, onCloseClick }: CompareModeProps) {
       {isOpeningResult && (
         <LoadingSpinner layout='inline' className='absolute inset-0 z-20 bg-white' />
       )}
-      <ConfirmDialog
-        isOpen={confirmExit}
-        title='유치원 선택을 그만할까요?'
-        description='지금 나가면 선택한 유치원은 초기화돼요.'
-        cancelLabel='닫기'
-        confirmLabel='나가기'
-        onClose={() => setConfirmExit(false)}
-        onConfirm={leave}
-      />
+      {exitDialog && (
+        <ConfirmDialog
+          {...exitDialog}
+          isOpen
+          onClose={() => setExitDialog(null)}
+          onConfirm={leave}
+        />
+      )}
     </SafeArea>
   );
 }
