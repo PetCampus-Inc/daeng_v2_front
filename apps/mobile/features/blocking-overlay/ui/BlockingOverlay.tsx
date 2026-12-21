@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
   },
   confirmDialogTitle: {
     color: '#15161B',
-    fontWeight: '800',
+    fontFamily: 'SUIT-ExtraBold',
     fontSize: 20,
     letterSpacing: -0.4,
     lineHeight: 28,
@@ -255,14 +255,14 @@ const styles = StyleSheet.create({
   },
   confirmDialogTitleAccent: {
     color: '#FF6E0C',
-    fontWeight: '800',
+    fontFamily: 'SUIT-ExtraBold',
     fontSize: 20,
     letterSpacing: -0.4,
     lineHeight: 28,
   },
   confirmDialogDescription: {
     color: '#70727C',
-    fontWeight: '400',
+    fontFamily: 'SUIT-Regular',
     fontSize: 14,
     letterSpacing: -0.14,
     lineHeight: 20,
@@ -305,14 +305,14 @@ const styles = StyleSheet.create({
   },
   confirmDialogCancelButtonText: {
     color: '#70727C',
-    fontWeight: '700',
+    fontFamily: 'SUIT-Bold',
     fontSize: 16,
     letterSpacing: -0.16,
     lineHeight: 24,
   },
   confirmDialogActionButtonText: {
     color: '#FFFFFF',
-    fontWeight: '700',
+    fontFamily: 'SUIT-Bold',
     fontSize: 16,
     letterSpacing: -0.16,
     lineHeight: 24,
