@@ -1,11 +1,11 @@
 import { Icon } from '@knockdog/ui';
 import { cn } from '@knockdog/ui/lib';
 
-interface TermsMasterCheckControlProps {
+interface TermsCheckControlProps {
   checked: boolean;
 }
 
-function TermsMasterCheckControl({ checked }: TermsMasterCheckControlProps) {
+function TermsCheckControl({ checked }: TermsCheckControlProps) {
   return (
     <span className='flex shrink-0 items-center justify-center p-[3px]' aria-hidden>
       <span
@@ -20,18 +20,4 @@ function TermsMasterCheckControl({ checked }: TermsMasterCheckControlProps) {
   );
 }
 
-interface TermsItemCheckControlProps {
-  checked: boolean;
-}
-
-function TermsItemCheckControl({ checked }: TermsItemCheckControlProps) {
-  return (
-    <Icon
-      icon='Check'
-      className={cn('size-6 shrink-0', checked ? 'text-text-accent' : 'text-text-tertiary')}
-      aria-hidden
-    />
-  );
-}
-
-export { TermsMasterCheckControl, TermsItemCheckControl };
+export { TermsCheckControl };

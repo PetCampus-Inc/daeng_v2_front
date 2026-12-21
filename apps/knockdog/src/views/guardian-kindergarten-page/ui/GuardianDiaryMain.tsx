@@ -18,6 +18,8 @@ import {
 import { formatDateKey, isSameDay, startOfDay } from '@shared/lib/calendar-date';
 import { DIARY_RECORD_EVENT, isDiaryRemoved, takeDiaryHomeDate } from '@shared/lib/diary-write/diaryRecord';
 
+import { GuardianDiaryDashboard } from './GuardianDiaryDashboard';
+
 function formatYearMonth(date: Date) {
   const monthText = String(date.getMonth() + 1).padStart(2, '0');
   return `${date.getFullYear()}-${monthText}`;
@@ -153,6 +155,7 @@ function GuardianDiaryMain({
 
   return (
     <section className='flex w-full flex-col'>
+      <GuardianDiaryDashboard petId={petId} />
       <DiaryCalendar
         value={selectedDate}
         onValueChange={setSelectedDate}
@@ -166,7 +169,9 @@ function GuardianDiaryMain({
           if (monthImage && removedDiary(monthImage.id)) return undefined;
           const visited = visitedDiaries[dateKey];
           const visitedImage = visited && !removedDiary(visited.id) ? visited.thumbnailUrl : undefined;
-          const imageSrc = monthImage?.thumbnailUrl ?? (monthDays ? undefined : visitedImage ?? findDiaryEntry(entries, date)?.imageSrc);
+          const imageSrc =
+            monthImage?.thumbnailUrl ??
+            (monthDays ? undefined : (visitedImage ?? findDiaryEntry(entries, date)?.imageSrc));
           if (!imageSrc) return undefined;
           return <img src={imageSrc} alt='' className='size-full object-cover' />;
         }}
@@ -174,7 +179,9 @@ function GuardianDiaryMain({
       <Divider />
       <div className='gap-x5 px-x4 pt-x7 pb-x5 flex items-start'>
         <div className='py-x1 flex w-10 shrink-0 flex-col items-center gap-1.5 text-center'>
-          <p className='text-text-accent text-[36px] leading-7 font-bold tracking-[-0.72px]'>{selectedDate.getDate()}</p>
+          <p className='text-text-accent text-[36px] leading-7 font-bold tracking-[-0.72px]'>
+            {selectedDate.getDate()}
+          </p>
           <p className='caption1-semibold text-text-primary'>{formatDiaryWeekday(selectedDate)}</p>
         </div>
         <div className='min-w-0 flex-1'>
@@ -189,7 +196,9 @@ function GuardianDiaryMain({
                 ) : undefined
               }
               onViewAll={
-                onView ? () => (selectedDiaryId ? onView(selectedDate, selectedDiaryId) : onView(selectedDate)) : undefined
+                onView
+                  ? () => (selectedDiaryId ? onView(selectedDate, selectedDiaryId) : onView(selectedDate))
+                  : undefined
               }
             />
           ) : (

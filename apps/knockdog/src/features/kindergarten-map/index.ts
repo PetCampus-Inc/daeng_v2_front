@@ -17,3 +17,6 @@ export { useSearchMachine, SearchStateProvider } from './model/useSearchMachine'
 export { useSearchListQuery, useAggregationQuery } from './model/useSearchQuery';
 export { useFilteredSearchList } from './model/useFilteredSearchList';
 export { DisplayFilterProvider, useDisplayFilterContext } from './model/useDisplayFilterContext';
+export { groupKindergartenPins, type KindergartenPinGroup } from './lib/groupKindergartenPins';
+
+export { DEFAULT_MAP_CENTER } from './config/map';

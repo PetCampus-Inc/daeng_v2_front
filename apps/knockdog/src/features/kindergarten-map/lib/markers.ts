@@ -17,8 +17,8 @@ const MARKER_THRESHOLDS = {
   LOW_LEVEL_MAX: REGION_LEVELS[2].max,
   /** medium level(일반) 최소 줌레벨 (13~14) */
   MEDIUM_LEVEL_MIN: REGION_LEVELS[3].min,
-  /** high level(클러스터) 최소 줌레벨 (15~) */
-  HIGH_LEVEL_MIN: 15,
+  /** 이름이 있는 핀의 최소 줌레벨 (17~) */
+  LABELED_PIN_MIN: 17,
 } as const;
 
 /**
@@ -36,10 +36,10 @@ export const isPointZoom = (zoomLevel: number): boolean => {
 };
 
 /**
- * 클러스터링 적용 줌 레벨
+ * 일반 핀의 이름을 표시하는 줌 레벨
  */
-export const isClusteringZoom = (zoomLevel: number): boolean => {
-  return zoomLevel >= MARKER_THRESHOLDS.HIGH_LEVEL_MIN;
+export const isLabeledPinZoom = (zoomLevel: number): boolean => {
+  return zoomLevel >= MARKER_THRESHOLDS.LABELED_PIN_MIN;
 };
 
 /**

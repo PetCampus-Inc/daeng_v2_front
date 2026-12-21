@@ -1,0 +1,77 @@
+# 위에서부터 첫 번째로 일치하는 규칙을 쓴다.
+# 사용자 영향 → 우회 가능 여부 → 영향 범위 순.
+# Sentry Priority API는 제목을 바꾸지 않는다. [P0] 접두사는 Fingerprint Rule로 따로 관리한다.
+
+api_base: https://us.sentry.io
+organization: petcampus
+projects:
+  - knockdog-web
+  - knockdog-mobile
+
+core_features:
+  - login
+  - album_upload
+  - webview
+  - logout
+  - bridge
+
+thresholds:
+  # 여러 사용자에게 막혀 장애로 볼 인원
+  wide_user_count: 10
+  # 우회가 있어도 계속 불편한 인원
+  repeated_user_count: 3
+  # 한 기기·릴리스가 이 비율 이상이면 특정 환경에 집중
+  concentration_ratio: 0.8
+
+sentry_priority:
+  P0: high
+  P1: medium
+  P2: low
+
+# 운영에서 데이터 유실·잘못된 저장·정보 노출이 확인된 항목. 예외 문구로 추정하지 않는다.
+confirmed_data_harm: []
+
+# 팀이 확인한 우회. 없으면 이벤트의 workaround 태그, 태그도 없으면 unknown.
+workaround_overrides: []
+
+rules:
+  - id: confirmed-data-harm
+    priority: P0
+    when:
+      data_harm: confirmed
+      environment: production
+
+  - id: core-blocked-no-workaround-wide
+    priority: P0
+    when:
+      environment: production
+      user_outcome: blocked
+      feature: core
+      workaround: unavailable
+      scope: wide
+
+  - id: core-blocked-narrow-or-unknown-scope
+    priority: P1
+    when:
+      user_outcome: blocked
+      feature: core
+      any:
+        - scope: concentrated
+        - scope: unknown
+        - workaround: unknown
+
+  - id: repeated-despite-workaround
+    priority: P1
+    when:
+      user_outcome: [blocked, recovered]
+      workaround: available
+      scope: repeated
+
+  - id: recovered-repeated
+    priority: P1
+    when:
+      user_outcome: recovered
+      scope: repeated
+
+  - id: observe
+    priority: P2

@@ -107,7 +107,7 @@ type StackRoute = {
 type NativeRoute = TabsRoute | StackRoute;
 
 /** WebView 요청은 비동기로 도착할 수 있으므로, 가장 최근 탭바 상태 요청만 적용한다. */
-let lastBottomTabBarVisibilityRequestId = 0;
+const lastTabBarVisibilityRequests = new WeakMap<RefObject<WebView>, number>();
 let lastBottomTabBarDimRequestId = 0;
 
 // params에서 query를 추출해서 쿼리스트링으로 변환
@@ -650,11 +650,16 @@ function registerNavigationHandlers(router: NativeBridgeRouter, options?: { curr
   );
 
   router.register<{ visible: boolean; requestId: number }>(METHODS.navSetBottomTabBarVisible, async (payload) => {
-    if (payload.requestId < lastBottomTabBarVisibilityRequestId) {
+    const source = options?.currentWebRef;
+    if (
+      !source ||
+      !isRequestFromActiveTab(source) ||
+      payload.requestId < (lastTabBarVisibilityRequests.get(source) ?? 0)
+    ) {
       return { visible: useBottomTabBarVisibilityStore.getState().visible };
     }
 
-    lastBottomTabBarVisibilityRequestId = payload.requestId;
+    lastTabBarVisibilityRequests.set(source, payload.requestId);
     const visible = payload?.visible !== false;
     useBottomTabBarVisibilityStore.getState().setVisible(visible);
     notifyActiveTabViewportChanged();

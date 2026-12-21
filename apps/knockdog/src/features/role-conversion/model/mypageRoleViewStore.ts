@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { eventBus } from '@shared/utils';
 import { STORAGE_KEYS } from '@shared/constants/storage';
 import { createSuppressibleJSONStorage } from '@shared/lib/storage';
 
@@ -25,6 +26,10 @@ const useMypageRoleViewStore = create<MypageRoleViewStore>()(
     }
   )
 );
+
+eventBus.subscribe('auth:logout', () => {
+  useMypageRoleViewStore.getState().resetPrefersGuardianView();
+});
 
 declare global {
   interface Window {

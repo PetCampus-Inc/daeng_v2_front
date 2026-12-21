@@ -1,20 +1,10 @@
-
 import { formatKstTimeLabel } from '@shared/lib/calendar-date';
 
-type AttendanceRecordPoop =
-  | 'HEALTHY'
-  | 'HARD'
-  | 'LOOSE'
-  | 'NONE'
-  | 'NEEDS_ATTENTION';
+type AttendanceRecordPoop = 'HEALTHY' | 'HARD' | 'LOOSE' | 'NONE' | 'NEEDS_ATTENTION';
 
-type AttendanceRecordCondition =
-  | 'ENERGETIC'
-  | 'USUAL'
-  | 'RESTED'
-  | 'WATCH_AFTER_RETURN';
+type AttendanceRecordCondition = 'ENERGETIC' | 'USUAL' | 'RESTED' | 'LOW_ENERGY' | 'WATCH_AFTER_RETURN';
 
-type AttendanceRecordStatus = 'DRAFT' | 'SENT';
+type AttendanceRecordStatus = 'DRAFT' | 'SENT' | 'SCHEDULED';
 
 type AttendanceRecordDateTime = string | number[];
 
@@ -29,6 +19,8 @@ interface AttendanceRecordPayload {
 }
 
 interface AttendanceRecordDto {
+  id?: string | number;
+  guardianReadAt?: AttendanceRecordDateTime | null;
   petId: number | string;
   date: string;
   checkInAt?: AttendanceRecordDateTime | null;
@@ -39,9 +31,13 @@ interface AttendanceRecordDto {
   poopMemo: string | null;
   note: string | null;
   status?: AttendanceRecordStatus | string | null;
+  /** 예약 발송 시각. ISO, `HH:mm`, LocalDateTime 배열 */
+  scheduledAt?: AttendanceRecordDateTime | null;
 }
 
 interface AttendanceRecord {
+  id?: string;
+  guardianReadAt?: AttendanceRecordDateTime | null;
   petId: number;
   date: string;
   /** 화면 표기용 등원 시각 (예: `오전 9:00`) */
@@ -54,6 +50,10 @@ interface AttendanceRecord {
   poopMemo: string;
   note: string;
   status: AttendanceRecordStatus;
+  /** 보낸 시각. 응답에 시각이 있을 때만 채운다. */
+  sentAt: string | null;
+  /** 예약 발송 시각 원문. 예약이 아니면 null */
+  scheduledAt: string | null;
 }
 
 interface BuildAttendanceRecordPayloadInput {
@@ -70,16 +70,11 @@ const ATTENDANCE_RECORD_CONDITIONS = new Set<string>([
   'ENERGETIC',
   'USUAL',
   'RESTED',
+  'LOW_ENERGY',
   'WATCH_AFTER_RETURN',
 ]);
 
-const ATTENDANCE_RECORD_POOPS = new Set<string>([
-  'HEALTHY',
-  'HARD',
-  'LOOSE',
-  'NONE',
-  'NEEDS_ATTENTION',
-]);
+const ATTENDANCE_RECORD_POOPS = new Set<string>(['HEALTHY', 'HARD', 'LOOSE', 'NONE', 'NEEDS_ATTENTION']);
 
 function normalizeAttendanceRecordCondition(value: unknown): AttendanceRecordCondition | null {
   if (typeof value !== 'string') return null;
@@ -99,8 +94,18 @@ function normalizeAttendanceRecordStatus(value: unknown): AttendanceRecordStatus
   const normalized = value.toUpperCase();
   if (normalized === 'DRAFT') return 'DRAFT';
   if (normalized === 'SENT') return 'SENT';
+  if (normalized === 'SCHEDULED') return 'SCHEDULED';
 
   return 'DRAFT';
+}
+
+function readScheduledAt(value: unknown): string | null {
+  if (typeof value === 'string' && value.length > 0) return value;
+  if (Array.isArray(value)) {
+    const date = normalizeDateTime(value);
+    return date ? date.toISOString() : null;
+  }
+  return null;
 }
 
 function getRecordCandidate(value: unknown): Record<string, unknown> | null {
@@ -128,17 +133,7 @@ function normalizeDateTime(value: unknown): Date | null {
     const parts = [year, month, day, hour, minute, second, nanosecond];
     if (!parts.every((part) => typeof part === 'number' && Number.isFinite(part))) return null;
 
-    const date = new Date(
-      Date.UTC(
-        year,
-        month - 1,
-        day,
-        hour - 9,
-        minute,
-        second,
-        Math.floor(nanosecond / 1_000_000)
-      )
-    );
+    const date = new Date(Date.UTC(year, month - 1, day, hour - 9, minute, second, Math.floor(nanosecond / 1_000_000)));
     return Number.isNaN(date.getTime()) ? null : date;
   }
 
@@ -191,9 +186,7 @@ function getNumberLikeValue(record: Record<string, unknown>, keys: string[]): nu
   return null;
 }
 
-function buildAttendanceRecordPayload(
-  input: BuildAttendanceRecordPayloadInput
-): AttendanceRecordPayload {
+function buildAttendanceRecordPayload(input: BuildAttendanceRecordPayloadInput): AttendanceRecordPayload {
   const trimmedPetId = input.petId.trim();
   const petId = Number(trimmedPetId);
 
@@ -212,10 +205,7 @@ function buildAttendanceRecordPayload(
   };
 }
 
-function toAttendanceRecord(
-  dto: unknown,
-  lookup?: { petId?: string; date?: string }
-): AttendanceRecord | null {
+function toAttendanceRecord(dto: unknown, lookup?: { petId?: string; date?: string }): AttendanceRecord | null {
   const record = getRecordCandidate(dto);
   if (!record) return null;
 
@@ -230,7 +220,12 @@ function toAttendanceRecord(
 
   if (petId === null || date === null) return null;
 
+  const status = normalizeAttendanceRecordStatus(record.status ?? record.recordStatus ?? record.sendStatus);
+
   return {
+    id: record.id == null ? undefined : String(record.id),
+    guardianReadAt:
+      typeof record.guardianReadAt === 'string' || Array.isArray(record.guardianReadAt) ? record.guardianReadAt : null,
     petId,
     date,
     checkIn: toAttendanceTimeLabel(record.checkInAt),
@@ -240,15 +235,16 @@ function toAttendanceRecord(
     poop: normalizeAttendanceRecordPoop(record.poop),
     poopMemo: typeof record.poopMemo === 'string' ? record.poopMemo : '',
     note: typeof record.note === 'string' ? record.note : '',
-    status: normalizeAttendanceRecordStatus(
-      record.status ?? record.recordStatus ?? record.sendStatus
-    ),
+    status,
+    sentAt: status === 'SENT' ? toAttendanceTimeLabel(record.sentAt ?? record.updatedAt) : null,
+    scheduledAt: status === 'SCHEDULED' ? readScheduledAt(record.scheduledAt) : null,
   };
 }
 
 function toAttendanceRecordDtoFromPayload(
   payload: AttendanceRecordPayload,
-  status: AttendanceRecordStatus
+  status: AttendanceRecordStatus,
+  scheduledAt?: string | null
 ): AttendanceRecordDto {
   return {
     petId: payload.petId,
@@ -259,6 +255,7 @@ function toAttendanceRecordDtoFromPayload(
     poopMemo: payload.poopMemo,
     note: payload.note,
     status,
+    scheduledAt: scheduledAt ?? null,
   };
 }
 

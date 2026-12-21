@@ -43,7 +43,7 @@ const isFilterOption = (value: string): value is FilterOption => {
 const FILTERS_PARSER = createParser<FilterOption[] | null>({
   parse: (value: string) => {
     if (!value) return null;
-    const parsed = value.split(',').filter(isFilterOption);
+    const parsed = value.split(',').filter((option) => isFilterOption(option) && option !== 'OPEN_HOLIDAY');
     return parsed.length > 0 ? parsed : null;
   },
   serialize: (value) => (value?.length ? value.join(',') : ''),
@@ -124,6 +124,7 @@ export function useSearchUrlState() {
     scope: SCOPE_PARSER,
     searchedLevel: SEARCHED_LEVEL_PARSER,
     query: QUERY_PARSER,
+    region: QUERY_PARSER,
     filters: FILTERS_PARSER,
     refPoint: COORD_PARSER,
     bounds: BOUNDS_PARSER,
@@ -140,6 +141,7 @@ export function useSearchUrlState() {
         scope: nextState.scope,
         searchedLevel: nextState.searchedLevel,
         query: nextState.query,
+        ...(!nextState.query && { region: null }),
         filters: nextState.filters.length > 0 ? nextState.filters : null,
         refPoint: nextState.refPoint,
         bounds: nextState.searchBounds,

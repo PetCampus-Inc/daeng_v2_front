@@ -11,6 +11,9 @@ import {
 } from '@entities/school-news';
 
 import { getBridgeInstance } from '@shared/lib/bridge';
+import { isDemoModeActive } from '@shared/lib/demo-mode';
+
+const DEMO_IMAGE_MAX_SIZE = 600;
 
 interface NewsImageSource {
   previewUrl: string;
@@ -35,7 +38,7 @@ interface CreateSchoolNewsParams {
 }
 
 class NewsImageUploadError extends Error {
-  constructor() {
+  constructor(readonly reason: 'upload_failed' | 'unreadable' = 'upload_failed') {
     super('소식 이미지를 업로드하지 못했습니다.');
     this.name = 'NewsImageUploadError';
   }
@@ -62,7 +65,7 @@ function toNewsImageSource(asset: ImageAsset & { file?: File }, index: number): 
   const fileName = asset.file?.name?.trim() || asset.fileName?.trim() || `news-${Date.now()}-${index}.jpg`;
   const contentType = normalizeContentType(asset.file?.type || asset.mimeType || 'image/jpeg');
   const size = asset.file?.size || asset.fileSize || 0;
-  const previewUrl = asset.uri || asset.preSignedUrl;
+  const previewUrl = asset.previewUrl || asset.uri || asset.preSignedUrl;
 
   return {
     previewUrl,
@@ -113,12 +116,33 @@ function toWriteImages(images: NewsImageSource[]) {
   });
 }
 
+/** 체험 데이터(localStorage)에 담을 수 있게 긴 변 600px JPEG로 줄인다. */
+async function toDemoImageDataUrl(file: File) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, DEMO_IMAGE_MAX_SIZE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+
+  return canvas.toDataURL('image/jpeg', 0.7);
+}
+
 async function uploadPendingNewsImages(schoolId: number, images: NewsImageSource[]) {
   const pending = images.filter((image) => image.imageId == null && !image.tempKey);
   if (pending.length === 0) return;
 
   const hasUnreadable = pending.some((image) => image.size <= 0 || (!image.file && !image.uri));
-  if (hasUnreadable) throw new NewsImageUploadError();
+  if (hasUnreadable) throw new NewsImageUploadError('unreadable');
+
+  // 체험에서는 서버에 올리지 않고, 화면에 바로 그릴 수 있는 주소를 키로 쓴다.
+  if (isDemoModeActive()) {
+    for (const image of pending) {
+      image.tempKey = image.file ? await toDemoImageDataUrl(image.file) : image.previewUrl;
+    }
+    return;
+  }
 
   let targets: { tempKey?: string | null; uploadUrl?: string | null }[] = [];
   try {
@@ -152,6 +176,9 @@ async function uploadPendingNewsImages(schoolId: number, images: NewsImageSource
       }
     } catch (error) {
       if (error instanceof NewsImageUploadError) throw error;
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'EINVALID') {
+        throw new NewsImageUploadError('unreadable');
+      }
       throw new NewsImageUploadError();
     }
 

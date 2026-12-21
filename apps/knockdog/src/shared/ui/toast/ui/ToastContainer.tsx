@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { useStore } from 'zustand';
 import { Toast, ToastProvider } from '@knockdog/ui';
+import { cn } from '@knockdog/ui/lib';
 import type { Store } from '../model/types';
 import type { ToastPosition, ToastShape, ToastType } from '@knockdog/bridge-core';
 import { getPositionClassName } from '../lib/position-styles';
@@ -23,9 +24,13 @@ function ToastItem({
   className,
   shape,
   type,
+  icon,
+  iconAccent,
   open,
   onDismiss,
   onRemove,
+  action,
+  isSwipeDisabled,
 }: {
   id: string;
   title?: ReactNode;
@@ -34,27 +39,55 @@ function ToastItem({
   className?: string;
   shape?: ToastShape;
   type?: ToastType;
+  icon?: import('@knockdog/bridge-core').ToastIcon;
+  iconAccent?: boolean;
   open: boolean;
   onDismiss: (id: string) => void;
   onRemove: (id: string) => void;
+  action?: import('../model/types').ToastItem['action'];
+  isSwipeDisabled?: boolean;
 }) {
   const handleDismissWithRemove = (toastId: string) => {
     onDismiss(toastId);
     setTimeout(() => onRemove(toastId), ANIMATION_DURATION);
   };
 
+  // Radix는 `preventDefault`한 밀기를 무시한다.
+  const ignoreSwipe = isSwipeDisabled ? (event: Event) => event.preventDefault() : undefined;
+
   return (
     <Toast
+      onSwipeStart={ignoreSwipe}
+      onSwipeMove={ignoreSwipe}
+      onSwipeEnd={ignoreSwipe}
       open={open}
       onOpenChange={(isOpen) => {
         if (!isOpen) handleDismissWithRemove(id);
       }}
       duration={duration}
-      title={title}
+      title={action ? (
+        <span className='gap-x2 flex w-full items-center justify-between'>
+          <span>{title}</span>
+          <button
+            type='button'
+            className={cn('body1-medium shrink-0 px-2 text-primitive-neutral-300', action.className)}
+            onClick={() => {
+              handleDismissWithRemove(id);
+              action.onSelect();
+            }}
+          >
+            {action.label}
+          </button>
+        </span>
+      ) : (
+        title
+      )}
       description={description}
       className={className}
       variant={shape}
       toastType={type}
+      icon={action ? undefined : icon}
+      iconAccent={iconAccent}
     />
   );
 }

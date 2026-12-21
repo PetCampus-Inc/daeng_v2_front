@@ -162,9 +162,18 @@ export function BridgeWebView({
         const failedUrl = event.nativeEvent.url;
         if (failedUrl && failedUrl !== uri) return;
 
-        Sentry.captureException(new Error(event.nativeEvent.description || 'WebView load failed'), {
-          tags: { source: 'webview-load' },
-          extra: { url: failedUrl, code: event.nativeEvent.code },
+        const { code } = event.nativeEvent;
+        const reason = code === -1009 ? '인터넷 연결 없음' : '페이지 로드 오류';
+        Sentry.captureException(new Error(`[앱 웹 화면] ${reason} (${code})`), {
+          tags: {
+            source: 'webview-load',
+            feature: 'webview',
+            stage: 'page_load',
+            user_outcome: 'blocked',
+            workaround: 'unknown',
+            user_impact: 'page_load_failed',
+          },
+          extra: { url: failedUrl, code },
         });
       }}
       onHttpError={(event) => {
@@ -173,8 +182,16 @@ export function BridgeWebView({
         // Both native implementations dispatch this event for main-frame HTTP errors only.
         if (statusCode < 400) return;
 
-        Sentry.captureException(new Error(`WebView HTTP ${statusCode}`), {
-          tags: { source: 'webview-http' },
+        Sentry.captureException(new Error(`[앱 웹 화면] 페이지 로드 실패 (HTTP ${statusCode})`), {
+          tags: {
+            source: 'webview-http',
+            feature: 'webview',
+            stage: 'page_load',
+            user_outcome: 'blocked',
+            workaround: 'unknown',
+            user_impact: 'page_load_failed',
+            http_status: String(statusCode),
+          },
           extra: { url: failedUrl, statusCode },
         });
       }}

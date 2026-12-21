@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { ActionButton, DiaryImportBanner, DiaryKindergartenNote, DiaryPhotoAdd, DiaryTopBar } from '@knockdog/ui';
+import { formatDogName } from '@knockdog/ui/lib';
+
+import { DiaryWalkMissionCard } from '@entities/walk-mission';
 
 import {
   DIARY_PHOTO_LIMIT,
@@ -21,6 +24,9 @@ interface GuardianDiaryWriteFormProps {
   isTextRequired: boolean;
   isImportVisible: boolean;
   importedNotice?: DiaryWriteNotice | null;
+  importedMission?: readonly [string, string] | null;
+  onRemoveMission?: () => void;
+  isSubmitDisabled?: boolean;
   onAddPhoto: () => void;
   onRemovePhoto: (id: string) => void;
   onTextChange: (value: string) => void;
@@ -122,6 +128,9 @@ function GuardianDiaryWriteForm({
   isTextRequired,
   isImportVisible,
   importedNotice = null,
+  importedMission = null,
+  onRemoveMission,
+  isSubmitDisabled = false,
   onAddPhoto,
   onRemovePhoto,
   onTextChange,
@@ -133,7 +142,8 @@ function GuardianDiaryWriteForm({
 }: GuardianDiaryWriteFormProps) {
   const prompt = useDiaryPrompt(dogName);
   const canSubmit = canSubmitDiary(photos.length, text, isTextRequired);
-  const textLabel = `오늘 ${dogName}의 하루는 어땠나요?`;
+  const possessive = formatDogName(dogName, '의');
+  const textLabel = `오늘 ${possessive} 하루는 어땠나요?`;
 
   function handleTextChange(event: ChangeEvent<HTMLTextAreaElement>) {
     onTextChange(event.target.value.slice(0, DIARY_TEXT_LIMIT));
@@ -144,7 +154,7 @@ function GuardianDiaryWriteForm({
       <DiaryTopBar mode='plain' title='일기 쓰기' onBack={onBack} />
       <div className='px-x4 pt-x6 gap-x10 flex min-h-0 flex-1 flex-col overflow-y-auto'>
         <section className='flex flex-col gap-3'>
-          <DiaryFieldLabel>{`${dogName}의 하루가 담긴 사진을 올려주세요`}</DiaryFieldLabel>
+          <DiaryFieldLabel>{`${possessive} 하루가 담긴 사진을 올려주세요`}</DiaryFieldLabel>
           <div className='flex gap-4'>
             {photos.map((photo) => (
               <DiaryPhotoAdd
@@ -190,9 +200,10 @@ function GuardianDiaryWriteForm({
             <DiaryKindergartenNote date={importedNotice.date} body={importedNotice.body} onRemove={onRemoveNotice} />
           </section>
         ) : null}
+        {importedMission && <DiaryWalkMissionCard mission={importedMission} onRemove={onRemoveMission} />}
       </div>
       <div className='px-x4 pt-x4 pb-x4'>
-        <ActionButton type='button' variant='primaryFill' size='large' disabled={!canSubmit} onClick={onSubmit}>
+        <ActionButton type='button' variant='primaryFill' size='large' disabled={!canSubmit || isSubmitDisabled} onClick={onSubmit}>
           일기 만들기
         </ActionButton>
       </div>

@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { Icon } from '@knockdog/ui';
-import { ServiceBadgesTruncated, OPEN_STATUS_MAP, CTAG_MAP, type KindergartenNear } from '@entities/kindergarten';
-import { BookmarkToggleIcon } from '@entities/bookmark';
+import { ServiceBadgesTruncated, BUSINESS_STATUS_LABELS, CTAG_MAP, type KindergartenNear } from '@entities/kindergarten';
+import { BookmarkToggleIcon, type BookmarkRemoveConfirmation } from '@entities/bookmark';
 import { useStackNavigation } from '@shared/lib/bridge';
 import { resolvePublicImageSrc } from '@shared/lib/utils/resolvePublicImageSrc';
 
-interface KindergartenNearProps extends KindergartenNear {}
+interface KindergartenNearProps extends KindergartenNear {
+  /** 저장 해제를 하기 전에 거칠 확인 단계 (예: 저장 해제 확인 모달) */
+  confirmRemoveBookmark?: (id: string) => Promise<BookmarkRemoveConfirmation>;
+}
 
 const KindergartenNearCard = ({
   id,
@@ -16,13 +19,14 @@ const KindergartenNearCard = ({
   dist,
   roadAddress,
   reviewCount,
-  operationStatus,
+  businessStatus,
   operationDescription,
   price,
   serviceTags,
   pickupType,
   memoDate,
   bookmarked = false,
+  confirmRemoveBookmark,
 }: KindergartenNearProps) => {
   const { push } = useStackNavigation();
   const [hasBannerError, setHasBannerError] = useState(false);
@@ -80,7 +84,7 @@ const KindergartenNearCard = ({
         {/* 내용 영역 */}
         <div className='flex justify-between'>
           <span className='body1-extrabold'>{title}</span>
-          <BookmarkToggleIcon id={id} bookmarked={bookmarked} entryPoint='map' />
+          <BookmarkToggleIcon id={id} bookmarked={bookmarked} entryPoint='map' confirmRemove={confirmRemoveBookmark} />
         </div>
         <span className='body2-regular text-text-tertiary'>
           {ctg
@@ -93,12 +97,14 @@ const KindergartenNearCard = ({
           <span className='body2-bold mr-1 inline-block min-w-[52px]'>{dist.toFixed(2)}km</span>
           <span className='body2-regular text-text-tertiary'>{roadAddress}</span>
         </div>
-        <div>
-          <span className='body2-bold text-text-accent mr-1 inline-block min-w-13'>
-            {OPEN_STATUS_MAP[operationStatus]}
-          </span>
-          <span className='body2-regular text-text-tertiary'>{operationDescription}</span>
-        </div>
+        {businessStatus?.code && (
+          <div>
+            <span className='body2-bold text-text-accent mr-1 inline-block min-w-13'>
+              {BUSINESS_STATUS_LABELS[businessStatus.code]}
+            </span>
+            <span className='body2-regular text-text-tertiary'>{businessStatus.description || operationDescription}</span>
+          </div>
+        )}
         <div>
           <span className='body2-bold mr-1 inline-block min-w-13'>이용요금</span>
           <span className='body2-bold'>{price.toLocaleString()}원~</span>

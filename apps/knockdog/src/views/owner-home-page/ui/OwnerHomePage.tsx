@@ -14,6 +14,7 @@ import { Header } from '@widgets/Header';
 import { useHomeBannerDismiss } from '@entities/owner-home';
 import { useHasUnreadNotificationQuery } from '@entities/notification';
 import { useUserStore } from '@entities/user';
+import { TermsConsentHost } from '@features/required-terms-consent';
 import { route } from '@shared/constants/route';
 import { useStackNavigation } from '@shared/lib/bridge';
 import { NotificationBell } from '@shared/ui/notification-bell';
@@ -63,7 +64,7 @@ const OwnerHomePage = () => {
             <Image className='ml-x1' src='/images/img_logo_text2.png' alt='똑독' width={48} height={26} priority />
           </Header.Title>
           <Header.RightSection>
-            <button type='button' aria-label='보호자 초대 QR' onClick={handleInviteClick}>
+            <button type='button' aria-label='보호자 초대 QR' data-demo-blocked onClick={handleInviteClick}>
               <Icon icon='Qr' className='text-text-primary size-x6' />
             </button>
             <NotificationBell
@@ -111,6 +112,7 @@ const OwnerHomePage = () => {
           />
         </div>
       </PullToRefresh>
+      <TermsConsentHost />
     </div>
   );
 };

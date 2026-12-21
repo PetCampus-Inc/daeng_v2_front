@@ -59,6 +59,11 @@ vi.mock('@entities/user', async (importOriginal) => ({
   useUserInfoQuery: () => ({ data: undefined }),
 }));
 
+vi.mock('@widgets/owner-tour', () => ({
+  OwnerTourBanner: () => null,
+  useStartOwnerTour: () => vi.fn(),
+}));
+
 vi.mock('@features/role-conversion', () => ({
   ownerMypageContent: {
     accountSectionTitle: '내 계정',

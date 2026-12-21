@@ -36,7 +36,26 @@ interface AnalyticsSetUserIdResult {
   ok: boolean;
 }
 
+/** 앱이 화면 녹화(Clarity)를 지원하는지. 앱에 Clarity 프로젝트 ID가 들어 있을 때만 true. */
+interface RecordingSupportResult {
+  supported: boolean;
+}
+
+/** 웹이 앱에 알리는 녹화 동의 상태. */
+interface SetRecordingConsentParams {
+  enabled: boolean;
+  /** 웹이 이 값을 확인한 시각(`Date.now()` 밀리초). 앱은 더 오래된 값을 무시한다. */
+  observedAt: number;
+}
+
+interface SetRecordingConsentResult {
+  ok: true;
+}
+
 export type {
+  RecordingSupportResult,
+  SetRecordingConsentParams,
+  SetRecordingConsentResult,
   AnalyticsLogEventParams,
   AnalyticsLogEventResult,
   AnalyticsLogScreenViewParams,

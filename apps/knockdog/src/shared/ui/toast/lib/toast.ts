@@ -27,6 +27,7 @@ function isToastOptions(value: unknown): value is ToastOptions {
     typeof value === 'object' &&
     value != null &&
     ('title' in value ||
+      'action' in value ||
       'nativeTitle' in value ||
       'titleParts' in value ||
       'icon' in value ||
@@ -47,10 +48,16 @@ function isToastOptions(value: unknown): value is ToastOptions {
 const PRIORITY_TOAST_HOLD_MS = 1000;
 let priorityUntil = 0;
 
+/** 앱 탭 화면의 웹뷰는 네이티브 탭바 윗면에서 끝난다. Safe Area를 더하면 홈 인디케이터만큼 더 뜬다. */
+function isWebViewAboveNativeTabBar(): boolean {
+  return isNativeWebView() && Boolean(document.querySelector('[data-app-shell="tab"]'));
+}
+
 /**
  * 웹 토스트의 아래 위치를 CSS 변수로 반영한다.
  * - CTA가 있으면: CTA 버튼 윗면 위 16px
- * - CTA가 없고 하단 탭바가 있으면: 탭바 윗면 위 16px
+ * - CTA가 없고 하단 탭바가 있으면: 탭바 윗면 위 20px
+ * - 앱 탭 웹뷰(네이티브 탭바가 웹뷰 아래): 웹뷰 하단 위 20px
  * - 둘 다 없으면: Safe Area 위 20px
  */
 function applyWebBottomOffset(ctaOffset?: number): void {
@@ -62,6 +69,9 @@ function applyWebBottomOffset(ctaOffset?: number): void {
     style.setProperty(TOAST_BOTTOM_GAP_VAR, `${TOAST_GAP_ABOVE_CTA}px`);
   } else if (navOffset !== undefined) {
     style.setProperty(TOAST_BOTTOM_OFFSET_VAR, `${navOffset}px`);
+    style.setProperty(TOAST_BOTTOM_GAP_VAR, `${TOAST_GAP_ABOVE_BOTTOM_NAV}px`);
+  } else if (isWebViewAboveNativeTabBar()) {
+    style.setProperty(TOAST_BOTTOM_OFFSET_VAR, '0px');
     style.setProperty(TOAST_BOTTOM_GAP_VAR, `${TOAST_GAP_ABOVE_BOTTOM_NAV}px`);
   } else {
     style.setProperty(TOAST_BOTTOM_OFFSET_VAR, TOAST_SAFE_AREA_BOTTOM);
@@ -81,7 +91,7 @@ function presentToast(id: string, resolvedOptions: ToastOptions): void {
   const bottomOffset = isBottomPosition ? measureBottomCtaOffset() : undefined;
 
   // 네이티브 환경인 경우 bridge를 통해 앱 toast 호출
-  if (isNativeWebView()) {
+  if (isNativeWebView() && !resolvedOptions.action && !resolvedOptions.isWebOnly) {
     const bridge = getBridgeInstance();
     if (bridge) {
       const titleFromParts = resolvedOptions.titleParts?.map((part) => part.text).join('');
@@ -119,12 +129,16 @@ function presentToast(id: string, resolvedOptions: ToastOptions): void {
 
   store.getState().push({
     id,
+    action: resolvedOptions.action,
+    isSwipeDisabled: resolvedOptions.isSwipeDisabled,
     title: resolvedOptions.title ?? defaults.title,
     description: resolvedOptions.description ?? defaults.description,
     duration: resolvedOptions.duration ?? defaults.duration ?? 2000,
     className: resolvedOptions.className ?? defaults.className,
     shape: resolvedOptions.shape ?? defaults.shape,
     type: resolvedOptions.type ?? defaults.type,
+    icon: resolvedOptions.icon ?? defaults.icon,
+    iconAccent: resolvedOptions.iconAccent ?? defaults.iconAccent,
     open: true,
     onOpen: resolvedOptions.onOpen,
     onClose: resolvedOptions.onClose,
@@ -180,11 +194,10 @@ function dismissToast(id?: string): void {
       bridge.request(METHODS.toastDismiss, { id }).catch((error) => {
         console.error('[toast] Bridge dismiss failed:', error);
       });
-      return;
     }
   }
 
-  // 웹 환경인 경우 로컬 toast dismiss
+  // 앱에서도 실행취소 버튼이 있는 토스트는 WebView에 표시한다.
   if (id) {
     dismissFromAllChannels(id);
   }
@@ -201,11 +214,9 @@ function clearToast(): void {
       bridge.request(METHODS.toastClear, {}).catch((error) => {
         console.error('[toast] Bridge clear failed:', error);
       });
-      return;
     }
   }
 
-  // 웹 환경인 경우 로컬 toast clear
   clearAllChannels();
 }
 

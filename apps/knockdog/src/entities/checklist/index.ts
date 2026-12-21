@@ -3,6 +3,7 @@ export { getAnswers, type AnswersResponse, updateAnswers, type UpdateAnswersRequ
 export { deleteChecklist, type DeleteChecklistRequest } from './api/deleteChecklist';
 export { getQuestions, type QuestionGroupResponse } from './api/questions';
 export { toSavedChecklistAnswers } from './lib/checklistAnswers';
+export { toAnsweredChecklistSections } from './lib/answeredSections';
 
 // config
 export {

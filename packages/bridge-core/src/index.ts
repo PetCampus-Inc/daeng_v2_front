@@ -45,4 +45,7 @@ export type {
   AnalyticsSetUserIdParams,
   AnalyticsSetUserIdResult,
   AnalyticsParamValue,
+  RecordingSupportResult,
+  SetRecordingConsentParams,
+  SetRecordingConsentResult,
 } from './domains/analytics';

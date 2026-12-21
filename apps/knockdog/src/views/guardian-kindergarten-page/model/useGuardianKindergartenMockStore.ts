@@ -8,6 +8,7 @@ import type {
   GuardianLinkedKindergarten,
 } from './guardianKindergartenConnection';
 
+import { eventBus } from '@shared/utils';
 import { STORAGE_KEYS } from '@shared/constants/storage';
 
 interface GuardianKindergartenMockStore {
@@ -56,5 +57,9 @@ const useGuardianKindergartenMockStore = create<GuardianKindergartenMockStore>()
     }
   )
 );
+
+eventBus.subscribe('auth:logout', () => {
+  useGuardianKindergartenMockStore.setState({ statusOverride: null, attendanceOverride: null });
+});
 
 export { useGuardianKindergartenMockStore };

@@ -277,12 +277,11 @@ function GuardianAlbumPage() {
       ),
     [activeSchoolId, attendedUntil, connections, selectedKindergarten?.id]
   );
-  /** schools API 최신 membership 연결일 — firstAvailableMonth 없을 때 월 하한 폴백 */
-  const membershipConnectedAt = useMemo(
-    () =>
-      selectedConnection?.connectedAt ? startOfDay(selectedConnection.connectedAt) : null,
-    [selectedConnection]
-  );
+  /** schools API 최초 연결일 — firstAvailableMonth 없을 때 월 하한 폴백 */
+  const membershipConnectedAt = useMemo(() => {
+    const connectedAt = selectedConnection?.firstConnectedAt ?? selectedConnection?.connectedAt;
+    return connectedAt ? startOfDay(connectedAt) : null;
+  }, [selectedConnection]);
 
   const {
     days: monthDays,

@@ -1,5 +1,13 @@
 @import 'tailwindcss';
 @import '@knockdog/ui/styles';
+
+@font-face {
+  font-family: Pretendard;
+  src: url('/fonts/Pretendard-Bold.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
 @config '@knockdog/ui/tailwind-config';
 @source '@knockdog/ui';
 
@@ -110,5 +118,41 @@ button {
 
   to {
     transform: translateY(-100%);
+  }
+}
+
+/* 원장 둘러보기: 다음에 누를 대상의 주황 그림자 */
+[data-tour-glow='box'] {
+  box-shadow: 0 0 20px #ffb86e !important;
+}
+[data-tour-glow='box']:disabled {
+  box-shadow: none !important;
+}
+[data-tour-glow='text'] {
+  filter: drop-shadow(0 0 10px #ffb86e);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-tour-glow-out='box'] {
+    animation: tour-glow-box-out 300ms ease-out;
+  }
+  [data-tour-glow-out='text'] {
+    animation: tour-glow-text-out 300ms ease-out;
+  }
+}
+@keyframes tour-glow-box-out {
+  from {
+    box-shadow: 0 0 20px #ffb86e;
+  }
+  to {
+    box-shadow: 0 0 20px transparent;
+  }
+}
+@keyframes tour-glow-text-out {
+  from {
+    filter: drop-shadow(0 0 10px #ffb86e);
+  }
+  to {
+    filter: drop-shadow(0 0 10px transparent);
   }
 }

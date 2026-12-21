@@ -35,6 +35,8 @@ interface KindergartenBasic {
   homepageUrl: string;
   instagramUrl: string;
   youtubeUrl: string;
+  /** 네이버 블로그 등 블로그 주소. BE 응답에서 null 가능 */
+  blogUrl?: string | null;
   lastUpdatedAt: string;
 }
 

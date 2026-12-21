@@ -13,7 +13,6 @@ import {
   useUserInfoQuery,
   useUserStore,
 } from '@entities/user';
-import { useStackNavigation } from '@shared/lib/bridge';
 import { AddressRegister } from '@widgets/address-register';
 import {
   useAddUserAddressMutation,
@@ -24,7 +23,6 @@ import {
 type LocationFormState = Record<UserAddressType, Omit<UserAddress, 'id'>>;
 
 function MypageProfileLocationPage() {
-  const { back } = useStackNavigation();
   const user = useUserStore((state) => state.user);
   const setUser = useUserStore((state) => state.setUser);
   const { data: userInfo } = useUserInfoQuery(user?.userId);
@@ -69,7 +67,7 @@ function MypageProfileLocationPage() {
     Object.entries(existingAddressMap).map(([type, address]) => [type, String(address.id)])
   );
 
-  const { control, handleSubmit: submit, reset, setValue } = useForm<LocationFormState>({
+  const { control, reset, setValue } = useForm<LocationFormState>({
     defaultValues,
   });
 
@@ -120,11 +118,11 @@ function MypageProfileLocationPage() {
 
   return (
     <div className='flex h-full flex-col'>
-      <Header>
+      <Header className='shrink-0'>
         <Header.LeftSection>
           <Header.BackButton />
         </Header.LeftSection>
-        <Header.Title>장소 관리</Header.Title>
+        <Header.Title>내 장소 관리</Header.Title>
       </Header>
 
       <LocationPermissionSection />

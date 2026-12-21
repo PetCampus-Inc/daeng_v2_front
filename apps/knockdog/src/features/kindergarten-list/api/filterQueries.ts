@@ -1,31 +1,19 @@
 import { queryOptions } from '@tanstack/react-query';
-import { getFilterResultCount, isValidBounds, serializeBounds, type FilterOption } from '@entities/kindergarten';
-import type { Bounds } from '@shared/types';
-
-interface FilterResultCountQueryParams {
-  bounds: Bounds | null;
-  filters: FilterOption[];
-}
+import { getFilterResultCount } from '@entities/kindergarten';
+import { serializeSearchCriteria, type KindergartenSearchCriteria } from '@entities/kindergarten/lib/serialize';
 
 export const filterQueries = {
   keys: {
     all: () => ['kindergarten', 'filter'] as const,
-    resultCount: (params: FilterResultCountQueryParams) => [
-      ...filterQueries.keys.all(),
-      'filter-result-count',
-      serializeBounds(params.bounds),
-      params.filters,
-    ],
+    resultCount: (criteria: KindergartenSearchCriteria) =>
+      [...filterQueries.keys.all(), 'filter-result-count', serializeSearchCriteria(criteria)] as const,
   },
-
-  resultCount: (params: FilterResultCountQueryParams) =>
-    queryOptions({
-      queryKey: [...filterQueries.keys.resultCount(params)],
-      queryFn: () =>
-        getFilterResultCount({
-          bounds: params.bounds,
-          filters: params.filters,
-        }),
-      enabled: params.filters.length > 0 && isValidBounds(params.bounds),
-    }),
+  resultCount: (criteria: KindergartenSearchCriteria, isOpen: boolean) => {
+    const { bounds, refPoint } = serializeSearchCriteria(criteria);
+    return queryOptions({
+      queryKey: filterQueries.keys.resultCount(criteria),
+      queryFn: async () => (await getFilterResultCount(criteria)).totalCount,
+      enabled: isOpen && !!(bounds || refPoint),
+    });
+  },
 };

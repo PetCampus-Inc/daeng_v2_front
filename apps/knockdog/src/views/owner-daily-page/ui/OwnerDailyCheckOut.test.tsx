@@ -102,7 +102,7 @@ afterEach(() => {
 });
 
 describe('하원 처리와 알림장 이동', () => {
-  test('알림장을 안 보낸 재원 중 원생을 하원처리하면 `하원완료` 태그와 하원 취소 버튼으로 바뀌고 하원 시각이 보인다', async () => {
+  test('알림장을 안 보낸 재원 중 원생을 하원처리하면 `하원완료` 태그와 하원 취소 버튼으로 바뀐다', async () => {
     fakeAttendanceServer.seedDay(TODAY_KEY, [
       createFakePet({ name: '콩이', status: 'CHECKED_IN', checkInAt: CHECK_IN_AT }),
     ]);
@@ -115,7 +115,6 @@ describe('하원 처리와 알림장 이동', () => {
       expect(within(card).getByText('하원완료')).toBeTruthy();
       expect(within(card).getByRole('button', { name: '하원 취소' })).toBeTruthy();
       expect(within(card).queryByRole('button', { name: '하원처리' })).toBeNull();
-      expect(within(card).getByText(/^하원 (오전|오후) \d{1,2}:\d{2}$/)).toBeTruthy();
     });
   });
 
@@ -189,6 +188,7 @@ describe('하원 처리와 알림장 이동', () => {
 
     expect(pushMock).toHaveBeenCalledWith({
       pathname: route.owner.daily.notice.write.root.replace('[id]', String(pet.petId)),
+      query: { from: 'attendance-list' },
     });
   });
 
@@ -206,6 +206,7 @@ describe('하원 처리와 알림장 이동', () => {
 
     expect(pushMock).toHaveBeenCalledWith({
       pathname: route.owner.daily.notice.write.root.replace('[id]', String(pet.petId)),
+      query: { from: 'attendance-list' },
     });
   });
 });

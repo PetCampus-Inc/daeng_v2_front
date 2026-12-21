@@ -1,6 +1,6 @@
 import { FloatingActionButton } from '@knockdog/ui';
 import { useSearchMachine } from '../model/useSearchMachine';
-import { getLocationPermission, isEqualCoord, requestLocationPermission, useGeolocationQuery } from '@shared/lib';
+import { getLocationPermission, isEqualCoord, LocationPermissionError, requestLocationPermission, useGeolocationQuery } from '@shared/lib';
 import { useBasePointType } from '@shared/store';
 
 interface CurrentLocationFABProps {
@@ -9,30 +9,21 @@ interface CurrentLocationFABProps {
 
 export function CurrentLocationFAB({ onPermissionDenied }: CurrentLocationFABProps) {
   const { dispatch, liveState } = useSearchMachine();
-  const { data: currentLocation, refetch } = useGeolocationQuery({ enabled: false });
+  const { data: currentLocation, error, refetch } = useGeolocationQuery({ enabled: false });
   const { setBaseType } = useBasePointType();
-  const isAtCurrentLocation = !!currentLocation && isEqualCoord(liveState.center, currentLocation);
+  const isPermissionDenied = error instanceof LocationPermissionError;
+  const isAtCurrentLocation = !isPermissionDenied && !!currentLocation && isEqualCoord(liveState.center, currentLocation);
 
   const handleClick = async () => {
     try {
-      const status = await getLocationPermission();
+      const initialStatus = await getLocationPermission();
+      const status = initialStatus === 'undetermined' ? (await requestLocationPermission()).status : initialStatus;
 
-      // 권한이 없으면 요청
-      if (status !== 'allowed') {
-        const permissionResult = await requestLocationPermission();
-
-        if (permissionResult.status === 'denied') {
-          setBaseType('CURRENT');
-          onPermissionDenied();
-          void refetch();
-          return;
-        }
-
-        // 권한이 허용되지 않았으면 중단
-        if (permissionResult.status !== 'allowed') {
-          return;
-        }
+      if (status === 'denied') {
+        onPermissionDenied();
+        return;
       }
+      if (status !== 'allowed') return;
 
       setBaseType('CURRENT');
       // 권한이 있을 때만 위치 정보 가져오기
@@ -53,8 +44,9 @@ export function CurrentLocationFAB({ onPermissionDenied }: CurrentLocationFABPro
       size='medium'
       onClick={handleClick}
       extended={false}
-      className='min-w-[53px] max-w-[53px] !shadow-[0_2px_6px_0_rgba(0,0,0,0.12)]'
-      iconClassName={isAtCurrentLocation ? 'text-fill-primary-500' : 'text-fill-secondary-400'}
+      aria-pressed={isAtCurrentLocation}
+      className='h-12 min-w-12 max-w-12 shadow-[0_2px_6px_#0000001f]'
+      iconClassName={isAtCurrentLocation ? 'text-info' : isPermissionDenied ? 'text-text-caption' : 'text-fill-secondary-700'}
     />
   );
 }

@@ -17,21 +17,29 @@ import { useState, type MouseEvent } from 'react';
 import { RemoveScroll } from 'react-remove-scroll';
 
 import { ownerKindergartenNewsContent } from '@views/owner-kindergarten-news-page/config/ownerKindergartenNewsContent';
-import {
-  openOwnerKindergartenNewsDeleteDialog,
-  showOwnerKindergartenNewsDeleteSuccessToast,
-} from '@views/owner-kindergarten-news-page/ui/OwnerKindergartenNewsDeleteDialog';
+import { openOwnerKindergartenNewsDeleteDialog } from '@views/owner-kindergarten-news-page/ui/OwnerKindergartenNewsDeleteDialog';
 import { useNativeBackToClose, useStackNavigation } from '@shared/lib/bridge';
 import { route } from '@shared/constants/route';
 
 interface OwnerKindergartenNewsMoreMenuProps {
   newsId: string;
-  onDelete: (newsId: string) => Promise<boolean>;
+  isAnnouncement: boolean;
+  isNoticePending: boolean;
+  onNoticeClick: () => void;
+  onDelete: (newsId: string) => Promise<void>;
+  onEdited: () => void;
 }
 
-function OwnerKindergartenNewsMoreMenu({ newsId, onDelete }: OwnerKindergartenNewsMoreMenuProps) {
+function OwnerKindergartenNewsMoreMenu({
+  newsId,
+  isAnnouncement,
+  isNoticePending,
+  onNoticeClick,
+  onDelete,
+  onEdited,
+}: OwnerKindergartenNewsMoreMenuProps) {
   const { list } = ownerKindergartenNewsContent;
-  const { push } = useStackNavigation();
+  const { pushForResult } = useStackNavigation();
   const [isOpen, setIsOpen] = useState(false);
 
   const { refs, floatingStyles, context } = useFloating({
@@ -56,17 +64,20 @@ function OwnerKindergartenNewsMoreMenu({ newsId, onDelete }: OwnerKindergartenNe
   const handleEditClick = (event: MouseEvent) => {
     event.stopPropagation();
     setIsOpen(false);
-    void push({
-      pathname: route.owner.news.edit.root.replace('[id]', newsId),
+    void pushForResult<boolean>(
+      { pathname: route.owner.news.edit.root.replace('[id]', newsId) },
+      30 * 60 * 1000
+    ).then((updated) => {
+      if (updated) onEdited();
+    }).catch((error: unknown) => {
+      console.error('소식 수정 결과를 받지 못했어요.', error);
     });
   };
 
   const handleDeleteClick = (event: MouseEvent) => {
     event.stopPropagation();
     setIsOpen(false);
-    openOwnerKindergartenNewsDeleteDialog(async () => {
-      if (await onDelete(newsId)) showOwnerKindergartenNewsDeleteSuccessToast();
-    });
+    openOwnerKindergartenNewsDeleteDialog(() => onDelete(newsId));
   };
 
   return (
@@ -80,12 +91,13 @@ function OwnerKindergartenNewsMoreMenu({ newsId, onDelete }: OwnerKindergartenNe
         })}
         type='button'
         aria-label={list.moreAriaLabel}
+        data-demo-blocked
         aria-expanded={isOpen}
         className='inline-flex size-6 shrink-0 items-center justify-center'
       >
         <Icon
           icon='More'
-          className={`size-6 rotate-90 ${isOpen ? 'text-fill-secondary-400' : 'text-fill-secondary-700'}`}
+          className='text-primitive-neutral-1000 size-6'
         />
       </button>
 
@@ -112,7 +124,22 @@ function OwnerKindergartenNewsMoreMenu({ newsId, onDelete }: OwnerKindergartenNe
                 onClick={handleEditClick}
               >
                 {list.editLabel}
-                <Icon icon='Edit' className='text-text-secondary size-4' />
+                {/* eslint-disable-next-line @next/next/no-img-element -- Figma 메뉴 아이콘 */}
+                <img src='/images/ico_owner_kindergarten_news_menu_edit.svg' alt='' width={16} height={16} />
+              </button>
+              <button
+                type='button'
+                role='menuitem'
+                disabled={isNoticePending}
+                className='body2-semibold text-text-primary flex w-full items-center justify-between disabled:opacity-50'
+                onClick={() => {
+                  setIsOpen(false);
+                  onNoticeClick();
+                }}
+              >
+                {isAnnouncement ? list.unpinLabel : list.pinLabel}
+                {/* eslint-disable-next-line @next/next/no-img-element -- Figma 메뉴 아이콘 */}
+                <img src='/images/ico_owner_kindergarten_news_menu_pin.svg' alt='' width={14} height={14} />
               </button>
               <button
                 type='button'

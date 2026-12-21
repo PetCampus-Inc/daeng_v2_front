@@ -36,7 +36,7 @@ function NoticeMemoTextarea({
   };
 
   return (
-    <Textarea variant='default' className='flex flex-col gap-6 overflow-hidden'>
+    <Textarea variant='secondary' className='flex flex-col gap-6 overflow-hidden'>
       <TextareaInput
         ref={textareaRef}
         value={value}
@@ -49,8 +49,9 @@ function NoticeMemoTextarea({
         className={cn('h-auto overflow-hidden', readOnly && 'text-text-secondary')}
       />
       {!readOnly ? (
-        <p className='body2-regular text-text-caption shrink-0'>
-          {value.length}/{maxLength}
+        <p className='body2-regular w-full shrink-0 text-right'>
+          <span className='text-text-accent'>{value.length}</span>
+          <span className='text-text-caption'>/{maxLength}</span>
         </p>
       ) : null}
     </Textarea>

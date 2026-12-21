@@ -22,8 +22,12 @@ interface KindergartenItemSheetContentProps {
   detailY: MotionValue<number>;
   scaleUp: MotionValue<number>;
   scaleDown: MotionValue<number>;
+  /** 위치 권한이 허용돼 거리를 보여줄 수 있는지 */
+  showDistance: boolean;
   onBookmarkClick: (id: string, bookmarked: boolean) => void;
   onPhoneCall: () => void;
+  onShare: () => void;
+  onClose: () => void;
 }
 
 export function KindergartenItemSheetContent({
@@ -38,8 +42,11 @@ export function KindergartenItemSheetContent({
   detailY,
   scaleUp,
   scaleDown,
+  showDistance,
   onBookmarkClick,
   onPhoneCall,
+  onShare,
+  onClose,
 }: KindergartenItemSheetContentProps) {
   if (!displayData) {
     return (
@@ -66,12 +73,15 @@ export function KindergartenItemSheetContent({
           scale: scaleDown,
         }}
       >
-        <BottomSheet.Handle />
+        <BottomSheet.Handle className='bg-fill-secondary-300 mb-x4_5 h-1' />
         <BottomSheet.Title className='sr-only'>강아지 유치원 상세 정보</BottomSheet.Title>
         <KindergartenCard
           {...displayData}
+          showDistance={showDistance}
           onBookmarkClick={onBookmarkClick}
           onPhoneCall={onPhoneCall}
+          onShare={onShare}
+          onClose={onClose}
           setActiveSnapPoint={setActiveSnapPoint}
           setActiveTab={setActiveTab}
         />
@@ -93,6 +103,8 @@ export function KindergartenItemSheetContent({
             {...displayData}
             onBookmarkClick={onBookmarkClick}
             onPhoneCall={onPhoneCall}
+            onShare={onShare}
+            onClose={onClose}
             activeTab={activeTab}
             setActiveTab={setActiveTab}
           />

@@ -7,6 +7,17 @@ import { isExpectedSessionError, shouldReportApiError } from './apiErrorReport';
 import { filterSentryBreadcrumb, filterSentryEvent } from './filterSentryEvent';
 
 describe('apiErrorReport', () => {
+  it.each([TOKEN_ERROR_CODE.TOKEN_MISSING, TOKEN_ERROR_CODE.REFRESH_TOKEN_MISSING])(
+    'HTTP 400 %s 예외는 제외하고 전용 로그아웃 이벤트는 유지한다',
+    (code) => {
+      const error = new ApiError(400, code, 'Missing credential');
+      const event = { message: `auth.logout: ${code}`, tags: { error_code: code } };
+
+      expect(filterSentryEvent(event, { originalException: error })).toBeNull();
+      expect(filterSentryEvent(event, {})).toEqual(event);
+    }
+  );
+
   it('drops the session errors the app already logs out for', () => {
     const error = new ApiError(401, TOKEN_ERROR_CODE.EXPIRED_REFRESH_TOKEN, '리프레시 토큰이 만료되었습니다.');
 

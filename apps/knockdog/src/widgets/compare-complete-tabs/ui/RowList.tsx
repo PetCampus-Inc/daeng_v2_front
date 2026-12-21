@@ -9,7 +9,7 @@ interface RowListProps {
 
 function RowList({ rows, className, startWithWhite = false }: RowListProps) {
   return (
-    <div className={`min-w-full overflow-hidden rounded-lg bg-white ${className}`}>
+    <div className={`min-w-full overflow-hidden bg-white ${className}`}>
       {rows.map((row, i) => (
         <Row key={i} label={row.label} left={row.left} right={row.right} index={i} startWithWhite={startWithWhite} />
       ))}

@@ -1,4 +1,8 @@
-type LegalDocumentType = 'TERMS_OF_SERVICE' | 'PRIVACY_POLICY' | 'LOCATION_SERVICE_TERMS';
+type LegalDocumentType =
+  | 'TERMS_OF_SERVICE'
+  | 'PRIVACY_POLICY'
+  | 'LOCATION_SERVICE_TERMS'
+  | 'ANALYTICS_CONSENT';
 type LegalDocumentDisplayStatus = 'CURRENT' | 'UPCOMING' | 'PAST';
 type PlatformDateTime = string | number[] | null;
 

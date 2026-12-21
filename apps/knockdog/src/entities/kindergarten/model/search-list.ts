@@ -1,5 +1,6 @@
 import type { OPERATION_STATUS, SERVICE_TAGS, PICKUP } from '../config/enum';
 import type { Coord } from '@shared/types';
+import type { BusinessStatus, KindergartenConnectionStatus } from './kindergarten';
 
 export interface KindergartenSearchListDto {
   paging: {
@@ -26,10 +27,7 @@ export interface KindergartenListItemDto {
     endTime: string;
   };
   operationStatus: keyof typeof OPERATION_STATUS;
-  businessStatus: {
-    title: string;
-    description: string;
-  };
+  businessStatus: BusinessStatus;
   price: number;
   dist: number;
   roadAddress: string;
@@ -40,6 +38,8 @@ export interface KindergartenListItemDto {
   pickupType: keyof typeof PICKUP;
   phoneNumber: string;
   verified?: boolean;
+  attending?: boolean;
+  connectionStatus?: KindergartenConnectionStatus | null;
 }
 
 export interface Aggregation {

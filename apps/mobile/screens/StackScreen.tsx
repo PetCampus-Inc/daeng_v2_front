@@ -3,7 +3,7 @@ import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useRef, useEffect, useMemo, useCallback, useState } from 'react';
 import WebView from 'react-native-webview';
 import type { WebViewNavigation } from 'react-native-webview';
-import { View, TouchableOpacity, StyleSheet, BackHandler, Platform } from 'react-native';
+import { ActivityIndicator, View, TouchableOpacity, StyleSheet, BackHandler, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '@/types/navigation';
@@ -14,6 +14,9 @@ import { NATIVE_BACK_INJECT } from '@/bridges/lib/nativeBackInject';
 import { queueDiaryTabReturn } from '@/bridges/lib/tabQueryInject';
 
 type StackRoute = RouteProp<RootStackParamList, 'Stack'>;
+
+const STACK_LOADING_DELAY_MS = 250;
+const DIARY_STACK_PATH = /\/kindergarten\/(?:walk-mission|diary(?:\/(?:write|generate))?)(?:[?#]|$)/;
 
 export default function StackScreen() {
   const { path, initialState } = useRoute<StackRoute>().params;
@@ -28,6 +31,18 @@ export default function StackScreen() {
   const [initialPath] = useState(path);
   const [currentUrl, setCurrentUrl] = useState(initialPath);
   const currentUrlRef = useRef(initialPath);
+  const [isInitialLoadPending, setIsInitialLoadPending] = useState(
+    () => !isExternalWebViewUrl(initialPath) && DIARY_STACK_PATH.test(initialPath)
+  );
+  const [isLoadingVisible, setIsLoadingVisible] = useState(false);
+
+  useEffect(() => {
+    if (!isInitialLoadPending) return;
+    const timer = setTimeout(() => setIsLoadingVisible(true), STACK_LOADING_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [isInitialLoadPending]);
+
+  const handleLoadEnd = useCallback(() => setIsInitialLoadPending(false), []);
 
   const isExternal = useMemo(() => isExternalWebViewUrl(currentUrl), [currentUrl]);
 
@@ -121,8 +136,14 @@ export default function StackScreen() {
         uri={initialPath}
         webviewRef={webviewRef}
         initialState={initialState}
+        onLoadEnd={handleLoadEnd}
         onNavigationStateChange={handleNavigationStateChange}
       />
+      {isInitialLoadPending && isLoadingVisible && (
+        <View style={styles.loadingOverlay}>
+          <ActivityIndicator size='large' accessibilityLabel='로딩 중' />
+        </View>
+      )}
     </View>
   );
 }
@@ -130,6 +151,12 @@ export default function StackScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  loadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
   },
   headerContainer: {
     backgroundColor: '#fff',

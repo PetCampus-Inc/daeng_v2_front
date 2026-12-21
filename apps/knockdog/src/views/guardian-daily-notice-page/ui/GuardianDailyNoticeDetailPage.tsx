@@ -1,13 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Icon } from '@knockdog/ui';
+import { DogProfileAvatar } from '@shared/ui/dog-profile-avatar';
+import { GuardianNoticeComments } from './GuardianNoticeComments';
 import { DiaryOnboardingNoteBanner } from '@features/diary-onboarding';
 
 import { useGuardianDiaryDateQuery } from '@entities/guardian-diary';
 import {
   useGuardianSchoolConnectionsQuery,
+  useReadGuardianNotice,
   type GuardianSchoolConnection,
 } from '@entities/guardian-home';
 import { useUserStore } from '@entities/user';
@@ -22,17 +24,11 @@ import {
   parseDateQuery,
 } from '@views/guardian-daily-notice-page/lib/formatGuardianDailyNotice';
 import { useGuardianDailyNoticeDayAlbum } from '@views/guardian-daily-notice-page/model/useGuardianDailyNoticeDayAlbum';
-import {
-  GuardianDailyNoticeAlbumSection,
-  GuardianDailyNoticeSection,
-  GuardianDailyNoticeSpring,
-  GuardianDailyNoticeStoolBadge,
-} from '@views/guardian-daily-notice-page/ui/GuardianDailyNoticeSections';
+import { GuardianDailyNoticeAlbumSection } from '@views/guardian-daily-notice-page/ui/GuardianDailyNoticeSections';
 import { useGuardianCalendarDay } from '@views/guardian-kindergarten-page/model/useGuardianCalendarDay';
 import { useGuardianKindergartenHome } from '@views/guardian-kindergarten-page/model/useGuardianKindergartenHome';
 import { useGuardianSelectedPet } from '@views/guardian-kindergarten-page/model/useGuardianSelectedPet';
 import { useGuardianSelectedPetStore } from '@views/guardian-kindergarten-page/model/useGuardianSelectedPetStore';
-import { GuardianKindergartenDateCalendar } from '@views/guardian-kindergarten-page/ui/GuardianKindergartenDateCalendar';
 import { Header } from '@widgets/Header';
 import { route } from '@shared/constants/route';
 import { buildDiaryWriteTarget } from '@shared/lib/diary-write/buildDiaryWriteTarget';
@@ -40,29 +36,16 @@ import { isDiaryRemoved } from '@shared/lib/diary-write/diaryRecord';
 import { useDiaryRecords } from '@shared/lib/diary-write/useDiaryRecords';
 import { trackNotebookView } from '@shared/lib/analytics';
 import { useStackNavigation } from '@shared/lib/bridge';
-import {
-  formatDateKey,
-  isAfterDay,
-  isBeforeDay,
-  startOfDay,
-} from '@shared/lib/calendar-date';
+import { formatDateKey, isAfterDay, isBeforeDay, startOfDay } from '@shared/lib/calendar-date';
 import {
   isPetIdInList,
   isUnavailableResourceError,
   parseNotificationEntrySource,
   useUnavailableNotificationAction,
 } from '@shared/lib/notification';
-import { DelayedLoadingSpinner, REFRESH_LOADING_DELAY_MS } from '@shared/ui/loading-spinner';
-import { isStoolStatus } from '@shared/ui/stool-status';
+import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
 
 const SAFE_AREA_INSET_TOP = 'max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px))';
-
-interface VisibleCheckInState {
-  isReady: boolean;
-  hasCheckIn: boolean;
-  isWeeklyView: boolean;
-  isSelectedDateEnabled: boolean;
-}
 
 function parsePetIdQuery(value: string | null) {
   return value && /^\d+$/.test(value) ? value : null;
@@ -70,6 +53,10 @@ function parsePetIdQuery(value: string | null) {
 
 function parseSchoolIdQuery(value: string | null) {
   return value?.trim() ? value : null;
+}
+
+function parseRecordIdQuery(value: string | null) {
+  return value && /^\d+$/.test(value) ? value : null;
 }
 
 /** notice 일자가 membership 기간(connectedAt~disconnectedAt) 안인지 */
@@ -94,12 +81,9 @@ function resolveActiveConnection(
   noticeDate: Date
 ) {
   const list = connections ?? [];
-  const schoolList = linkedSchoolId
-    ? list.filter((connection) => connection.schoolId === linkedSchoolId)
-    : list;
+  const schoolList = linkedSchoolId ? list.filter((connection) => connection.schoolId === linkedSchoolId) : list;
 
-  const covering =
-    schoolList.find((connection) => isNoticeDateInMembership(connection, noticeDate)) ?? null;
+  const covering = schoolList.find((connection) => isNoticeDateInMembership(connection, noticeDate)) ?? null;
   if (covering) return covering;
 
   if (linkedSchoolId) {
@@ -110,39 +94,6 @@ function resolveActiveConnection(
   return list.find((connection) => connection.disconnectedAt == null) ?? null;
 }
 
-/** 같은 학교 재연결 이력을 합친 캘린더 선택 범위 */
-function resolveSchoolDateRange(
-  connections: GuardianSchoolConnection[] | undefined,
-  schoolId: string | null
-) {
-  if (!schoolId) return { minDate: null as Date | null, maxDate: null as Date | null };
-
-  const schoolList = (connections ?? []).filter((connection) => connection.schoolId === schoolId);
-  if (schoolList.length === 0) return { minDate: null, maxDate: null };
-
-  let minDate: Date | null = null;
-  let maxDate: Date | null = null;
-  let hasActive = false;
-
-  for (const connection of schoolList) {
-    if (connection.connectedAt) {
-      const connectedAt = startOfDay(connection.connectedAt);
-      if (!minDate || isBeforeDay(connectedAt, minDate)) minDate = connectedAt;
-    }
-    if (connection.disconnectedAt == null) {
-      hasActive = true;
-      continue;
-    }
-    const disconnectedAt = startOfDay(connection.disconnectedAt);
-    if (!maxDate || isAfterDay(disconnectedAt, maxDate)) maxDate = disconnectedAt;
-  }
-
-  return {
-    minDate,
-    maxDate: hasActive ? null : maxDate,
-  };
-}
-
 function GuardianDailyNoticeDetailPage() {
   const content = guardianDailyNoticeContent;
   const searchParams = useSearchParams();
@@ -150,14 +101,14 @@ function GuardianDailyNoticeDetailPage() {
   const { leaveUnavailableStackPage } = useUnavailableNotificationAction();
   const petIdFromQuery = parsePetIdQuery(searchParams.get('petId'));
   const schoolIdFromQuery = parseSchoolIdQuery(searchParams.get('schoolId'));
+  const recordIdFromQuery = parseRecordIdQuery(searchParams.get('attendanceRecordId'));
   const entrySource = parseNotificationEntrySource(searchParams.get('source'));
   const setSelectedPetId = useGuardianSelectedPetStore((state) => state.setSelectedPetId);
   const userId = useUserStore((state) => state.user?.userId);
   const { pets, selectedPetId: storePetId, isPetsReady, isPetsError } = useGuardianSelectedPet();
   const canValidatePetList = isPetsReady && !isPetsError;
-  const isQueryPetMissing =
-    petIdFromQuery != null && canValidatePetList && !isPetIdInList(pets, petIdFromQuery);
-  const { firstAttendedAt, linkedKindergarten } = useGuardianKindergartenHome({
+  const isQueryPetMissing = petIdFromQuery != null && canValidatePetList && !isPetIdInList(pets, petIdFromQuery);
+  const { isHomeReady, linkedKindergarten } = useGuardianKindergartenHome({
     petId: petIdFromQuery,
     enabled: petIdFromQuery == null || (isPetsReady && !isQueryPetMissing),
   });
@@ -177,116 +128,32 @@ function GuardianDailyNoticeDetailPage() {
   }, [canValidatePetList, petIdFromQuery, pets, setSelectedPetId]);
 
   const dateQueryValue = searchParams.get('date');
-  const dateFromQuery = useMemo(() => {
-    const parsed = parseDateQuery(dateQueryValue);
-    return parsed ? startOfDay(parsed) : null;
-  }, [dateQueryValue]);
-  const dateFromQueryKey = dateQueryValue ?? '';
-
-  /** URL date/schoolId가 있으면 membership 클램프·홈 firstAttendedAt보다 우선 */
-  const [selectedDate, setSelectedDateState] = useState(
-    () => dateFromQuery ?? startOfDay(new Date())
-  );
-  const [hasUserPickedDate, setHasUserPickedDate] = useState(false);
-  const [syncedDateQueryKey, setSyncedDateQueryKey] = useState(dateFromQueryKey);
-
-  if (syncedDateQueryKey !== dateFromQueryKey) {
-    setSyncedDateQueryKey(dateFromQueryKey);
-    setSelectedDateState(dateFromQuery ?? startOfDay(new Date()));
-    setHasUserPickedDate(false);
-  }
-
-  const handleSelectDate = useCallback((date: Date) => {
-    setHasUserPickedDate(true);
-    setSelectedDateState(date);
-  }, []);
-
+  const selectedDate = useMemo(() => startOfDay(parseDateQuery(dateQueryValue) ?? new Date()), [dateQueryValue]);
   const activeConnection = useMemo(
-    () =>
-      resolveActiveConnection(
-        connections,
-        schoolIdFromQuery ?? linkedKindergarten?.id,
-        selectedDate
-      ),
+    () => resolveActiveConnection(connections, schoolIdFromQuery ?? linkedKindergarten?.id, selectedDate),
     [connections, linkedKindergarten?.id, schoolIdFromQuery, selectedDate]
   );
   /** URL schoolId > 선택일 membership > 현재 연결(이력 없을 때) */
-  const schoolId =
-    schoolIdFromQuery ?? activeConnection?.schoolId ?? linkedKindergarten?.id ?? null;
+  const schoolId = schoolIdFromQuery ?? activeConnection?.schoolId ?? linkedKindergarten?.id ?? null;
 
-  /** 해당 학교 전체 연결 이력 — 주간 캘린더 선택/점 범위 */
-  const { minDate: membershipMinDate, maxDate: membershipMaxDate } = useMemo(
-    () => resolveSchoolDateRange(connections, schoolId),
-    [connections, schoolId]
-  );
-
-  /**
-   * URL로 연 과거일(재연결 이전 사이클)이 membershipMin/홈 firstAttendedAt에
-   * 잘려 오늘로 스냅되지 않도록 선택일을 하한에 포함한다.
-   * schoolId가 쿼리에 있으면 홈(현재 유치원) firstAttendedAt은 쓰지 않는다.
-   */
-  const calendarMinDate = useMemo(() => {
-    if (!membershipMinDate) return dateFromQuery ?? undefined;
-    return isBeforeDay(selectedDate, membershipMinDate) ? selectedDate : membershipMinDate;
-  }, [dateFromQuery, membershipMinDate, selectedDate]);
-
-  const calendarMaxDate = useMemo(() => {
-    if (!membershipMaxDate) return undefined;
-    return isAfterDay(selectedDate, membershipMaxDate) ? selectedDate : membershipMaxDate;
-  }, [membershipMaxDate, selectedDate]);
-
-  const calendarFirstAttendedAt = useMemo(() => {
-    if (membershipMinDate) {
-      return isBeforeDay(selectedDate, membershipMinDate) ? selectedDate : membershipMinDate;
-    }
-    if (schoolIdFromQuery) return dateFromQuery ?? selectedDate;
-    return firstAttendedAt ?? undefined;
-  }, [
-    dateFromQuery,
-    firstAttendedAt,
-    membershipMinDate,
-    schoolIdFromQuery,
-    selectedDate,
-  ]);
-
-  const lockSelectedDate = Boolean(dateFromQuery) && !hasUserPickedDate;
-
-  const [visibleCheckInState, setVisibleCheckInState] = useState<VisibleCheckInState>({
-    isReady: false,
-    hasCheckIn: true,
-    isWeeklyView: true,
-    isSelectedDateEnabled: true,
-  });
-
-  const handleVisibleCheckInStateChange = useCallback((state: VisibleCheckInState) => {
-    setVisibleCheckInState((prev) => {
-      if (
-        prev.isReady === state.isReady &&
-        prev.hasCheckIn === state.hasCheckIn &&
-        prev.isWeeklyView === state.isWeeklyView &&
-        prev.isSelectedDateEnabled === state.isSelectedDateEnabled
-      ) {
-        return prev;
-      }
-      return state;
-    });
-  }, []);
-
+  const connection = connections?.find((item) => item.schoolId === schoolId);
+  const currentSchool = linkedKindergarten?.id === schoolId ? linkedKindergarten : null;
+  const schoolName = currentSchool?.name || connection?.name || '유치원';
+  const schoolImage = currentSchool?.imageUrl || connection?.imageUrl;
   const selectedDateKey = formatDateKey(selectedDate);
   const isWaitingForMembership = isConnectionsPending && !schoolIdFromQuery;
-  const showEmptyWeekNoCheckIn =
-    !isQueryPetMissing &&
-    isPetsReady &&
-    !isWaitingForMembership &&
-    visibleCheckInState.isReady &&
-    visibleCheckInState.isWeeklyView &&
-    !visibleCheckInState.hasCheckIn;
-
-  const { checkInAt, checkOutAt, dailyNotice, error: calendarError, isPending } = useGuardianCalendarDay({
+  const {
+    checkInAt,
+    checkOutAt,
+    dailyNotice,
+    error: calendarError,
+    isPending,
+    refetch,
+  } = useGuardianCalendarDay({
     selectedDate,
     petId: petIdFromQuery,
     schoolId,
-    enabled: !showEmptyWeekNoCheckIn && !isQueryPetMissing && Boolean(schoolId),
+    enabled: !isQueryPetMissing && Boolean(schoolId),
   });
   const diaryRecords = useDiaryRecords();
   const { data: diaryDate, isLoading: isDiaryDateLoading } = useGuardianDiaryDateQuery({
@@ -298,14 +165,61 @@ function GuardianDailyNoticeDetailPage() {
   const hasWrittenDiary =
     hasSavedDiaryRecord(diaryRecords, selectedDateKey, selectedPetId) ||
     (Boolean(serverDiaryId) && !isDiaryRemoved(selectedPetId, serverDiaryId));
-  const showDiaryNoteBanner =
-    !isDiaryDateLoading && shouldShowDiaryNoteBanner(Boolean(dailyNotice), hasWrittenDiary);
+  const showDiaryNoteBanner = !isDiaryDateLoading && shouldShowDiaryNoteBanner(Boolean(dailyNotice), hasWrittenDiary);
+  const hasMismatchedRecord =
+    recordIdFromQuery != null &&
+    !isPending &&
+    !calendarError &&
+    dailyNotice?.recordId !== recordIdFromQuery;
+  const isTargetUnavailable =
+    isQueryPetMissing || hasMismatchedRecord || isUnavailableResourceError(calendarError);
 
+  const { mutate: readNotice } = useReadGuardianNotice();
+  const readRequest = useRef<{ recordId: string; phase: 'pending' | 'success' } | null>(null);
+  const queuedOnlineRetry = useRef(false);
+  const [readRetry, setReadRetry] = useState(0);
+  useEffect(() => {
+    const retryRead = () => {
+      const request = readRequest.current;
+      if (request?.phase === 'pending') {
+        queuedOnlineRetry.current = true;
+        return;
+      }
+      if (request?.phase === 'success') return;
+      setReadRetry((current) => current + 1);
+    };
+    window.addEventListener('online', retryRead);
+    return () => window.removeEventListener('online', retryRead);
+  }, []);
+  useEffect(() => {
+    if (hasMismatchedRecord || !dailyNotice?.recordId || !userId || !selectedPetId) return;
+    const recordId = dailyNotice.recordId;
+    const request = readRequest.current;
+    if (request?.recordId === recordId && (request.phase === 'pending' || request.phase === 'success')) return;
+    readRequest.current = { recordId, phase: 'pending' };
+    readNotice(
+      { recordId, userId, petId: selectedPetId },
+      {
+        onSuccess: () => {
+          if (readRequest.current?.recordId !== recordId) return;
+          readRequest.current = { recordId, phase: 'success' };
+          queuedOnlineRetry.current = false;
+        },
+        onError: () => {
+          if (readRequest.current?.recordId !== recordId || readRequest.current.phase !== 'pending') return;
+          readRequest.current = null;
+          if (!queuedOnlineRetry.current) return;
+          queuedOnlineRetry.current = false;
+          setReadRetry((current) => current + 1);
+        },
+      }
+    );
+  }, [dailyNotice?.recordId, hasMismatchedRecord, userId, selectedPetId, readNotice, readRetry]);
   useEffect(() => {
     if (!dailyNotice || isPending) return;
+
     trackNotebookView({ entry_point: 'calendar', connection_context: 'current' });
-  }, [dailyNotice, isPending, selectedDateKey, selectedPetId]);
-  const isTargetUnavailable = isQueryPetMissing || isUnavailableResourceError(calendarError);
+  }, [dailyNotice, isPending, selectedDateKey, selectedPetId, userId, schoolId]);
 
   useEffect(() => {
     if (!isTargetUnavailable) return;
@@ -315,12 +229,11 @@ function GuardianDailyNoticeDetailPage() {
     photos: albumPhotos,
     photoCount: albumPhotoCount,
     hasPhotos: hasAlbumPhotos,
-    isLoading: isAlbumLoading,
     isError: isAlbumError,
   } = useGuardianDailyNoticeDayAlbum({
     schoolId,
     date: selectedDateKey,
-    enabled: !showEmptyWeekNoCheckIn && !isQueryPetMissing && Boolean(schoolId),
+    enabled: !isQueryPetMissing && Boolean(schoolId),
   });
 
   const checkInLabel = checkInAt ? formatNoticeClockTime(checkInAt) : content.emptyTimeLabel;
@@ -331,55 +244,14 @@ function GuardianDailyNoticeDetailPage() {
       ? formatNoticeUpdatedAt(updatedAtDate, content.updatedAtSuffix)
       : null;
 
-  const stoolBody = dailyNotice?.poopMemo || null;
-  const snackBody = dailyNotice?.snack || null;
-  const noticeBody = dailyNotice?.body || null;
-  const showCondition = Boolean(dailyNotice?.conditionLabel);
-  const showNoticeSection = Boolean(noticeBody);
-  const showSnackSection = Boolean(snackBody);
-  const showStoolSection =
-    Boolean(stoolBody) ||
-    (Boolean(dailyNotice?.stoolLabel) && isStoolStatus(dailyNotice?.poop));
-  const hasNoticeContentSections = showNoticeSection || showSnackSection || showStoolSection;
-
-  const hasAttendanceTime = Boolean(checkInAt || checkOutAt);
-  /**
-   * 등원일 스냅 전까지는 조회 날짜가 확정되지 않는다.
-   * 확정 전에 렌더하면 알림장 미작성 블록이 스쳐 지나간다.
-   */
-  const isContentLoading =
-    isTargetUnavailable ||
-    !isPetsReady ||
-    isWaitingForMembership ||
-    !visibleCheckInState.isReady ||
-    (!lockSelectedDate && !visibleCheckInState.isSelectedDateEnabled) ||
-    isPending;
-  const hasExistingNoticeContent = Boolean(checkInAt || checkOutAt || dailyNotice);
-  const isCalendarSelectionPending =
-    !visibleCheckInState.isReady ||
-    (!lockSelectedDate && !visibleCheckInState.isSelectedDateEnabled);
-  const isInitialContentLoading =
-    !isPetsReady ||
-    isWaitingForMembership ||
-    (isPending && !hasExistingNoticeContent) ||
-    (isCalendarSelectionPending && !hasExistingNoticeContent);
-  const contentLoadingDelayMs = isInitialContentLoading ? 0 : REFRESH_LOADING_DELAY_MS;
-  const showWritingInProgress = !isAlbumLoading && hasAttendanceTime && !dailyNotice;
-  const hasAlbumSection = !showEmptyWeekNoCheckIn && (hasAlbumPhotos || isAlbumError);
-
-  const handleAlbumListClick = () => {
-    // 스택에 상세를 남기고 리스트 push — 뒤로가기 시 해당 알림장 상세로 복귀
-    push({
-      pathname: route.kindergarten.notice.list.root,
-      query: {
-        from: 'notice',
-        date: selectedDateKey,
-        month: selectedDateKey.slice(0, 7),
-        ...(schoolId ? { schoolId } : {}),
-      },
-    });
-  };
-
+  const isLoading =
+    isTargetUnavailable || !isPetsReady || isWaitingForMembership || (!schoolId ? !isHomeReady : isPending);
+  const showWritingInProgress = Boolean(checkInAt || checkOutAt) && !dailyNotice;
+  const chips = [
+    ['컨디션', dailyNotice?.conditionLabel],
+    ['간식', dailyNotice?.snack],
+    ['배변', [dailyNotice?.stoolLabel, dailyNotice?.poopMemo].filter(Boolean).join(' · ')],
+  ].filter(([, value]) => value);
   const handleAlbumViewClick = () => {
     // 해당 일자 앨범 모아보기(그리드)
     push({
@@ -404,247 +276,106 @@ function GuardianDailyNoticeDetailPage() {
     });
   };
 
-  if (isTargetUnavailable) {
-    return (
-      <div
-        className='flex h-dvh flex-col'
-        style={{
-          marginTop: `calc(-1 * ${SAFE_AREA_INSET_TOP})`,
-          paddingTop: SAFE_AREA_INSET_TOP,
-          background:
-            'linear-gradient(180deg, var(--color-primitive-orange-400) 0%, var(--color-primitive-orange-500) 42.54%)',
-        }}
-      >
-        <div className='relative z-20 shrink-0 pb-5'>
-          <Header variant='transparent' className='border-none'>
-            <Header.LeftSection>
-              <Header.BackButton className='text-text-primary-inverse' />
-            </Header.LeftSection>
-            <Header.Title className='text-text-primary-inverse'>{content.pageTitle}</Header.Title>
-          </Header>
-        </div>
-        <div className='bg-bg-0 relative min-h-0 flex-1 overflow-hidden rounded-t-[24px]'>
-          <DelayedLoadingSpinner isLoading layout='content' />
+  const body = (
+    <div className='flex flex-col gap-5 px-4 py-5'>
+      <div className='flex items-center gap-3'>
+        <DogProfileAvatar
+          name={schoolName}
+          imageUrl={schoolImage || undefined}
+          className='size-[52px] shrink-0'
+          pawClassName='text-fill-secondary-300'
+        />
+        <div className='flex min-w-0 flex-col gap-0.5'>
+          <h1 className='h3-semibold text-text-primary break-keep'>{schoolName}</h1>
+          <p className='caption1-regular text-text-tertiary'>
+            {checkInLabel} 등원{checkOutLabel && ' · ' + checkOutLabel + ' 하원'}
+          </p>
         </div>
       </div>
-    );
-  }
+      {dailyNotice ? (
+        <section className='flex flex-col gap-2'>
+          {chips.length > 0 && (
+            <div className='flex flex-wrap gap-2'>
+              {chips.map(([label, value]) => (
+                <span
+                  key={label}
+                  className='border-line-200 radius-r2 caption1-semibold text-text-secondary flex max-w-full items-start gap-1 border px-2 py-0.5'
+                >
+                  <span className='text-text-caption shrink-0'>{label}</span>
+                  <span className='[overflow-wrap:anywhere] whitespace-pre-wrap'>{value}</span>
+                </span>
+              ))}
+            </div>
+          )}
+          {dailyNotice.body && (
+            <p className='bg-bg-100 radius-r2 body2-regular text-text-primary p-4 [overflow-wrap:anywhere] whitespace-pre-wrap'>
+              {dailyNotice.body}
+            </p>
+          )}
+          {updatedAtLabel && <p className='caption1-regular text-text-tertiary text-right'>{updatedAtLabel}</p>}
+        </section>
+      ) : (
+        <div className='bg-bg-50 radius-r5 flex min-h-48 flex-col items-center justify-center gap-1 text-center'>
+          <p className='body1-medium text-text-secondary'>
+            {showWritingInProgress ? content.writingInProgressTitle : content.emptyNoticeMessage}
+          </p>
+          {showWritingInProgress && (
+            <p className='body2-regular text-text-tertiary'>{content.writingInProgressDescription}</p>
+          )}
+        </div>
+      )}
+      {(hasAlbumPhotos || isAlbumError) && (
+        <div className='pt-3'>
+          <GuardianDailyNoticeAlbumSection
+            photos={albumPhotos}
+            photoCount={albumPhotoCount}
+            hasError={isAlbumError}
+            onAlbumClick={handleAlbumViewClick}
+            onPhotoClick={handleAlbumPhotoClick}
+          />
+        </div>
+      )}
+      {showDiaryNoteBanner && (
+        <DiaryOnboardingNoteBanner
+          dogName={selectedDogName}
+          petId={selectedPetId}
+          onWrite={() => push(buildDiaryWriteTarget({ date: selectedDate, schoolId, fromNotice: true }))}
+        />
+      )}
+    </div>
+  );
 
   return (
     <div
-      className='flex h-dvh flex-col'
-      style={{
-        marginTop: `calc(-1 * ${SAFE_AREA_INSET_TOP})`,
-        paddingTop: SAFE_AREA_INSET_TOP,
-        background:
-          'linear-gradient(180deg, var(--color-primitive-orange-400) 0%, var(--color-primitive-orange-500) 42.54%)',
-      }}
+      className='bg-bg-0 flex h-dvh flex-col pb-(--safe-area-inset-bottom,0px)'
+      style={{ marginTop: 'calc(-1 * ' + SAFE_AREA_INSET_TOP + ')', paddingTop: SAFE_AREA_INSET_TOP }}
     >
-      <div className='relative z-20 shrink-0 pb-5'>
-        <Header variant='transparent' className='border-none'>
-          <Header.LeftSection>
-            <Header.BackButton className='text-text-primary-inverse' />
-          </Header.LeftSection>
-          <Header.Title className='text-text-primary-inverse'>{content.pageTitle}</Header.Title>
-          <Header.RightSection>
-            <button
-              type='button'
-              className='inline-flex size-6 items-center justify-center'
-              aria-label={content.albumListAriaLabel}
-              onClick={handleAlbumListClick}
-            >
-              <Icon icon='List' className='text-text-primary-inverse size-6' />
-            </button>
-          </Header.RightSection>
-        </Header>
-
-        <GuardianDailyNoticeSpring />
-      </div>
-
-      <div className='bg-bg-0 relative min-h-0 flex-1 overflow-y-auto pt-5'>
-        <div className='flex min-h-full flex-col'>
-          <GuardianKindergartenDateCalendar
-            selectedDate={selectedDate}
-            onSelectDate={handleSelectDate}
-            petId={petIdFromQuery}
-            schoolId={schoolId}
-            minDate={calendarMinDate}
-            maxDate={calendarMaxDate}
-            firstAttendedAt={calendarFirstAttendedAt}
-            onlyCheckInDatesSelectable
-            lockSelectedDate={lockSelectedDate}
-            onVisibleCheckInStateChange={handleVisibleCheckInStateChange}
-          />
-
-          <div className='flex min-h-0 flex-1 flex-col gap-5 px-4 pb-[calc(5rem+var(--safe-area-inset-bottom,0px))]'>
-            {showEmptyWeekNoCheckIn ? (
-              <div className='bg-bg-50 radius-r5 flex min-h-[282px] flex-1 items-center justify-center'>
-                <div className='flex w-full flex-col items-center gap-1'>
-                  <p className='body1-medium text-text-secondary text-center'>
-                    {content.emptyWeekNoCheckInTitle}
-                  </p>
-                  <p className='body2-regular text-text-tertiary text-center'>
-                    {content.emptyWeekNoCheckInDescription}
-                  </p>
-                </div>
-              </div>
-            ) : isContentLoading ? (
-              /* --:--·미작성 블록이 먼저 스치지 않도록 날짜·응답 확정까지 로딩 */
-              <DelayedLoadingSpinner
-                isLoading={isContentLoading}
-                delayMs={contentLoadingDelayMs}
-                layout='content'
-                className='min-h-[282px]'
-              />
-            ) : (
-              <>
-                {showDiaryNoteBanner ? (
-                  <DiaryOnboardingNoteBanner
-                    dogName={selectedDogName}
-                    petId={selectedPetId}
-                    onWrite={() =>
-                      push(
-                        buildDiaryWriteTarget({
-                          date: selectedDate,
-                          schoolId,
-                          fromNotice: true,
-                        })
-                      )
-                    }
-                  />
-                ) : null}
-                <div className='flex w-full shrink-0 items-start justify-between'>
-                  <div className='flex items-center gap-3'>
-                    <div className='flex flex-col gap-0.5'>
-                      <p className='label-medium text-text-secondary'>{content.checkInLabel}</p>
-                      <p className='h3-semibold text-text-primary'>{checkInLabel}</p>
-                    </div>
-                    {checkOutLabel ? (
-                      <div className='flex w-11 flex-col gap-0.5'>
-                        <p className='label-medium text-text-secondary'>{content.checkOutLabel}</p>
-                        <p className='h3-semibold text-text-primary'>{checkOutLabel}</p>
-                      </div>
-                    ) : null}
-                  </div>
-                  {updatedAtLabel ? (
-                    <p className='caption1-regular text-text-secondary text-right'>
-                      {updatedAtLabel}
-                    </p>
-                  ) : null}
-                </div>
-
-                {showWritingInProgress ? (
-                  <div className='flex min-h-0 flex-1 flex-col gap-5'>
-                    <div className='bg-bg-50 radius-r5 flex min-h-[282px] flex-1 items-center justify-center'>
-                      <div className='flex w-full flex-col items-center gap-1'>
-                        <p className='body1-medium text-text-secondary text-center'>
-                          {content.writingInProgressTitle}
-                        </p>
-                        <p className='body2-regular text-text-tertiary text-center'>
-                          {content.writingInProgressDescription}
-                        </p>
-                      </div>
-                    </div>
-
-                    {hasAlbumSection ? (
-                      <div className='shrink-0'>
-                        <GuardianDailyNoticeAlbumSection
-                          photos={albumPhotos}
-                          photoCount={albumPhotoCount}
-                          hasError={isAlbumError}
-                          onAlbumClick={handleAlbumViewClick}
-                          onPhotoClick={handleAlbumPhotoClick}
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-                ) : (
-                  <>
-                    {dailyNotice ? (
-                      <>
-                        {showCondition ? (
-                          <div className='bg-fill-primary-50 inline-flex w-fit items-center rounded-full px-3.5 py-2'>
-                            <span className='label-semibold text-text-accent'>
-                              {dailyNotice.conditionLabel}
-                            </span>
-                          </div>
-                        ) : null}
-
-                        {hasNoticeContentSections ? (
-                          <div className='flex w-full flex-col gap-5'>
-                            {showNoticeSection ? (
-                              <GuardianDailyNoticeSection
-                                iconSrc={content.noticeIconSrc}
-                                title={content.noticeSectionTitle}
-                              >
-                                <p className='body1-regular text-text-primary whitespace-pre-wrap'>
-                                  {noticeBody}
-                                </p>
-                              </GuardianDailyNoticeSection>
-                            ) : null}
-
-                            {showNoticeSection && (showSnackSection || showStoolSection) ? (
-                              <div className='bg-line-200 h-px w-full' />
-                            ) : null}
-
-                            {showSnackSection ? (
-                              <GuardianDailyNoticeSection
-                                iconSrc={content.snackIconSrc}
-                                title={content.snackSectionTitle}
-                              >
-                                <p className='body1-regular text-text-primary whitespace-pre-wrap'>
-                                  {snackBody}
-                                </p>
-                              </GuardianDailyNoticeSection>
-                            ) : null}
-
-                            {showSnackSection && showStoolSection ? (
-                              <div className='bg-line-200 h-px w-full' />
-                            ) : null}
-
-                            {showStoolSection ? (
-                              <GuardianDailyNoticeSection
-                                iconSrc={content.stoolIconSrc}
-                                title={content.stoolSectionTitle}
-                              >
-                                {dailyNotice.stoolLabel && isStoolStatus(dailyNotice.poop) ? (
-                                  <GuardianDailyNoticeStoolBadge
-                                    status={dailyNotice.poop}
-                                    label={dailyNotice.stoolLabel}
-                                  />
-                                ) : null}
-                                {stoolBody ? (
-                                  <p className='body1-regular text-text-primary whitespace-pre-wrap'>
-                                    {stoolBody}
-                                  </p>
-                                ) : null}
-                              </GuardianDailyNoticeSection>
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </>
-                    ) : (
-                      <p className='body1-medium text-text-tertiary'>
-                        {content.emptyNoticeMessage}
-                      </p>
-                    )}
-
-                    {hasAlbumSection ? (
-                      <GuardianDailyNoticeAlbumSection
-                        photos={albumPhotos}
-                        photoCount={albumPhotoCount}
-                        hasError={isAlbumError}
-                        onAlbumClick={handleAlbumViewClick}
-                        onPhotoClick={handleAlbumPhotoClick}
-                      />
-                    ) : null}
-                  </>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-      </div>
+      <Header className='shrink-0'>
+        <Header.LeftSection>
+          <Header.BackButton />
+        </Header.LeftSection>
+        <Header.Title>
+          {selectedDate.getMonth() + 1}월 {selectedDate.getDate()}일 알림장
+        </Header.Title>
+      </Header>
+      {isLoading ? (
+        <DelayedLoadingSpinner isLoading layout='content' />
+      ) : calendarError ? (
+        <button type='button' className='m-auto' onClick={() => void refetch()}>
+          알림장 다시 불러오기
+        </button>
+      ) : dailyNotice?.recordId && userId ? (
+        <GuardianNoticeComments
+          commentId={searchParams.get('commentId')}
+          key={dailyNotice.recordId}
+          userId={userId}
+          recordId={dailyNotice.recordId}
+        >
+          {body}
+        </GuardianNoticeComments>
+      ) : (
+        <div className='min-h-0 flex-1 overflow-y-auto'>{body}</div>
+      )}
     </div>
   );
 }

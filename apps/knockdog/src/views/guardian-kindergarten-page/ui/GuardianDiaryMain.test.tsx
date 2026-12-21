@@ -3,7 +3,11 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const openMonthPicker = vi.fn();
-const dateQuery = vi.hoisted(() => vi.fn(() => ({ data: undefined as { remainingGenerations?: number; blockedReason?: string | null; diary?: null } | undefined })));
+const dateQuery = vi.hoisted(() =>
+  vi.fn(() => ({
+    data: undefined as { remainingGenerations?: number; blockedReason?: string | null; diary?: null } | undefined,
+  }))
+);
 
 vi.mock('overlay-kit', () => ({
   overlay: { open: (...args: unknown[]) => openMonthPicker(...args) },
@@ -11,6 +15,7 @@ vi.mock('overlay-kit', () => ({
 
 vi.mock('@entities/guardian-diary', () => ({
   useGuardianDiaryDateQuery: () => dateQuery(),
+  useGuardianDiarySummaryQuery: () => ({}),
   useGuardianDiaryMonthQuery: () => ({ data: undefined }),
 }));
 

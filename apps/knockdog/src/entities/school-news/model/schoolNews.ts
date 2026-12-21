@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { resolvePublicImageSrc } from '@shared/lib/utils/resolvePublicImageSrc';
 
 interface SchoolNewsImageDto {
@@ -83,7 +85,10 @@ function toCount(value: number | null | undefined) {
 }
 
 function toImageUrl(value: string | null | undefined) {
-  const resolved = resolvePublicImageSrc(value?.trim());
+  const imageUrl = value?.trim();
+  if (imageUrl?.startsWith('/images/owner-tour/')) return imageUrl;
+
+  const resolved = resolvePublicImageSrc(imageUrl);
   return resolved || null;
 }
 
@@ -219,19 +224,22 @@ interface SchoolNewsCreatedDto {
   id?: number | null;
 }
 
-interface SchoolNewsReaderDto {
-  guardianId?: number | null;
-  guardianName?: string | null;
-  petSummary?: string | null;
-  readAt?: string | number[] | null;
-  connected?: boolean | null;
-}
+const schoolNewsReaderSchema = z.object({
+  guardianId: z.number().nullish(),
+  guardianName: z.string().nullish(),
+  petSummary: z.string().nullish(),
+  readAt: z.union([z.string(), z.array(z.number())]).nullish(),
+  connected: z.boolean().nullish(),
+  reminded: z.boolean().nullish(),
+});
 
-interface SchoolNewsReadersDto {
-  totalGuardianCount?: number | null;
-  readCount?: number | null;
-  readers?: SchoolNewsReaderDto[] | null;
-}
+const schoolNewsReadersSchema = z.object({
+  totalGuardianCount: z.number().nullish(),
+  readCount: z.number().nullish(),
+  readers: z.array(schoolNewsReaderSchema).nullish(),
+});
+
+type SchoolNewsReadersDto = z.infer<typeof schoolNewsReadersSchema>;
 
 interface SchoolNewsReader {
   guardianId: string;
@@ -239,6 +247,7 @@ interface SchoolNewsReader {
   petSummary: string;
   readAt: string | null;
   connected: boolean;
+  reminded: boolean;
 }
 
 interface SchoolNewsReaders {
@@ -258,6 +267,7 @@ function toSchoolNewsReaders(dto: SchoolNewsReadersDto | null | undefined): Scho
         petSummary: reader.petSummary?.trim() ?? '',
         readAt: toPublishedAt(reader.readAt),
         connected: reader.connected !== false,
+        reminded: reader.reminded === true,
       },
     ];
   });
@@ -278,6 +288,7 @@ interface SchoolNewsDraftImageDto {
   id?: number | null;
   imageId?: number | null;
   imageUrl?: string | null;
+  displayOrder?: number | null;
   tempKey?: string | null;
   originalFilename?: string | null;
 }
@@ -303,20 +314,22 @@ interface SchoolNewsDraft {
 function toSchoolNewsDraft(dto: SchoolNewsDraftDto | null | undefined): SchoolNewsDraft | null {
   if (!dto) return null;
 
-  const images = (dto.images ?? []).flatMap((image) => {
-    const imageId = toNewsImageId(image.imageId ?? image.id);
-    const url = toImageUrl(image.imageUrl) ?? toImageUrl(image.tempKey);
-    if (!url) return [];
+  const images = [...(dto.images ?? [])]
+    .sort((left, right) => toDisplayOrder(left.displayOrder) - toDisplayOrder(right.displayOrder))
+    .flatMap((image) => {
+      const imageId = toNewsImageId(image.imageId ?? image.id);
+      const url = toImageUrl(image.imageUrl) ?? toImageUrl(image.tempKey);
+      if (!url) return [];
 
-    return [
-      {
-        imageId,
-        tempKey: imageId == null ? image.tempKey?.trim() || null : null,
-        originalFilename: image.originalFilename?.trim() || 'image.jpg',
-        url,
-      },
-    ];
-  });
+      return [
+        {
+          imageId,
+          tempKey: imageId == null ? image.tempKey?.trim() || null : null,
+          originalFilename: image.originalFilename?.trim() || 'image.jpg',
+          url,
+        },
+      ];
+    });
 
   return {
     title: dto.title ?? '',
@@ -332,6 +345,7 @@ export {
   parseSchoolId,
   SCHOOL_NEWS_MAX_PAGES,
   SCHOOL_NEWS_PAGE_SIZE,
+  schoolNewsReadersSchema,
   toCreatedNewsId,
   toSchoolNewsDraft,
   toSchoolNewsItem,

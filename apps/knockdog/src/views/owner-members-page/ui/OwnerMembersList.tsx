@@ -93,6 +93,7 @@ function OwnerMembersList({ members, emptyStateType, isLoading, isError, isRetry
           key={member.id}
           role='button'
           tabIndex={0}
+          data-demo-allowed
           className='cursor-pointer'
           name={member.dogName}
           guardian={member.guardianLine}

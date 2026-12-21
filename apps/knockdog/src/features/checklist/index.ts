@@ -4,4 +4,5 @@ export { useChecklistMutate, useDeleteChecklistMutation } from './api/useCheckli
 
 // ui
 export { CheckListSection } from './ui/ChecklistSection';
+export { ChecklistBanner } from './ui/ChecklistBanner';
 export { ChecklistEditor } from './ui/ChecklistEditor';

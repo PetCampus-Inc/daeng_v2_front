@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import { KindergartenNearCard, useKindergartenNearQuery } from '@features/kindergarten-near';
+import { useConfirmBookmarkRemoval } from '@features/memo';
 import { useCurrentLocation } from '@shared/lib/geolocation';
 
 interface KindergartenNearSectionProps {
@@ -12,6 +13,7 @@ interface KindergartenNearSectionProps {
 const KindergartenNearSection = ({ kindergartenId }: KindergartenNearSectionProps) => {
   const params = useParams<{ id: string }>();
   const id = kindergartenId ?? params?.id;
+  const { confirmRemoval } = useConfirmBookmarkRemoval();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const dragStateRef = useRef<{ pointerId: number; startX: number; startScrollLeft: number; hasDragged: boolean } | null>(null);
   const suppressClickRef = useRef(false);
@@ -91,7 +93,7 @@ const KindergartenNearSection = ({ kindergartenId }: KindergartenNearSectionProp
         }}
       >
         {nearKindergartens.map((dogSchool) => (
-          <KindergartenNearCard key={dogSchool.id} {...dogSchool} />
+          <KindergartenNearCard key={dogSchool.id} {...dogSchool} confirmRemoveBookmark={confirmRemoval} />
         ))}
       </div>
     </div>

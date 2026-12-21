@@ -22,6 +22,7 @@ import { DrawerDirection, SnapPoint } from './types';
 import { useControllableState } from './use-controllable-state';
 import { useScaleBackground } from './use-scale-background';
 import { usePositionFixed } from './use-position-fixed';
+import { useKeyboardViewport } from './use-keyboard-viewport';
 import { isIOS, isMobileFirefox } from './browser';
 
 export interface WithFadeFromProps {
@@ -114,9 +115,9 @@ export type DialogProps = {
    */
   disablePreventScroll?: boolean;
   /**
-   * When `true` Vaul will reposition inputs rather than scroll then into view if the keyboard is in the way.
-   * Setting it to `false` will fall back to the default browser behavior.
-   * @default true when {@link snapPoints} is defined
+   * When `true` Vaul adapts the drawer to the keyboard while its input is focused.
+   * Setting it to `false` leaves keyboard positioning to the browser or caller.
+   * @default true
    */
   repositionInputs?: boolean;
   /**
@@ -262,6 +263,10 @@ export function Root({
     isDragging: isDragActive,
     shouldAnimate: shouldAnimate.current,
   });
+  const isKeyboardViewportManaged =
+    repositionInputs && direction === 'bottom' && !fixed && !snapPoints?.length && !container;
+  useKeyboardViewport({ isEnabled: isOpen && isKeyboardViewportManaged, drawerRef, overlayRef, keyboardIsOpen });
+
   usePreventScroll({
     isDisabled:
       !isOpen || isDragging || !modal || justReleased || !hasBeenOpened || !repositionInputs || !disablePreventScroll,
@@ -282,6 +287,7 @@ export function Root({
 
   function onPress(event: React.PointerEvent<HTMLDivElement>) {
     if (!dismissible && !snapPoints) return;
+    if (isKeyboardViewportManaged && drawerRef.current?.hasAttribute('data-vaul-keyboard-open')) return;
     if (drawerRef.current && !drawerRef.current.contains(event.target as Node)) return;
 
     const target = event.target as HTMLElement;
@@ -512,7 +518,7 @@ export function Root({
 
   React.useEffect(() => {
     function onVisualViewportChange() {
-      if (!drawerRef.current || !repositionInputs) return;
+      if (!drawerRef.current || !repositionInputs || isKeyboardViewportManaged) return;
 
       const focusedElement = document.activeElement as HTMLElement;
       // Only react to keyboard/viewport changes when the focused input is inside the drawer.
@@ -582,7 +588,7 @@ export function Root({
 
     window.visualViewport?.addEventListener('resize', onVisualViewportChange);
     return () => window.visualViewport?.removeEventListener('resize', onVisualViewportChange);
-  }, [activeSnapPointIndex, snapPoints, snapPointsOffset]);
+  }, [activeSnapPointIndex, snapPoints, snapPointsOffset, repositionInputs, isKeyboardViewportManaged]);
 
   function closeDrawer(fromWithin?: boolean) {
     cancelDrag();

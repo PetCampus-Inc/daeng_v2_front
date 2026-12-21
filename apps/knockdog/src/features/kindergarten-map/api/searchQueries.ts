@@ -1,7 +1,7 @@
 // FIXME: entities로 이동!
 
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
-import { DEFAULT_DISTANCE } from '../config/map';
+import { DEFAULT_DISTANCE, DEFAULT_MAP_CENTER } from '../config/map';
 import type { SearchState } from '../lib/searchMachine';
 import { boundsSnapshotToBounds } from '../lib/bounds';
 import {
@@ -18,6 +18,7 @@ import { isValidBoundsSnapshot } from '@entities/kindergarten/lib/is';
 
 interface SearchListQueryParams {
   state: SearchState;
+  region?: string;
   rank?: SortType;
   bookmarks?: BookmarkItem[];
   memos?: MemoItem[];
@@ -25,7 +26,26 @@ interface SearchListQueryParams {
 
 interface AggregationQueryParams {
   state: SearchState;
+  region?: string;
 }
+
+const getSearchReference = ({ scope, refPoint, searchBounds, searchCenter }: SearchState) => {
+  if (refPoint) return refPoint;
+  if (scope === 'global') return searchCenter ?? DEFAULT_MAP_CENTER;
+  if (scope !== 'bounds' || !searchBounds) return null;
+
+  return {
+    lat: (searchBounds.swLat + searchBounds.neLat) / 2,
+    lng: (searchBounds.swLng + searchBounds.neLng) / 2,
+  };
+};
+
+export const getSearchCriteria = (state: SearchState, region?: string) => ({
+  refPoint: getSearchReference(state),
+  query: state.query,
+  region: state.query ? region : undefined,
+  ...buildScopeParams(state),
+});
 
 export const searchQueries = {
   keys: {
@@ -37,8 +57,9 @@ export const searchQueries = {
         params.state.scope,
         params.state.searchedLevel,
         params.state.query,
+        params.region,
         params.state.filters,
-        serializeCoords(params.state.refPoint),
+        serializeCoords(getSearchReference(params.state)),
         serializeBoundSnapshot(params.state.searchBounds),
         params.rank,
       ] as const,
@@ -49,8 +70,9 @@ export const searchQueries = {
         params.state.scope,
         params.state.searchedLevel,
         params.state.query,
+        params.region,
         params.state.filters,
-        serializeCoords(params.state.refPoint),
+        serializeCoords(getSearchReference(params.state)),
         serializeBoundSnapshot(params.state.searchBounds),
       ] as const,
   },
@@ -61,17 +83,16 @@ export const searchQueries = {
       queryKey: [...searchQueries.keys.searchList(params)],
       queryFn: ({ pageParam = 1 }) =>
         getKindergartenSearchList({
+          ...getSearchCriteria(params.state, params.region),
           page: pageParam,
           size: 30,
-          refPoint: params.state.refPoint!,
+          refPoint: getSearchReference(params.state)!,
           zoomLevel: params.state.zoom,
           filters: params.state.filters.length > 0 ? params.state.filters : undefined,
-          query: params.state.query || undefined,
           rank: params.rank,
-          ...buildScopeParams(params.state),
         }),
       enabled:
-        isValidCoord(params.state.refPoint) &&
+        isValidCoord(getSearchReference(params.state)) &&
         Number.isFinite(params.state.zoom) &&
         params.state.zoom > 0 &&
         (params.state.scope === 'bounds' ? isValidBoundsSnapshot(params.state.searchBounds) : true),
@@ -97,14 +118,13 @@ export const searchQueries = {
       queryKey: [...searchQueries.keys.aggregation(params)],
       queryFn: () =>
         getKindergartenAggregation({
-          refPoint: params.state.refPoint!,
+          ...getSearchCriteria(params.state, params.region),
+          refPoint: getSearchReference(params.state)!,
           zoomLevel: params.state.zoom,
           filters: params.state.filters.length > 0 ? params.state.filters : undefined,
-          query: params.state.query || undefined,
-          ...buildScopeParams(params.state),
         }),
       enabled:
-        isValidCoord(params.state.refPoint) &&
+        isValidCoord(getSearchReference(params.state)) &&
         Number.isFinite(params.state.zoom) &&
         params.state.zoom > 0 &&
         (params.state.scope === 'bounds' ? isValidBoundsSnapshot(params.state.searchBounds) : true),

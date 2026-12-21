@@ -18,8 +18,14 @@ const TOKEN_ERROR_CODE = {
   TOKEN_VERIFICATION_FAILED: 'TOKEN_VERIFICATION_FAILED',
   /** 리프레시 토큰 만료 */
   EXPIRED_REFRESH_TOKEN: 'EXPIRED_REFRESH_TOKEN',
+  /** 리프레시 토큰 쿠키 누락 */
+  REFRESH_TOKEN_MISSING: 'REFRESH_TOKEN_MISSING',
   /** 인증되지 않은 요청 */
   UNAUTHORIZED_REQUEST: 'UNAUTHORIZED_REQUEST',
 } as const;
 
-export { LOGIN_ERROR_CODE, TOKEN_ERROR_CODE };
+const isMissingTokenError = (status: number, code: string) =>
+  (status === 400 || status === 401) &&
+  (code === TOKEN_ERROR_CODE.TOKEN_MISSING || code === TOKEN_ERROR_CODE.REFRESH_TOKEN_MISSING);
+
+export { LOGIN_ERROR_CODE, TOKEN_ERROR_CODE, isMissingTokenError };

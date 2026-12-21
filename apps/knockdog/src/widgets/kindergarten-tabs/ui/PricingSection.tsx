@@ -1,7 +1,6 @@
 import { useParams } from 'next/navigation';
-import { Icon } from '@knockdog/ui';
-import { ProductTypeSection, PriceImageSlider, usePricingQuery } from '@features/pricing';
-import { useCallPhone } from '@shared/lib/device';
+import { ProductTypeSection, ServicePriceSection, PriceImageSlider, usePricingQuery } from '@features/pricing';
+import { formatInfoUpdatedDate } from '@entities/kindergarten';
 import { useStackNavigation } from '@shared/lib/bridge';
 
 interface PricingSectionProps {
@@ -15,66 +14,36 @@ function PricingSection({ kindergartenId }: PricingSectionProps) {
 
   if (!id) throw new Error('Company ID is required for pricing section');
 
-  const callPhone = useCallPhone();
+  const { data: pricing, isLoading } = usePricingQuery(id);
 
-  const { data: pricing } = usePricingQuery(id);
+  // 불러오는 중에 '등록된 정보가 없어요'가 잠깐 보이지 않도록 응답이 올 때까지 비워 둔다
+  if (isLoading) return null;
 
   return (
-    <div className='mt-8 mb-12 flex flex-col gap-12 px-4'>
-      {/* 상품유형 */}
+    <div className='gap-x8 px-x4 pt-x6 pb-x8 flex flex-col'>
+      {/* 상품 유형 — 3종 고정, 없으면 빈 상태 */}
       <ProductTypeSection productType={pricing?.productType ?? []} />
-
-      {/* 서비스 및 이용요금 */}
-      <div>
-        <div className='mb-1'>
-          <span className='body1-extrabold'>서비스 및 이용요금</span>
-        </div>
-        <div className='flex flex-col gap-5'>
-          <div className='flex items-center justify-between gap-x2'>
-            <span className='body2-regular text-text-tertiary'>자세한 내용은 업체로 문의 바랍니다.</span>
-            <button
-              onClick={() => callPhone(pricing?.phoneNumber ?? '')}
-              className='body2-bold text-text-accent flex h-x5 w-[73px] shrink-0 items-center gap-x1'
-            >
-              <Icon icon='Call' className='text-fill-primary-500 size-x5 shrink-0' />
-              전화하기
-            </button>
-          </div>
-
-          {pricing?.productCategories.map((category) => (
-            <div key={category.productName}>
-              <span className='body1-bold mb-3 inline-block'>{category.productName}</span>
-
-              <div className='bg-primitive-neutral-50 flex flex-col gap-3 rounded-lg p-4'>
-                {category.products.map((product, index) => (
-                  <div className='grid grid-cols-3' key={`${product.name}-${index}`}>
-                    <span className='body2-semibold text-left'>{product.name || product.weightSection}</span>
-                    <span className='body2-regular text-center'>{product.count}</span>
-                    <span className='body2-regular text-right'>{product.price}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* 가격표 */}
+      {/* 서비스 및 이용요금 — 서비스마다 표 1개, 없으면 빈 상태 */}
+      <ServicePriceSection productCategories={pricing?.productCategories ?? []} />
+      {/* 가격표 이미지 — 없으면 섹션 숨김 */}
       <PriceImageSlider images={pricing?.priceImages ?? []} />
       {/* 최종 정보 업데이트 */}
-      <div className='flex items-center justify-between py-4'>
-        <div className='flex flex-col'>
-          <span className='body1-bold'>최종 정보 업데이트</span>
-          <span className='body2-regular text-text-tertiary'>{pricing?.lastUpdatedAt}</span>
+      <div className='flex items-center justify-between'>
+        <div className='gap-x0_5 flex flex-col'>
+          <span className='body2-semibold text-text-primary'>최종 정보 업데이트</span>
+          {pricing?.lastUpdatedAt && (
+            <span className='caption1-regular text-fill-secondary-500'>
+              {formatInfoUpdatedDate(pricing.lastUpdatedAt)}
+            </span>
+          )}
         </div>
-        <div>
-          <button
-            onClick={() => push({ pathname: `/kindergarten/${id}/report-info-update` })}
-            className='body2-bold text-text-accent mx-auto flex h-x5 w-[104px] items-center justify-center text-center underline'
-          >
-            정보와 달라요
-          </button>
-        </div>
+        <button
+          type='button'
+          onClick={() => push({ pathname: `/kindergarten/${id}/report-info-update` })}
+          className='label-medium text-text-accent'
+        >
+          정보 수정 제보하기
+        </button>
       </div>
     </div>
   );

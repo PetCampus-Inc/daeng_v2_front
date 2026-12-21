@@ -7,6 +7,9 @@ import { formatOwnerKindergartenNewsDetailPublishedAt } from '@views/owner-kinde
 import { useOwnerHomeQuery } from '@entities/owner-home';
 import { useSchoolNewsSearchSource } from '@entities/school-news';
 import { useUserStore } from '@entities/user';
+import { useDebounced } from '@shared/lib/react';
+
+const SEARCH_DEBOUNCE_MS = 300;
 
 interface OwnerKindergartenNewsSearchResultView {
   id: string;
@@ -23,13 +26,16 @@ interface OwnerKindergartenNewsSearchResultView {
  */
 function useOwnerKindergartenNewsSearch(query: string) {
   const trimmedQuery = query.trim();
+  const debouncedQuery = useDebounced(trimmedQuery, SEARCH_DEBOUNCE_MS);
+  const isDebouncing = trimmedQuery !== debouncedQuery;
   const userId = useUserStore((state) => state.user?.userId);
   const { data: ownerHome, isPending: isHomePending } = useOwnerHomeQuery({ userId });
   const schoolId = ownerHome?.school.schoolId ?? null;
-  const { items, isSearching } = useSchoolNewsSearchSource(schoolId, trimmedQuery);
+  const searchQuery = useSchoolNewsSearchSource(schoolId, isDebouncing ? '' : debouncedQuery);
+  const { items, isSearching } = searchQuery;
 
   const results = useMemo((): OwnerKindergartenNewsSearchResultView[] => {
-    if (!trimmedQuery) return [];
+    if (!trimmedQuery || isDebouncing) return [];
 
     return items.map((item) => ({
       id: item.id,
@@ -38,14 +44,19 @@ function useOwnerKindergartenNewsSearch(query: string) {
       publishedAtLabel: formatOwnerKindergartenNewsDetailPublishedAt(new Date(item.publishedAt)),
       thumbnailUrl: item.thumbnailUrl,
     }));
-  }, [items, trimmedQuery]);
+  }, [isDebouncing, items, trimmedQuery]);
 
   return {
     query: trimmedQuery,
     results,
     hasQuery: trimmedQuery.length > 0,
     hasResults: results.length > 0,
-    isSearching: trimmedQuery.length > 0 && (isHomePending || isSearching),
+    isError: !isDebouncing && searchQuery.isError,
+    isFetching: searchQuery.isFetching,
+    isFetchNextPageError: searchQuery.isFetchNextPageError,
+    refetch: searchQuery.refetch,
+    fetchNextPage: searchQuery.fetchNextPage,
+    isSearching: trimmedQuery.length > 0 && (isDebouncing || isHomePending || isSearching),
   };
 }
 

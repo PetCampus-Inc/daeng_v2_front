@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { overlay } from 'overlay-kit';
 import { useShare } from '@shared/lib';
+import { useKindergartenSaveFlow } from '@features/memo';
 import type { KindergartenMain } from '@entities/kindergarten';
 import { PhoneCallSheet } from '../ui/PhoneCallSheet';
 import { useDetailBookmarkToggle } from './useDetailBookmarkToggle';
@@ -24,12 +25,8 @@ export function useKindergartenItemSheetActions({
     'map'
   );
 
-  const onBookmarkClick = useCallback(
-    (targetId: string, bookmarked: boolean) => {
-      toggleBookmark({ id: targetId, bookmarked });
-    },
-    [toggleBookmark]
-  );
+  // 저장 전엔 저장 + snackbar, 저장 후엔 삭제 확인 모달을 거친다
+  const { handleSaveClick: onBookmarkClick } = useKindergartenSaveFlow({ toggleBookmark });
 
   const onShare = useCallback(() => {
     if (!displayData) return;
@@ -37,8 +34,10 @@ export function useKindergartenItemSheetActions({
   }, [displayData, share]);
 
   const onPhoneCall = useCallback(() => {
+    const phoneNumber = displayData?.phoneNumber?.trim();
+    if (!phoneNumber) return;
     overlay.open(({ isOpen, close }) => (
-      <PhoneCallSheet isOpen={isOpen} close={close} phoneNumber={displayData?.phoneNumber ?? ''} />
+      <PhoneCallSheet isOpen={isOpen} close={close} phoneNumber={phoneNumber} />
     ));
   }, [displayData?.phoneNumber]);
 

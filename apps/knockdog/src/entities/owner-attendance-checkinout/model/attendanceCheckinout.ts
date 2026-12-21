@@ -25,11 +25,18 @@ interface AttendanceCheckinoutCandidatesDto {
   items?: AttendanceCheckinoutCandidateDto[] | null;
 }
 
+type AttendanceRecordListStatus = 'DRAFT' | 'SENT' | 'SCHEDULED';
+
 interface AttendanceCheckinoutTodayItemDto extends AttendanceCheckinoutCandidateDto {
   tag?: string | null;
   disconnected?: boolean | null;
   attendanceRecordSent?: boolean | null;
   attendanceRecordId?: number | null;
+  guardianName?: string | null;
+  attendanceRecordStatus?: AttendanceRecordListStatus | string | null;
+  scheduledAt?: string | number[] | null;
+  guardianRead?: boolean | null;
+  commentCount?: number | null;
 }
 
 interface AttendanceCheckinoutTodayCountsDto {
@@ -78,6 +85,12 @@ interface AttendanceCheckinoutTodayItem extends AttendanceCheckinoutCandidate {
   disconnected: boolean;
   attendanceRecordSent: boolean;
   attendanceRecordId: string | null;
+  guardianName: string;
+  attendanceRecordStatus: AttendanceRecordListStatus | null;
+  /** 예약 발송 시각 원문 */
+  scheduledAt: string | null;
+  guardianRead: boolean | null;
+  commentCount: number;
 }
 
 interface AttendanceCheckinoutTodayCounts {
@@ -168,6 +181,18 @@ function toCount(value: unknown) {
   return typeof value === 'number' ? value : 0;
 }
 
+function normalizeRecordStatus(value: unknown): AttendanceRecordListStatus | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value.toUpperCase();
+  if (normalized === 'DRAFT' || normalized === 'SENT' || normalized === 'SCHEDULED') return normalized;
+  return null;
+}
+
+function readScheduledAt(value: unknown): string | null {
+  if (typeof value === 'string' && value.length > 0) return value;
+  return normalizeDateTime(value);
+}
+
 function toAttendanceCheckinoutCandidate(
   dto: AttendanceCheckinoutCandidateDto | null | undefined
 ): AttendanceCheckinoutCandidate | null {
@@ -204,6 +229,11 @@ function toAttendanceCheckinoutTodayItem(
     disconnected: dto.disconnected === true,
     attendanceRecordSent: dto.attendanceRecordSent === true,
     attendanceRecordId: dto.attendanceRecordId != null ? String(dto.attendanceRecordId) : null,
+    guardianName: dto.guardianName?.trim() ?? '',
+    attendanceRecordStatus: normalizeRecordStatus(dto.attendanceRecordStatus),
+    scheduledAt: readScheduledAt(dto.scheduledAt),
+    guardianRead: typeof dto.guardianRead === 'boolean' ? dto.guardianRead : null,
+    commentCount: toCount(dto.commentCount),
   };
 }
 
@@ -272,6 +302,7 @@ export type {
   AttendanceCheckinoutTodayDto,
   AttendanceCheckinoutTodayItem,
   AttendanceCheckinoutTodayItemDto,
+  AttendanceRecordListStatus,
   CheckinoutStatus,
   TodayAttendanceFilter,
 };

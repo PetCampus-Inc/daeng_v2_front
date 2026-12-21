@@ -1,7 +1,6 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { overlay } from 'overlay-kit';
 import {
@@ -30,26 +29,33 @@ import { openOwnerKindergartenNewsImageAlert } from '@views/owner-kindergarten-n
 import { useOwnerHomeQuery } from '@entities/owner-home';
 import {
   SCHOOL_NEWS_QUERY_KEY,
+  SCHOOL_NEWS_PREVIEW_QUERY_KEY,
+  SCHOOL_NEWS_SEARCH_QUERY_KEY,
   deleteSchoolNewsDraft,
   parseSchoolId,
+  schoolNewsDetailQueryKey,
   schoolNewsDraftQueryKey,
-  schoolNewsEditDraftQueryKey,
   useSchoolNewsDraftQuery,
   useSchoolNewsInfiniteQuery,
-  useSchoolNewsItem,
+  useSchoolNewsDetailQuery,
   type SchoolNewsDraft,
   type SchoolNewsImage,
 } from '@entities/school-news';
 import { useUserStore } from '@entities/user';
 
 import { route } from '@shared/constants/route';
-import { openConfirmDialog, useNativeBackHandler, useStackNavigation } from '@shared/lib/bridge';
+import { isDemoModeActive } from '@shared/lib/demo-mode';
+import { getCurrentTxId, openConfirmDialog, useNavigationResult, useNativeBackHandler, useStackNavigation } from '@shared/lib/bridge';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { DelayedLoadingSpinner } from '@shared/ui/loading-spinner';
+import { PageError } from '@shared/ui/page-error';
+import { BottomCta } from '@shared/ui/bottom-cta';
 import { MiniPhotoBox } from '@shared/ui/photo-uploader';
 import { useImagePicker } from '@shared/lib/media';
 import { toast } from '@shared/ui/toast';
 import { Header } from '@widgets/Header';
+
+import { OWNER_TOUR_NEWS_EXAMPLE } from '../config/ownerTourNewsExample';
 
 const TITLE_MAX = ownerKindergartenNewsContent.write.titleMaxLength;
 const MAX_PHOTO_COUNT = ownerKindergartenNewsContent.write.maxPhotoCount;
@@ -88,60 +94,13 @@ interface OwnerKindergartenNewsComposerProps {
   newsId?: string;
 }
 
-function showWriteSuccessToast() {
-  const { submitSuccessToast } = ownerKindergartenNewsContent.write;
-
-  toast({
-    type: 'success',
-    nativeTitle: submitSuccessToast.nativeTitle,
-    titleParts: [
-      { text: '새로운 소식', bold: true },
-      { text: '을 등록했어요' },
-    ],
-    title: (
-      <>
-        <span className='body1-bold text-text-primary-inverse'>새로운 소식</span>
-        <span className='text-text-primary-inverse'>을 등록했어요</span>
-      </>
-    ),
-  });
-}
-
-function showEditSuccessToast() {
-  const { submitSuccessToast } = ownerKindergartenNewsContent.edit;
-
-  toast({
-    type: 'success',
-    nativeTitle: submitSuccessToast.nativeTitle,
-    titleParts: [
-      { text: '소식', bold: true },
-      { text: '을 수정했어요' },
-    ],
-    title: (
-      <>
-        <span className='body1-bold text-text-primary-inverse'>소식</span>
-        <span className='text-text-primary-inverse'>을 수정했어요</span>
-      </>
-    ),
-  });
-}
-
 function showDraftSaveToast() {
   const { draftSaveToast } = ownerKindergartenNewsContent.write;
 
   toast({
     type: 'success',
     nativeTitle: draftSaveToast.nativeTitle,
-    titleParts: [
-      { text: '작성 중인 소식', bold: true },
-      { text: '을 임시저장했어요' },
-    ],
-    title: (
-      <>
-        <span className='body1-bold text-text-primary-inverse'>작성 중인 소식</span>
-        <span className='text-text-primary-inverse'>을 임시저장했어요</span>
-      </>
-    ),
+    title: draftSaveToast.nativeTitle,
   });
 }
 
@@ -150,38 +109,22 @@ function showDraftSaveFailedToast() {
 
   toast({
     nativeTitle: draftSaveFailedToast.nativeTitle,
-    titleParts: [
-      { text: '임시저장', bold: true },
-      { text: '하지 못했어요 다시 시도해 주세요' },
-    ],
-    title: (
-      <>
-        <span className='body1-bold text-text-primary-inverse'>임시저장</span>
-        <span className='text-text-primary-inverse'>하지 못했어요 다시 시도해 주세요</span>
-      </>
-    ),
+    title: draftSaveFailedToast.nativeTitle,
   });
 }
 
 function showMaxPhotoCountToast() {
-  const { imageUpload, maxPhotoCount } = ownerKindergartenNewsContent.write;
+  const message = ownerKindergartenNewsContent.write.imageUpload.maxCountToast.nativeTitle;
+  toast({ title: message, nativeTitle: message, duration: 3000 });
+}
 
-  toast({
-    nativeTitle: imageUpload.maxCountToast.nativeTitle,
-    titleParts: [
-      { text: '사진은 한 번에 최대 ' },
-      { text: `${maxPhotoCount}장`, bold: true },
-      { text: '까지 올릴 수 있어요' },
-    ],
-    title: (
-      <>
-        <span className='text-text-primary-inverse'>사진은 한 번에 최대 </span>
-        <span className='body1-bold text-text-primary-inverse'>{maxPhotoCount}장</span>
-        <span className='text-text-primary-inverse'>까지 올릴 수 있어요</span>
-      </>
-    ),
-    duration: 3000,
-  });
+function showPhotoUploadError(error: NewsImageUploadError) {
+  const photos = ownerKindergartenNewsContent.write.imageUpload;
+  const unreadable = error.reason === 'unreadable';
+  openOwnerKindergartenNewsImageAlert(
+    unreadable ? photos.unreadableTitle : photos.networkFailedTitle,
+    unreadable ? photos.unreadableDescription : photos.networkFailedDescription
+  );
 }
 
 /**
@@ -193,12 +136,12 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
   const { write, edit } = ownerKindergartenNewsContent;
   const isEditMode = mode === 'edit';
   const { back, replace } = useStackNavigation();
+  const { send: sendEditResult } = useNavigationResult<boolean>();
   const { pickImage } = useImagePicker();
   const queryClient = useQueryClient();
-  const searchParams = useSearchParams();
-  const forceEmpty = searchParams.get('empty') === '1';
   const userId = useUserStore((state) => state.user?.userId);
-  const { data: ownerHome, isPending: isHomePending } = useOwnerHomeQuery({ userId });
+  const homeQuery = useOwnerHomeQuery({ userId });
+  const { data: ownerHome, isPending: isHomePending } = homeQuery;
   const schoolId = ownerHome?.school.schoolId ?? null;
   const parsedSchoolId = parseSchoolId(schoolId);
   const parsedNewsId = parseSchoolId(newsId);
@@ -206,18 +149,19 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
   const newsQuery = useSchoolNewsInfiniteQuery({
     schoolId,
     size: OWNER_KINDERGARTEN_NEWS_PAGE_SIZE,
-    enabled: !isEditMode && !forceEmpty,
+    enabled: !isEditMode,
   });
   const hasServerNews = (newsQuery.data?.pages ?? []).some((page) => page.items.length > 0);
-  const { item: existingNews, isResolving: isExistingNewsResolving } = useSchoolNewsItem({
+  const existingNewsQuery = useSchoolNewsDetailQuery({
     schoolId,
     newsId,
+    viewer: 'OWNER',
     enabled: isEditMode && !isHomePending && Boolean(newsId),
   });
+  const { data: existingNews, isLoading: isExistingNewsResolving } = existingNewsQuery;
   const draftQuery = useSchoolNewsDraftQuery({
     schoolId,
-    newsId: isEditMode ? newsId : undefined,
-    enabled: !isHomePending && (isEditMode ? parsedNewsId != null : true),
+    enabled: !isEditMode && !isHomePending,
   });
 
   const seedRef = useRef<{
@@ -237,7 +181,7 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
       imageUrls: [],
       sources: [],
       isAnnouncement: false,
-      notifyGuardiansOnUpload: !isEditMode,
+      notifyGuardiansOnUpload: false,
       hydrateKey: null,
     };
   }
@@ -259,7 +203,8 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
   const [isTitleLimitVisible, setIsTitleLimitVisible] = useState(false);
   const isExitDialogOpenRef = useRef(false);
   const isDraftSavingRef = useRef(false);
-  const titleRef = useRef<HTMLTextAreaElement>(null);
+  const isPickingPhotoRef = useRef(false);
+  const titleRef = useRef<HTMLInputElement>(null);
   const initialSnapshotRef = useRef({
     title: seed.title,
     body: seed.body,
@@ -287,46 +232,53 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
     };
   }, []);
 
-  /** params/스토어 준비 후 드래프트 → 기존 소식 순 hydrate */
+  /** 수정은 서버 원본으로, 작성은 임시저장 확인 후 초기화한다. */
   useEffect(() => {
-    const hydrateKey = isEditMode
-      ? newsId
-        ? `${kindergartenKey}:${newsId}`
-        : null
-      : `${kindergartenKey}:write`;
-
-    if (!hydrateKey || hydratedKeyRef.current === hydrateKey) return;
+    const hydrateKey = isEditMode ? `${kindergartenKey}:${newsId}` : `${kindergartenKey}:write`;
+    if (hydratedKeyRef.current === hydrateKey) return;
 
     if (isEditMode) {
-      if (!existingNews || draftQuery.isLoading) return;
+      if (!existingNews) return;
 
-      const draft = draftQuery.data;
-      if (draft) {
-        applyDraft(draft);
-      } else {
-        const sources = existingNews.images.map(toKeptNewsImage);
-        setTitle(existingNews.title);
-        setBody(existingNews.body);
-        setImageUrls(sources.map((source) => source.previewUrl));
-        imageSourcesRef.current = sources;
-        setIsAnnouncement(existingNews.isAnnouncement);
-        setNotifyGuardiansOnUpload(false);
-        initialSnapshotRef.current = {
-          title: existingNews.title,
-          body: existingNews.body,
-          imageUrls: sources.map((source) => source.previewUrl),
-          isAnnouncement: existingNews.isAnnouncement,
-          notifyGuardiansOnUpload: false,
-        };
-      }
+      const sources = existingNews.images.map(toKeptNewsImage);
+      const urls = sources.map((source) => source.previewUrl);
+      setTitle(existingNews.title);
+      setBody(existingNews.body);
+      setImageUrls(urls);
+      imageSourcesRef.current = sources;
+      setIsAnnouncement(existingNews.isAnnouncement);
+      setNotifyGuardiansOnUpload(false);
+      initialSnapshotRef.current = {
+        title: existingNews.title,
+        body: existingNews.body,
+        imageUrls: urls,
+        isAnnouncement: existingNews.isAnnouncement,
+        notifyGuardiansOnUpload: false,
+      };
 
       hydratedKeyRef.current = hydrateKey;
       return;
     }
 
-    if (isHomePending || draftQuery.isLoading) return;
+    if (isHomePending || draftQuery.isLoading || draftQuery.isError) return;
 
     hydratedKeyRef.current = hydrateKey;
+    if (isDemoModeActive()) {
+      const { title, body, imageNames } = OWNER_TOUR_NEWS_EXAMPLE;
+      applyDraft({
+        title,
+        body,
+        images: imageNames.map((originalFilename) => {
+          const url = `/images/owner-tour/${originalFilename}`;
+          return { imageId: null, url, tempKey: url, originalFilename };
+        }),
+        isAnnouncement: false,
+        notifyGuardiansOnUpload: false,
+        modifiedAt: null,
+      });
+      return;
+    }
+
     const draft = draftQuery.data;
     if (!draft) return;
 
@@ -362,6 +314,7 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
     applyDraft,
     draftQuery.data,
     draftQuery.isLoading,
+    draftQuery.isError,
     existingNews,
     isEditMode,
     isHomePending,
@@ -395,37 +348,25 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
       setShowBanner(!dismissed);
       return;
     }
-    if (forceEmpty) {
-      setShowBanner(!dismissed);
-      return;
-    }
-    if (newsQuery.isLoading) return;
-    setShowBanner(!hasServerNews && !dismissed);
-  }, [forceEmpty, hasServerNews, isEditMode, kindergartenKey, newsQuery.isLoading]);
+    setShowBanner(newsQuery.isSuccess && !hasServerNews && !dismissed);
+  }, [hasServerNews, isEditMode, kindergartenKey, newsQuery.isSuccess]);
 
   useEffect(() => {
     titleRef.current?.focus();
   }, []);
-
-  useEffect(() => {
-    const el = titleRef.current;
-    if (!el) return;
-
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 56)}px`;
-  }, [title]);
 
   const leaveToList = useCallback(() => {
     void back();
   }, [back]);
 
   const goToDetailAfterSubmit = useCallback(
-    (targetNewsId: string) => {
+    (targetNewsId: string, draftCleanupFailed = false) => {
       void replace({
         pathname: route.owner.news.detail.root.replace('[id]', targetNewsId),
+        params: { newsSubmitMode: mode, draftCleanupFailed },
       });
     },
-    [replace]
+    [mode, replace]
   );
 
   const handleBack = useCallback(() => {
@@ -476,7 +417,9 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
 
   const openSettingsSheet = useCallback(() => {
     const focusedElement = document.activeElement;
-    if (focusedElement instanceof HTMLTextAreaElement) focusedElement.blur();
+    if (focusedElement instanceof HTMLInputElement || focusedElement instanceof HTMLTextAreaElement) {
+      focusedElement.blur();
+    }
 
     if (showBanner) {
       dismissOwnerKindergartenNewsSettingsBanner(kindergartenKey);
@@ -489,13 +432,14 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
         close={close}
         mode={mode}
         editingNewsId={newsId}
+        schoolId={parsedSchoolId}
         isAnnouncement={isAnnouncement}
         notifyGuardiansOnUpload={notifyGuardiansOnUpload}
         onAnnouncementChange={setIsAnnouncement}
         onNotifyGuardiansChange={setNotifyGuardiansOnUpload}
       />
     ));
-  }, [isAnnouncement, kindergartenKey, mode, newsId, notifyGuardiansOnUpload, showBanner]);
+  }, [isAnnouncement, kindergartenKey, mode, newsId, notifyGuardiansOnUpload, parsedSchoolId, showBanner]);
 
   const handleTitleChange = (value: string) => {
     const next = value.replace(/\n/g, '').slice(0, TITLE_MAX);
@@ -506,23 +450,35 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
   const handlePickPhoto = async () => {
     const { imageUpload } = write;
 
+    if (isPickingPhotoRef.current) return;
+    const remaining = MAX_PHOTO_COUNT - imageSourcesRef.current.length;
+    if (remaining <= 0) {
+      showMaxPhotoCountToast();
+      return;
+    }
+
+    isPickingPhotoRef.current = true;
     try {
       const result = await pickImage({
         source: 'library',
         mediaTypes: 'images',
+        allowsFileSelection: true,
         allowsMultipleSelection: true,
         orderedSelection: true,
-        selectionLimit: MAX_PHOTO_COUNT,
+        selectionLimit: remaining,
         skipUpload: true,
+        includePreview: true,
       });
 
       if (result.cancelled) return;
 
-      if (result.exceededLimit) {
-        showMaxPhotoCountToast();
-      }
+      const capacity = Math.max(0, MAX_PHOTO_COUNT - imageSourcesRef.current.length);
+      const exceededLimit = result.exceededLimit || result.assets.length > capacity;
+      if (exceededLimit) showMaxPhotoCountToast();
 
+      if (capacity === 0) return;
       if (result.assets.length === 0) {
+        if (exceededLimit) return;
         if (result.failure === 'network') {
           openOwnerKindergartenNewsImageAlert(
             imageUpload.networkFailedTitle,
@@ -531,14 +487,15 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
           return;
         }
 
+        const hasUnreadablePhoto = (result.skipped?.unreadableCount ?? 0) > 0;
         openOwnerKindergartenNewsImageAlert(
-          imageUpload.noneValidTitle,
-          imageUpload.noneValidDescription
+          hasUnreadablePhoto ? imageUpload.unreadableTitle : imageUpload.noneValidTitle,
+          hasUnreadablePhoto ? imageUpload.unreadableDescription : imageUpload.noneValidDescription
         );
         return;
       }
 
-      const sources = result.assets.map((asset, index) => toNewsImageSource(asset, index));
+      const sources = result.assets.slice(0, capacity).map((asset, index) => toNewsImageSource(asset, index));
       imageSourcesRef.current = [...imageSourcesRef.current, ...sources];
       setImageUrls((current) => [...current, ...sources.map((source) => source.previewUrl)]);
 
@@ -548,10 +505,10 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
       const excludedCount = invalidSpecCount + oversizedCount + unreadableCount;
 
       if (excludedCount > 0) {
-        const description =
-          invalidSpecCount > 0 || oversizedCount > 0
-            ? imageUpload.partialInvalidSpecDescription
-            : imageUpload.partialUnreadableDescription;
+        const description = [
+          invalidSpecCount > 0 || oversizedCount > 0 ? imageUpload.partialInvalidSpecDescription : null,
+          unreadableCount > 0 ? imageUpload.partialUnreadableDescription : null,
+        ].filter(Boolean).join('\n');
 
         openOwnerKindergartenNewsImageAlert(
           imageUpload.partialExcludedTitle(excludedCount),
@@ -561,10 +518,9 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
     } catch (error) {
       if (error === 'NO_PERMISSION_LIBRARY' || error === 'NO_PERMISSION_CAMERA') return;
 
-      openOwnerKindergartenNewsImageAlert(
-        write.imageUpload.networkFailedTitle,
-        write.imageUpload.networkFailedDescription
-      );
+      openOwnerKindergartenNewsImageAlert(imageUpload.unreadableTitle, imageUpload.unreadableDescription);
+    } finally {
+      isPickingPhotoRef.current = false;
     }
   };
 
@@ -574,7 +530,12 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
   };
 
   const handleDraftSave = async () => {
-    if (!isDirty || isDraftSavingRef.current || isSubmitting) return;
+    if (isEditMode || !isDirty || isDraftSavingRef.current || isSubmitting) return;
+
+    if (imageUrls.length > MAX_PHOTO_COUNT) {
+      showMaxPhotoCountToast();
+      return;
+    }
 
     const images = collectComposerImages(imageUrls, imageSourcesRef.current);
     const savedSnapshot = {
@@ -585,7 +546,7 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
       notifyGuardiansOnUpload,
     };
 
-    if (parsedSchoolId == null || (isEditMode && parsedNewsId == null)) {
+    if (parsedSchoolId == null) {
       showDraftSaveFailedToast();
       return;
     }
@@ -595,7 +556,6 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
     try {
       await saveSchoolNewsDraft({
         schoolId: parsedSchoolId,
-        ...(isEditMode && parsedNewsId != null ? { newsId: parsedNewsId } : {}),
         title,
         body,
         notice: isAnnouncement,
@@ -603,20 +563,14 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
         images,
       });
       await queryClient.invalidateQueries({
-        queryKey:
-          isEditMode && parsedNewsId != null
-            ? schoolNewsEditDraftQueryKey(parsedSchoolId, parsedNewsId)
-            : schoolNewsDraftQueryKey(parsedSchoolId),
+        queryKey: schoolNewsDraftQueryKey(parsedSchoolId),
       });
-      clearOwnerKindergartenNewsDraft(kindergartenKey, isEditMode ? newsId : undefined);
+      clearOwnerKindergartenNewsDraft(kindergartenKey);
       initialSnapshotRef.current = savedSnapshot;
       showDraftSaveToast();
     } catch (error) {
       if (error instanceof NewsImageUploadError) {
-        openOwnerKindergartenNewsImageAlert(
-          write.imageUpload.networkFailedTitle,
-          write.imageUpload.networkFailedDescription
-        );
+        showPhotoUploadError(error);
         return;
       }
       showDraftSaveFailedToast();
@@ -628,6 +582,10 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
 
   const submitNews = useCallback(async () => {
     if (!canSubmit || isSubmitting) return;
+    if (imageUrls.length > MAX_PHOTO_COUNT) {
+      showMaxPhotoCountToast();
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -662,13 +620,16 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
           images,
           resolveIdempotencyKey,
         });
-        await queryClient.invalidateQueries({ queryKey: [SCHOOL_NEWS_QUERY_KEY, parsedSchoolId] });
-        clearOwnerKindergartenNewsDraft(kindergartenKey, newsId);
-        await deleteSchoolNewsDraft(parsedSchoolId, parsedNewsId).catch(() => undefined);
-        await queryClient.invalidateQueries({
-          queryKey: schoolNewsEditDraftQueryKey(parsedSchoolId, parsedNewsId),
-        });
-        showEditSuccessToast();
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: [SCHOOL_NEWS_QUERY_KEY, parsedSchoolId] }),
+          queryClient.invalidateQueries({ queryKey: [SCHOOL_NEWS_PREVIEW_QUERY_KEY, parsedSchoolId] }),
+          queryClient.invalidateQueries({ queryKey: [SCHOOL_NEWS_SEARCH_QUERY_KEY, parsedSchoolId] }),
+        ]);
+        await queryClient.invalidateQueries({ queryKey: schoolNewsDetailQueryKey(parsedSchoolId, parsedNewsId) });
+        if (getCurrentTxId()) {
+          sendEditResult(true);
+          if (await back()) return;
+        }
         goToDetailAfterSubmit(newsId);
       } else {
         const { newsId: createdNewsId } = await createSchoolNews({
@@ -680,19 +641,22 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
           images,
           resolveIdempotencyKey,
         });
-        await queryClient.invalidateQueries({ queryKey: [SCHOOL_NEWS_QUERY_KEY, parsedSchoolId] });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: [SCHOOL_NEWS_QUERY_KEY, parsedSchoolId] }),
+          queryClient.invalidateQueries({ queryKey: [SCHOOL_NEWS_PREVIEW_QUERY_KEY, parsedSchoolId] }),
+          queryClient.invalidateQueries({ queryKey: [SCHOOL_NEWS_SEARCH_QUERY_KEY, parsedSchoolId] }),
+        ]);
         clearOwnerKindergartenNewsDraft(kindergartenKey);
-        await deleteSchoolNewsDraft(parsedSchoolId).catch(() => undefined);
+        const draftCleanupFailed = await deleteSchoolNewsDraft(parsedSchoolId).then(
+          () => false,
+          () => true
+        );
         await queryClient.invalidateQueries({ queryKey: schoolNewsDraftQueryKey(parsedSchoolId) });
-        showWriteSuccessToast();
-        goToDetailAfterSubmit(createdNewsId);
+        goToDetailAfterSubmit(createdNewsId, draftCleanupFailed);
       }
     } catch (error) {
       if (error instanceof NewsImageUploadError) {
-        openOwnerKindergartenNewsImageAlert(
-          write.imageUpload.networkFailedTitle,
-          write.imageUpload.networkFailedDescription
-        );
+        showPhotoUploadError(error);
         return;
       }
       const confirmCopy = {
@@ -724,6 +688,7 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
       setIsSubmitting(false);
     }
   }, [
+    back,
     body,
     canSubmit,
     failedCloseLabel,
@@ -741,9 +706,8 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
     parsedNewsId,
     parsedSchoolId,
     queryClient,
+    sendEditResult,
     title,
-    write.imageUpload.networkFailedDescription,
-    write.imageUpload.networkFailedTitle,
   ]);
 
   const titleLengthHint = useMemo(() => {
@@ -752,6 +716,29 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
   }, [isTitleLimitVisible, write.titleMaxLengthGuide]);
 
   if (isEditMode && !newsId) return null;
+
+  const initialQuery = isEditMode ? existingNewsQuery : draftQuery;
+  const failedQuery = homeQuery.isError && !ownerHome
+    ? homeQuery
+    : initialQuery.isError && initialQuery.data === undefined
+      ? initialQuery
+      : null;
+
+  if (failedQuery) {
+    return (
+      <div className='bg-bg-0 flex h-full flex-col'>
+        <Header>
+          <Header.LeftSection>
+            <Header.BackButton onClick={leaveToList} />
+          </Header.LeftSection>
+          <Header.Title>
+            {isEditMode ? ownerKindergartenNewsContent.editPageTitle : ownerKindergartenNewsContent.writePageTitle}
+          </Header.Title>
+        </Header>
+        <PageError onRetry={() => void failedQuery.refetch()} isRetrying={failedQuery.isFetching} />
+      </div>
+    );
+  }
 
   if (!isEditMode && (isHomePending || draftQuery.isLoading)) {
     return (
@@ -766,7 +753,7 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
     );
   }
 
-  if (isEditMode && newsId && (isHomePending || isExistingNewsResolving || draftQuery.isLoading || !existingNews)) {
+  if (isEditMode && newsId && (isHomePending || isExistingNewsResolving || !existingNews)) {
     return (
       <div className='bg-bg-0 flex h-full flex-col'>
         <Header>
@@ -774,7 +761,7 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
             <Header.BackButton onClick={leaveToList} />
           </Header.LeftSection>
         </Header>
-        {isHomePending || isExistingNewsResolving || draftQuery.isLoading ? (
+        {isHomePending || isExistingNewsResolving ? (
           <DelayedLoadingSpinner isLoading layout='content' />
         ) : (
           <main className='flex min-h-0 flex-1 items-center justify-center px-4'>
@@ -790,125 +777,122 @@ function OwnerKindergartenNewsComposer({ mode, newsId }: OwnerKindergartenNewsCo
       data-testid={
         isEditMode ? 'owner-kindergarten-news-edit-root' : 'owner-kindergarten-news-write-root'
       }
+      data-demo-allowed
       className='bg-bg-0 flex h-full flex-col'
     >
       <Header>
         <Header.LeftSection>
           <Header.BackButton onClick={handleBack} />
         </Header.LeftSection>
-        <Header.RightSection className='ml-auto flex items-center gap-x-3'>
-          <button
-            type='button'
-            className='label-semibold text-text-primary radius-r1 px-2 py-1'
-            onClick={() => {
-              handleDraftSave().catch(() => undefined);
-            }}
-          >
-            {write.draftSaveLabel}
-          </button>
-          <button
-            type='button'
-            disabled={!canSubmit || isSubmitting}
-            className={`label-semibold radius-r1 px-2 py-1 ${
-              canSubmit
-                ? 'bg-fill-primary-50 text-text-accent'
-                : 'bg-fill-secondary-100 text-text-caption'
-            } disabled:opacity-100`}
-            onClick={() => {
-              void submitNews();
-            }}
-          >
-            {submitLabel}
-          </button>
-        </Header.RightSection>
+        <Header.Title>
+          {isEditMode ? ownerKindergartenNewsContent.editPageTitle : ownerKindergartenNewsContent.writePageTitle}
+        </Header.Title>
+        {!isEditMode ? (
+          <Header.RightSection className='ml-auto flex items-center gap-x-3'>
+            <button
+              type='button'
+              className='body1-bold text-text-primary disabled:text-primitive-neutral-500'
+              disabled={!isDirty || isDraftSaving || isSubmitting}
+              onClick={() => {
+                handleDraftSave().catch(() => undefined);
+              }}
+            >
+              {write.draftSaveLabel}
+            </button>
+          </Header.RightSection>
+        ) : null}
       </Header>
 
       <main className='flex min-h-0 flex-1 flex-col'>
-        <div className='flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-5'>
+        <div className='flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-3'>
           <div className='relative flex flex-col gap-2'>
-            <textarea
+            <label htmlFor='owner-news-title' className='body2-bold text-text-primary'>
+              {write.titleLabel} <span className='text-text-accent' aria-hidden>*</span>
+            </label>
+            <input
+              id='owner-news-title'
+              type='text'
+              aria-required='true'
               ref={titleRef}
-              rows={1}
               value={title}
               maxLength={TITLE_MAX}
               placeholder={write.titlePlaceholder}
-              className='h2-extrabold text-text-primary caret-text-accent placeholder:text-text-caption max-h-14 w-full resize-none overflow-hidden bg-transparent outline-none'
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') event.preventDefault();
-              }}
+              className='body1-regular text-text-primary caret-text-accent placeholder:text-primitive-neutral-500 border-line-200 radius-r2 h-12 w-full truncate border px-4 outline-none focus:border-line-700 focus:text-clip'
               onChange={(event) => handleTitleChange(event.target.value)}
             />
             {titleLengthHint ? (
-              <p className='caption1-regular text-text-accent'>{titleLengthHint}</p>
+              <p className='caption1-regular text-error'>{titleLengthHint}</p>
             ) : null}
           </div>
 
           <textarea
+            aria-label={write.bodyPlaceholder}
             value={body}
             placeholder={write.bodyPlaceholder}
-            className='body1-regular text-text-primary caret-text-accent placeholder:text-text-caption min-h-40 w-full flex-1 resize-none bg-transparent outline-none'
+            className='body1-regular text-text-primary caret-text-accent placeholder:text-primitive-neutral-500 border-line-200 radius-r2 min-h-40 w-full flex-1 resize-none border px-4 py-3 outline-none focus:border-line-700'
             onChange={(event) => setBody(event.target.value)}
           />
-
-          {imageUrls.length > 0 ? (
-            <div className='scrollbar-hide flex gap-2 overflow-x-auto overflow-y-visible px-0.5 py-1'>
-              {imageUrls.map((url, index) => (
-                <MiniPhotoBox
-                  key={`${url}-${index}`}
-                  imageUrl={url}
-                  onRemove={() => handleRemoveImage(index)}
-                />
-              ))}
-            </div>
-          ) : null}
         </div>
 
-        <div className='border-line-200 relative shrink-0 border-t bg-white px-4 py-3 pb-[max(0.75rem,var(--safe-area-inset-bottom,0px))]'>
-          {showBanner ? (
-            <div className='bg-text-primary absolute right-4 -top-[26px] z-10 flex items-center gap-3 rounded-full px-4 py-2'>
-              <span className='caption1-semibold text-text-primary-inverse whitespace-nowrap'>
-                {bannerText}
-              </span>
-              <button
-                type='button'
-                className='caption1-regular text-text-primary-inverse underline underline-offset-2'
-                onClick={openSettingsSheet}
-              >
-                {write.bannerSettingsLabel}
-              </button>
-            </div>
-          ) : null}
+        {imageUrls.length > 0 ? (
+          <div className='scrollbar-hide flex shrink-0 gap-2 overflow-x-auto px-4 pt-2 pb-3'>
+            {imageUrls.map((url, index) => (
+              <MiniPhotoBox
+                key={`${imageSourcesRef.current[index]?.uri ?? url}-${index}`}
+                imageUrl={url}
+                className='size-[60px]'
+                onRemove={() => handleRemoveImage(index)}
+              />
+            ))}
+          </div>
+        ) : null}
 
-          <div className='flex items-center justify-between'>
+        <div className='bg-bg-0 shrink-0'>
+          <div className='border-line-200 radius-r3 relative flex items-center gap-4 rounded-b-none border-t px-4 pt-4 pb-3'>
             <button
               type='button'
-              className='flex items-center gap-2'
+              className='label-semibold text-text-secondary flex items-center gap-1'
               onClick={() => {
                 void handlePickPhoto();
               }}
             >
-              <Icon icon='Gallery' className='text-fill-secondary-700 size-7' />
-              <span className='body1-medium text-text-secondary'>{write.photoLabel}</span>
+              {/* eslint-disable-next-line @next/next/no-img-element -- 정적 사진 아이콘 */}
+              <img src='/images/ico_owner_kindergarten_news_photo.svg' alt='' width={24} height={24} />
+              {write.photoLabel}
             </button>
 
+            <div className='relative'>
+              {showBanner ? (
+                <button
+                  type='button'
+                  className='radius-r2 bg-fill-secondary-700 caption1-regular text-text-primary-inverse absolute bottom-[calc(100%+6px)] font-medium! leading-[18px]! -left-3 z-10 w-max max-w-[min(260px,calc(100vw-96px))] px-3 py-1.5 text-left after:absolute after:top-full after:left-4 after:border-x-[5px] after:border-t-[5px] after:border-x-transparent after:border-t-fill-secondary-700'
+                  onClick={openSettingsSheet}
+                >
+                  {bannerText}
+                </button>
+              ) : null}
+              <button
+                type='button'
+                className='label-semibold text-text-secondary flex items-center gap-1'
+                aria-label={write.settingsAriaLabel}
+                onClick={openSettingsSheet}
+              >
+                <Icon icon='Notification' className='size-6' aria-hidden />
+                {write.settingsLabel}
+              </button>
+            </div>
+          </div>
+          <BottomCta className='px-4 pt-2'>
             <button
               type='button'
-              className='flex items-center gap-2'
-              aria-label={write.settingsAriaLabel}
-              onClick={openSettingsSheet}
+              data-tour='submit-news'
+              disabled={!canSubmit || isSubmitting}
+              className='radius-r3 body1-bold bg-text-accent text-text-primary-inverse h-14 w-full disabled:bg-fill-secondary-100 disabled:text-text-secondary-inverse'
+              onClick={() => void submitNews()}
             >
-              <span className='body1-medium text-text-secondary'>{write.settingsLabel}</span>
-              {/* eslint-disable-next-line @next/next/no-img-element -- 디자인 제공 설정 아이콘(뱃지 포함) */}
-              <img
-                src={write.settingsIconSrc}
-                alt=''
-                width={28}
-                height={28}
-                className='size-7'
-                draggable={false}
-              />
+              {submitLabel}
             </button>
-          </div>
+          </BottomCta>
         </div>
       </main>
     </div>

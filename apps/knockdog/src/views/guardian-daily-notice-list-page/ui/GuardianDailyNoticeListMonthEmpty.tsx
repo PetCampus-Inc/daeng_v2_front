@@ -8,14 +8,14 @@ function GuardianDailyNoticeListMonthEmpty() {
   const { monthEmpty } = guardianDailyNoticeListContent;
 
   return (
-    <div className='flex min-h-full w-full flex-1 flex-col items-center justify-center gap-4 px-4'>
-      <div className='relative size-[200px] shrink-0'>
+    <div className='flex min-h-[300px] w-full flex-1 flex-col items-center justify-center gap-4'>
+      <div className='relative h-[132px] w-[182px] shrink-0'>
         <Image
           src={monthEmpty.imageSrc}
           alt={monthEmpty.imageAlt}
           fill
           className='object-contain'
-          sizes='200px'
+          sizes='182px'
           priority
         />
       </div>

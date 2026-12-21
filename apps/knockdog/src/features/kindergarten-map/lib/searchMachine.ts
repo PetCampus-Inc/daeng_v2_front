@@ -37,6 +37,15 @@ export interface MapSnapshot {
  */
 export type SearchState = SearchSnapshot & MapSnapshot;
 
+export function getFilterSearchState(state: SearchState, filters: FilterOption[]): SearchState {
+  const next = { ...state, filters };
+  if (next.scope === 'global' && !next.query.trim() && filters.length === 0) {
+    return applyScopeTransition(next, 'nearby');
+  }
+  if (next.scope !== 'nearby' || next.refPoint || !next.viewportBounds) return next;
+  return { ...next, scope: 'bounds', searchBounds: next.viewportBounds, searchCenter: next.center };
+}
+
 export interface UrlComparableState {
   scope: SearchScope;
   searchedLevel: RegionLevel;
@@ -59,9 +68,9 @@ export interface UrlComparableState {
  */
 export type SearchEvent =
   | { type: 'ENTER' }
-  | { type: 'URL_SYNC'; payload: SearchState }
+  | { type: 'URL_SYNC'; payload: SearchState; isRegionSearch?: boolean }
   | { type: 'QUERY_CHANGED'; query: string }
-  | { type: 'FILTERS_CHANGED'; filters: FilterOption[] }
+  | { type: 'FILTERS_CHANGED'; filters: FilterOption[]; searchSnapshot?: SearchSnapshot }
   | { type: 'CLEAR_QUERY' }
   | { type: 'CLEAR_FILTERS' }
   | {
@@ -154,11 +163,11 @@ export function transition(current: SearchState, event: SearchEvent, ctx: Search
 
       let nextState = mergeSnapshots(incomingSearch, incomingMap);
 
-      if (queryChanged) {
+      if (queryChanged && !event.isRegionSearch) {
         nextState = applyQueryTransition(nextState, incomingSearch.query);
       }
 
-      if (filtersChanged) {
+      if (filtersChanged && !event.isRegionSearch) {
         nextState = applyFilterTransition(nextState, incomingSearch.filters);
       }
 
@@ -198,15 +207,20 @@ export function transition(current: SearchState, event: SearchEvent, ctx: Search
     }
 
     case 'FILTERS_CHANGED': {
-      return applyFilterTransition(current, event.filters, 'bounds');
+      return event.searchSnapshot
+        ? { ...current, ...event.searchSnapshot, filters: event.filters }
+        : getFilterSearchState(current, event.filters);
     }
 
     case 'CLEAR_QUERY': {
-      return applyQueryTransition(current, '');
+      const next = { ...current, query: '' };
+      return current.scope === 'global' && current.filters.length === 0
+        ? applyScopeTransition(next, 'nearby')
+        : next;
     }
 
     case 'CLEAR_FILTERS': {
-      return applyFilterTransition(current, [], 'bounds');
+      return getFilterSearchState(current, []);
     }
 
     case 'BASEPOINT_SYNC': {
@@ -230,7 +244,7 @@ export function transition(current: SearchState, event: SearchEvent, ctx: Search
 
       if (isEqualCoord(current.refPoint, basePoint)) return current;
 
-      const shouldAlignCenter = !current.refPoint;
+      const shouldAlignCenter = !current.refPoint && !(current.query && current.searchCenter);
       const nextCenter = shouldAlignCenter ? basePoint : current.center;
 
       return {

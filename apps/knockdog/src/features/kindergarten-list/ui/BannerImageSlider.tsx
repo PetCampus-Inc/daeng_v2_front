@@ -1,57 +1,41 @@
-import React from 'react';
 import useEmblaCarousel from 'embla-carousel-react';
-import { CardClipDefs } from './CardClipDefs';
-import Image from 'next/image';
-
-import { useSelectedSnap } from '@shared/lib';
+import { Icon } from '@knockdog/ui';
 
 interface BannerImageSliderProps {
-  id: string;
   name: string;
   slides?: string[];
+  onClick: () => void;
 }
 
-export function BannerImageSlider(props: BannerImageSliderProps) {
-  const { id, name, slides } = props;
-  const [emblaRef, emblaApi] = useEmblaCarousel({
-    loop: true,
-  });
-
-  const { selectedSnap, snapCount } = useSelectedSnap(emblaApi);
+const BannerImageSlider = ({ name, slides, onClick }: BannerImageSliderProps) => {
+  const [emblaRef] = useEmblaCarousel({ loop: true });
 
   return (
-    <section
-      style={{
-        clipPath: `url(#card-image-${id})`,
-      }}
+    <div
+      ref={emblaRef}
+      onClick={onClick}
+      className='radius-r3 bg-fill-secondary-50 relative z-10 flex size-[100px] shrink-0 cursor-pointer items-center overflow-hidden'
     >
-      <div ref={emblaRef}>
-        <div className='flex'>
-          {slides?.map((item) => (
-            <div className='bg-bg-0 relative aspect-[16/9] flex-[0_0_100%]' key={item}>
-              <img
-                src={`${process.env.NEXT_PUBLIC_IMAGE_BASE_URL}${item}`}
-                alt={name}
-                className='h-full w-full object-cover'
-                loading='lazy'
-                decoding='async'
-                draggable={false}
-                referrerPolicy='no-referrer'
-              />
-            </div>
+      {slides?.length ? (
+        <div className='flex w-full'>
+          {slides.map((item) => (
+            <img
+              key={item}
+              src={`${process.env.NEXT_PUBLIC_IMAGE_BASE_URL}${item}`}
+              alt={name}
+              className='size-[100px] shrink-0 object-cover'
+              loading='lazy'
+              decoding='async'
+              draggable={false}
+              referrerPolicy='no-referrer'
+            />
           ))}
         </div>
-      </div>
-
-      {/* 슬라이더 인디케이터 */}
-      <div className='radius-r3 bg-dim-70 absolute right-2 bottom-2 inline-flex items-center gap-px px-[10px] py-[3px]'>
-        <span className='caption1-regular text-text-primary-inverse'>{selectedSnap + 1}</span>
-        <span className='caption1-regular text-text-primary-inverse'>/</span>
-        <span className='caption1-regular text-text-primary-inverse'>{snapCount}</span>
-      </div>
-
-      {/* 카드 이미지 클리핑 */}
-      <CardClipDefs id={id} />
-    </section>
+      ) : (
+        <Icon icon='Kindergarten' className='text-text-caption mx-auto size-10' />
+      )}
+    </div>
   );
-}
+};
+
+export { BannerImageSlider };

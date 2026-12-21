@@ -19,6 +19,8 @@ interface OwnerVerificationOnboardingSheetProps {
   requiresLogin?: boolean;
   /** verification: 원장 인증 CTA / guide: 홈 운영 가이드 */
   purpose?: 'verification' | 'guide';
+  /** 있으면 마지막 장에 '원장 체험하기'를 함께 보여 준다(체험을 끝낸 계정의 재진입). */
+  onStartTour?: () => void;
 }
 
 const STEP_COUNT = ownerVerificationOnboardingSteps.length;
@@ -31,6 +33,7 @@ function OwnerVerificationOnboardingSheet({
   close,
   requiresLogin = true,
   purpose = 'verification',
+  onStartTour,
 }: OwnerVerificationOnboardingSheetProps) {
   const { push } = useStackNavigation();
   const pathname = usePathname();
@@ -96,6 +99,10 @@ function OwnerVerificationOnboardingSheet({
     };
 
     closeOverlayThenNavigate(close, navigate);
+  };
+
+  const handleStartTour = () => {
+    if (onStartTour) closeOverlayThenNavigate(close, onStartTour);
   };
 
   const handleNext = () => setCurrentStep((step) => clampStep(step + 1));
@@ -249,7 +256,28 @@ function OwnerVerificationOnboardingSheet({
               ))}
             </div>
 
-            {isLastStep ? (
+            {isLastStep && purpose === 'verification' && onStartTour ? (
+              <div className='flex w-full gap-2'>
+                <ActionButton
+                  type='button'
+                  variant='secondaryLine'
+                  size='large'
+                  className='w-auto shrink-0 font-bold'
+                  onClick={handleStartTour}
+                >
+                  원장 체험하기
+                </ActionButton>
+                <ActionButton
+                  type='button'
+                  variant='primaryFill'
+                  size='large'
+                  className='flex-1 font-bold'
+                  onClick={goToVerification}
+                >
+                  원장 인증하기
+                </ActionButton>
+              </div>
+            ) : isLastStep ? (
               <ActionButton
                 type='button'
                 variant='primaryFill'

@@ -133,7 +133,7 @@ const AlertDialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <AlertDialogPrimitive.Description
     ref={ref}
-    className={cn('body1-regular text-text-secondary', className, 'text-left')}
+    className={cn('body2-regular text-text-secondary', className, 'text-left')}
     {...props}
   />
 ));
@@ -145,7 +145,7 @@ const AlertDialogAction = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <AlertDialogPrimitive.Action
     ref={ref}
-    className={cn(actionButtonVariants({ variant: 'primaryFill', size: 'large' }), className)}
+    className={cn(actionButtonVariants({ variant: 'primaryFill', size: 'large' }), 'radius-r2!', className)}
     {...props}
   />
 ));
@@ -157,7 +157,7 @@ const AlertDialogCancel = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <AlertDialogPrimitive.Cancel
     ref={ref}
-    className={cn(actionButtonVariants({ variant: 'secondaryLine', size: 'large' }), className)}
+    className={cn(actionButtonVariants({ variant: 'secondaryLine', size: 'large' }), 'radius-r2!', className)}
     {...props}
   />
 ));

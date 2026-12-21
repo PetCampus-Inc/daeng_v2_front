@@ -1,4 +1,14 @@
 type NotificationInboxDestination =
+  | { kind: 'receivedNeighborKnocks' }
+  | {
+      kind: 'attendanceComment';
+      audience: 'OWNER' | 'GUARDIAN';
+      petId: string;
+      schoolId: string;
+      date: string;
+      attendanceRecordId: string;
+      commentId: string;
+    }
   | { kind: 'attendanceRecord'; petId: string; date: string }
   | { kind: 'guardianKindergarten'; petId: string; date?: string }
   | { kind: 'ownerMemberApprovals' }
@@ -10,8 +20,12 @@ type NotificationInboxDestination =
   | { kind: 'guardianReservationDetail'; petId: string; reservationId: string }
   | { kind: 'guardianTicketDetail'; petId: string; ticketId: string }
   | { kind: 'guardianConnectionHistory' }
+  | { kind: 'petProfileEdit'; petId: string }
   | { kind: 'ownerExpiringMembers' }
   | { kind: 'ownerDailyLate' }
+  | { kind: 'ownerDailyAttendanceList'; date?: string }
+  | { kind: 'ownerNoticeWrite'; petId: string; date?: string }
+  | { kind: 'inquiryDetail'; inquiryId: string }
   | { kind: 'home' }
   | { kind: 'unavailable' };
 
@@ -29,10 +43,7 @@ const OWNER_DAILY_LATE_TYPES = new Set(['ATTENDANCE_LATE_OWNER']);
 
 const ATTENDANCE_RECORD_TYPES = new Set(['ATTENDANCE_RECORD_CREATED', 'ATTENDANCE_RECORD_UPDATED']);
 
-const OWNER_MEMBER_APPROVAL_TYPES = new Set([
-  'GUARDIAN_APPLICATION_REQUESTED',
-  'GUARDIAN_APPLICATION_CANCELLED',
-]);
+const OWNER_MEMBER_APPROVAL_TYPES = new Set(['GUARDIAN_APPLICATION_REQUESTED', 'GUARDIAN_APPLICATION_CANCELLED']);
 
 /** 원장 구성원 목록 — 보호자가 연결을 해제한 알림 */
 const OWNER_MEMBERS_TYPES = new Set(['GUARDIAN_MEMBERSHIP_DISCONNECTED', 'GUARDIAN_DISCONNECTED']);
@@ -76,6 +87,8 @@ const RESERVATION_DETAIL_TYPES = new Set(['RESERVATION_REMINDER']);
 /** 원장 이용권 종료 예정 — 구성원 목록(종료예정) */
 const OWNER_TICKET_EXPIRING_TYPES = new Set(['PET_TICKET_EXPIRING_OWNER']);
 
+const INQUIRY_DETAIL_TYPES = new Set(['INQUIRY_REPLIED']);
+
 function toPositiveId(value: unknown): string | null {
   const parsed = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
   return Number.isSafeInteger(parsed) && parsed > 0 ? String(parsed) : null;
@@ -107,18 +120,39 @@ function toDateKey(value: unknown): string | null {
 const resolveNotificationInboxDestination = (
   type: string,
   payload: Record<string, unknown> = {},
-  options: { isTargetUnavailable?: boolean } = {}
+  options: { isTargetUnavailable?: boolean; audience?: string } = {}
 ): NotificationInboxDestination => {
   const petId = toPositiveId(payload.petId);
   const schoolId = toPositiveId(payload.schoolId);
   const newsId = toPositiveId(payload.newsId);
   const reservationId = toPositiveId(payload.reservationId);
   const ticketId = toPositiveId(payload.ticketId);
+  const inquiryId = toPositiveId(payload.inquiryId);
   const date = toDateKey(payload.date);
   const isTargetUnavailable = Boolean(
     options.isTargetUnavailable || payload.isTargetUnavailable || payload.disconnected
   );
 
+  if (type === 'NEIGHBOR_KNOCK' || type === 'NEIGHBOR_KNOCK_BATCH') {
+    return { kind: isTargetUnavailable ? 'unavailable' : 'receivedNeighborKnocks' };
+  }
+
+  if (type === 'ATTENDANCE_COMMENT_CREATED') {
+    const attendanceRecordId = toPositiveId(payload.attendanceRecordId),
+      commentId = toPositiveId(payload.commentId);
+    const audience = options.audience ?? payload.audience;
+    if (
+      isTargetUnavailable ||
+      !petId ||
+      !date ||
+      !schoolId ||
+      !attendanceRecordId ||
+      !commentId ||
+      (audience !== 'OWNER' && audience !== 'GUARDIAN')
+    )
+      return { kind: 'unavailable' };
+    return { kind: 'attendanceComment', audience, petId, date, schoolId, attendanceRecordId, commentId };
+  }
   if (ATTENDANCE_RECORD_TYPES.has(type)) {
     if (isTargetUnavailable) return { kind: 'unavailable' };
     return petId && date ? { kind: 'attendanceRecord', petId, date } : { kind: 'unavailable' };
@@ -143,8 +177,22 @@ const resolveNotificationInboxDestination = (
     return { kind: 'ownerDailyLate' };
   }
 
+  if (type === 'ATTENDANCE_RECORD_UNSENT_REMINDER') {
+    if (isTargetUnavailable) return { kind: 'home' };
+    return { kind: 'ownerDailyAttendanceList', date: date ?? undefined };
+  }
+
+  if (type === 'ATTENDANCE_RECORD_SCHEDULE_FAILED') {
+    if (isTargetUnavailable || !petId) return { kind: 'unavailable' };
+    return { kind: 'ownerNoticeWrite', petId, date: date ?? undefined };
+  }
+
   if (isTargetUnavailable) {
     return { kind: 'unavailable' };
+  }
+
+  if (type === 'PET_PHOTO_REMOVED_BY_OPERATOR') {
+    return petId ? { kind: 'petProfileEdit', petId } : { kind: 'unavailable' };
   }
 
   if (OWNER_MEMBER_APPROVAL_TYPES.has(type)) {
@@ -164,9 +212,7 @@ const resolveNotificationInboxDestination = (
   }
 
   if (KINDERGARTEN_NEWS_TYPES.has(type)) {
-    return newsId
-      ? { kind: 'kindergartenNews', newsId, schoolId: schoolId ?? undefined }
-      : { kind: 'unavailable' };
+    return newsId ? { kind: 'kindergartenNews', newsId, schoolId: schoolId ?? undefined } : { kind: 'unavailable' };
   }
 
   if (RESERVATION_DETAIL_TYPES.has(type)) {
@@ -187,8 +233,12 @@ const resolveNotificationInboxDestination = (
     return { kind: 'ownerExpiringMembers' };
   }
 
+  if (INQUIRY_DETAIL_TYPES.has(type)) {
+    return inquiryId ? { kind: 'inquiryDetail', inquiryId } : { kind: 'unavailable' };
+  }
+
   return { kind: 'unavailable' };
-}
+};
 
 export { resolveNotificationInboxDestination };
 export type { NotificationInboxDestination };

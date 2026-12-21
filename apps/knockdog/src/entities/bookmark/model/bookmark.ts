@@ -1,3 +1,5 @@
+import type { ServiceTag } from '@entities/kindergarten/config/enum';
+
 export interface BookmarkResponse {
   data: BookmarkItem[];
 }
@@ -8,6 +10,9 @@ export interface BookmarkItem {
   thumbnailS3Key: string;
   categories: string[];
   location: string;
+  lat?: number | null;
+  lng?: number | null;
+  serviceTags?: ServiceTag[];
   price: number;
   reviewCount: number;
   memoAt?: LocalDateTime;

@@ -1,3 +1,18 @@
+import { OPERATING_HOUR_FILTER_LABELS } from './filter-options';
+
+export const BUSINESS_STATUS_LABELS = {
+  BEFORE_OPEN: '영업 전',
+  OPEN: '영업 중',
+  CLOSED: '영업 종료',
+  DAY_OFF: '오늘 휴무',
+} as const;
+
+export const OPERATING_HOUR_FILTER_ICONS = {
+  WEEKEND_OPEN: 'Calendar',
+  EARLY_DROP_OFF: 'Time',
+  LATE_PICK_UP: 'Time24',
+} as const;
+
 export const CTG = {
   HOTEL: '호텔',
   KINDERGARTEN: '유치원',
@@ -76,6 +91,7 @@ const PRODUCT_TYPE = {
 
 export const SERVICE_TAGS = {
   ...OPERATION_STATUS_TYPE,
+  ...OPERATING_HOUR_FILTER_LABELS,
   ...DOG_BREED_TYPE,
   ...DOG_SERVICE_TYPE,
   ...DOG_SAFETY_FACILITY_TYPE,
@@ -83,6 +99,8 @@ export const SERVICE_TAGS = {
   ...EXPERT_CERTIFICATION_TYPE,
   ...PRODUCT_TYPE,
 } as const;
+
+export type ServiceTag = keyof typeof SERVICE_TAGS;
 
 export const PICKUP = {
   NONE: null,

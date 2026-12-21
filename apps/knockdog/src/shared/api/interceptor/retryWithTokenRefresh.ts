@@ -1,5 +1,3 @@
-import { ApiError } from '../model/error';
-import { TOKEN_ERROR_CODE } from '../model/constant/authErrorCode';
 import { postTokenReissue } from '../endpoint/auth';
 
 import { tokenUtils } from '@shared/utils';
@@ -12,8 +10,23 @@ const getApi = () => import('../client/kyClient').then((mod) => mod.default);
 
 let isTokenRefreshing = false;
 
-/** 요청 대기열 (액세스 토큰 갱신 완료 시 호출될 콜백 함수 목록) */
-let subscribers: ((token?: string) => void)[] = [];
+/**
+ * 토큰 복구(refresh) 후 재전송된 요청인지 표시한다(KD3-886).
+ * refresh는 성공했는데 보호 API가 계속 401 INVALID_TOKEN을 반환하면,
+ * 재전송 요청이 인터셉터에서 또 복구를 시작해 무한 반복될 수 있어
+ * 재전송 요청은 두 번째 복구를 시작하지 못하게 막는다.
+ * ky가 요청 객체를 복제하므로 WeakSet/공유 키가 아닌 요청 전용 헤더로
+ * 표시한다. method+url+토큰 공유 키는 같은 엔드포인트의 독립 요청까지
+ * 재전송으로 오인할 수 있다. 서버 CORS allowedHeaders가 "*"라
+ * 프리플라이트에 걸리지 않고, 서버는 모르는 헤더를 무시한다.
+ */
+const RECOVERY_REPLAY_HEADER = 'x-token-recovery-attempt';
+
+const isTokenRecoveryReplay = (request: Request): boolean =>
+  request.headers.get(RECOVERY_REPLAY_HEADER) === '1';
+
+/** 요청 대기열 (액세스 토큰 갱신 완료 시 호출될 콜백 함수 목록. 갱신이 실패하면 토큰 없이 실패 원인을 받는다) */
+let subscribers: ((token?: string, error?: unknown) => void)[] = [];
 
 /** 토큰 갱신 처리 함수 */
 const retryWithTokenRefresh = async (request: Request): Promise<Response> => {
@@ -35,8 +48,8 @@ const retryWithTokenRefresh = async (request: Request): Promise<Response> => {
 
     return api(authRequest);
   } catch (error) {
-    // 리프레시 중 오류 발생 시, 대기열에 추가된 요청들 rejected 처리
-    subscribers.forEach((cb) => cb());
+    // 리프레시 중 오류 발생 시, 대기열에 추가된 요청들도 같은 오류로 rejected 처리
+    subscribers.forEach((cb) => cb(undefined, error));
 
     throw error;
   } finally {
@@ -69,7 +82,7 @@ const refreshAccessToken = async (): Promise<string> => {
 };
 
 /** 대기열 추가 함수 */
-const addSubscriber = (cb: (token?: string) => void) => subscribers.push(cb);
+const addSubscriber = (cb: (token?: string, error?: unknown) => void) => subscribers.push(cb);
 
 /**
  * 요청을 토큰 갱신 대기열에 추가하는 함수
@@ -79,9 +92,10 @@ const addSubscriber = (cb: (token?: string) => void) => subscribers.push(cb);
  */
 const enqueueRequest = async (request: Request): Promise<Response> => {
   return new Promise((resolve, reject) => {
-    addSubscriber(async (newToken?: string) => {
+    addSubscriber(async (newToken?: string, error?: unknown) => {
       if (!newToken) {
-        reject(new ApiError(401, TOKEN_ERROR_CODE.INVALID_TOKEN, '액세스 토큰이 만료되었습니다.'));
+        // 갱신이 실제로 던진 오류를 그대로 전달한다 (앱이 만든 오류로 바꾸지 않는다)
+        reject(error);
         return;
       }
 
@@ -106,8 +120,9 @@ const createAuthRequest = async (request: Request, accessToken: string) => {
   const headers = new Headers(request.headers);
   headers.delete('Authorization');
   headers.set('Authorization', `Bearer ${accessToken}`);
+  headers.set(RECOVERY_REPLAY_HEADER, '1');
 
-  return new Request(request.url, {
+  const replayRequest = new Request(request.url, {
     method: request.method,
     headers,
     body,
@@ -118,6 +133,8 @@ const createAuthRequest = async (request: Request, accessToken: string) => {
     referrer: request.referrer,
     integrity: request.integrity,
   });
+
+  return replayRequest;
 };
 
-export { retryWithTokenRefresh };
+export { retryWithTokenRefresh, isTokenRecoveryReplay };

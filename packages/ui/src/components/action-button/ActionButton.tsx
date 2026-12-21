@@ -24,7 +24,7 @@ const actionButtonVariants = cva(
       size: {
         small: 'radius-r3 h-x7_5 caption1-regular py-x2 px-x3 gap-x1',
         medium: 'h-x12 radius-r3 body2-regular py-x3.5 px-x4 gap-x1 w-full',
-        large: 'h-x14 radius-r3 body1-regular p-x4 gap-x1 w-full',
+        large: 'h-x14 radius-r3 body1-bold p-x4 gap-x1 w-full',
       },
     },
     defaultVariants: {

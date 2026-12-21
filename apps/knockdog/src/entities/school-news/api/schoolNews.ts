@@ -1,5 +1,6 @@
 import {
   SCHOOL_NEWS_PAGE_SIZE,
+  schoolNewsReadersSchema,
   type SchoolNewsCreatedDto,
   type SchoolNewsDraftDto,
   type SchoolNewsItemDto,
@@ -100,11 +101,30 @@ function putSchoolNews({ schoolId, newsId, idempotencyKey, body }: PutSchoolNews
     .json<ApiResponse<SchoolNewsCreatedDto>>();
 }
 
-/** `GET` - 유치원 소식 상세. 보호자가 조회하면 읽음 처리됨. 없으면 null */
-async function getSchoolNewsDetail({ schoolId, newsId }: { schoolId: number; newsId: number }) {
+interface PutSchoolNewsNoticeParams {
+  schoolId: number;
+  newsId: number;
+  notice: boolean;
+}
+
+const putSchoolNewsNotice = ({ schoolId, newsId, notice }: PutSchoolNewsNoticeParams) =>
+  api
+    .put(`schools/${schoolId}/news/${newsId}/notice`, { json: { notice } })
+    .json<ApiResponse<SchoolNewsItemDto>>();
+
+type SchoolNewsViewer = 'OWNER' | 'GUARDIAN';
+
+interface GetSchoolNewsDetailParams {
+  schoolId: number;
+  newsId: number;
+  viewer: SchoolNewsViewer;
+}
+
+/** `GET` - 유치원 소식 상세. 겸용 계정은 보호자 모드에서만 읽음 처리됨 */
+const getSchoolNewsDetail = async ({ schoolId, newsId, viewer }: GetSchoolNewsDetailParams) => {
   try {
     return await api
-      .get(`schools/${schoolId}/news/${newsId}`)
+      .get(`schools/${schoolId}/news/${newsId}`, { searchParams: { viewer } })
       .json<ApiResponse<SchoolNewsItemDto | null>>();
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
@@ -118,13 +138,15 @@ async function getSchoolNewsDetail({ schoolId, newsId }: { schoolId: number; new
 
     throw error;
   }
-}
+};
 
 /** `GET` - 원장용 소식 보호자 읽음 현황. readAt이 없으면 안 읽음 */
-function getSchoolNewsReaders({ schoolId, newsId }: { schoolId: number; newsId: number }) {
-  return api
+async function getSchoolNewsReaders({ schoolId, newsId }: { schoolId: number; newsId: number }) {
+  const response = await api
     .get(`schools/${schoolId}/news/${newsId}/readers`)
     .json<ApiResponse<SchoolNewsReadersDto>>();
+
+  return { ...response, data: schoolNewsReadersSchema.parse(response.data) };
 }
 
 /** `POST` - 소식 알림을 보호자 1명에게 전송 */
@@ -170,7 +192,8 @@ function putSchoolNewsDraft({
 /** `DELETE` - 소식 임시저장 삭제, 초안이 없으면 무시 */
 async function deleteSchoolNewsDraft(schoolId: number, newsId?: number) {
   try {
-    return await api.delete(schoolNewsDraftPath(schoolId, newsId)).json<ApiResponse<null>>();
+    const response = await api.delete(schoolNewsDraftPath(schoolId, newsId));
+    return response.status === 204 ? null : await response.json<ApiResponse<null>>();
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return null;
     throw error;
@@ -180,19 +203,12 @@ async function deleteSchoolNewsDraft(schoolId: number, newsId?: number) {
 /** `GET` - 소식 임시저장 조회, 저장된 초안이 없으면 null */
 async function getSchoolNewsDraft(schoolId: number, newsId?: number) {
   try {
-    return await api
-      .get(schoolNewsDraftPath(schoolId, newsId))
-      .json<ApiResponse<SchoolNewsDraftDto | null>>();
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) {
-      return {
-        status: 404,
-        code: 'NOT_FOUND',
-        message: '',
-        data: null,
-      } satisfies ApiResponse<SchoolNewsDraftDto | null>;
-    }
+    const response = await api.get(schoolNewsDraftPath(schoolId, newsId));
+    if (response.status === 204) return null;
 
+    return (await response.json<ApiResponse<SchoolNewsDraftDto | null>>()).data;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
     throw error;
   }
 }
@@ -211,4 +227,6 @@ export {
   postSchoolNewsImageUploadUrls,
   putSchoolNews,
   putSchoolNewsDraft,
+  putSchoolNewsNotice,
+  type SchoolNewsViewer,
 };

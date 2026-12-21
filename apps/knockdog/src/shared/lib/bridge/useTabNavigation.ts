@@ -3,6 +3,7 @@
 import { useCallback, useMemo } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useBridge } from './BridgeProvider';
+import { blockDemoNavigation } from '@shared/lib/demo-mode';
 import { isNativeWebView } from '@shared/lib/device';
 import { METHODS } from '@knockdog/bridge-core';
 import { buildHref, type Query } from './queryUtils';
@@ -42,6 +43,8 @@ function useTabNavigation() {
 
   const navigateToTab = useCallback(
     async (pathname: TabRoute, query?: Query, mode?: 'owner' | 'guardian') => {
+      if (blockDemoNavigation(pathname)) return;
+
       if (isNative) {
         // 네이티브 환경: 탭 전환 (애니메이션 없이 즉시 전환)
         // mode를 넘기면, Stack 화면(예: 초대 완료)에서도 탭 이름 계산 전에 네이티브

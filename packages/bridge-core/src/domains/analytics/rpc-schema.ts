@@ -6,6 +6,9 @@ import type {
   AnalyticsLogScreenViewResult,
   AnalyticsSetUserIdParams,
   AnalyticsSetUserIdResult,
+  RecordingSupportResult,
+  SetRecordingConsentParams,
+  SetRecordingConsentResult,
 } from './types';
 
 interface AnalyticsRPCSchema {
@@ -20,6 +23,14 @@ interface AnalyticsRPCSchema {
   [METHODS.analyticsSetUserId]: {
     params: AnalyticsSetUserIdParams;
     result: AnalyticsSetUserIdResult;
+  };
+  [METHODS.analyticsGetRecordingSupport]: {
+    params: {};
+    result: RecordingSupportResult;
+  };
+  [METHODS.analyticsSetRecordingConsent]: {
+    params: SetRecordingConsentParams;
+    result: SetRecordingConsentResult;
   };
 }
 

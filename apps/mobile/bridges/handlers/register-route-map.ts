@@ -9,6 +9,11 @@ type NaverOpenRouteParams = {
   mode: NaverRouteMode;
   to: { lat: number; lng: number; name?: string };
   from?: { lat: number; lng: number; name?: string };
+  /**
+   * 네이버 지도 앱이 없을 때의 동작. 생략하면 'store'(앱 스토어로 이동, 기존 동작).
+   * 'none'이면 스토어를 열지 않고 `opened: false`만 돌려준다(호출한 웹이 직접 웹 지도 등으로 대체).
+   */
+  appNotInstalled?: 'store' | 'none';
 };
 
 const NAVER_STORE_URL =
@@ -62,7 +67,15 @@ function registerRouteMapHandlers(router: NativeBridgeRouter) {
       }
     }
 
-    // 3. 앱 미설치 → 스토어로
+    // 3. 앱 미설치: 호출한 쪽이 스토어를 원하지 않으면 열지 않고 알려 준다
+    if (params.appNotInstalled === 'none') {
+      return {
+        opened: false,
+        error: { code: 'ENAVER_APP_NOT_INSTALLED', message: '네이버 지도 앱이 설치되어 있지 않습니다.' },
+      };
+    }
+
+    // 4. 앱 미설치 → 스토어로 (기본 동작)
     try {
       await Linking.openURL(NAVER_STORE_URL);
       return { opened: true, via: 'store_fallback' };

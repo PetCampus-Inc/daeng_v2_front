@@ -251,7 +251,8 @@ export function SearchStateProvider({ children }: { children: ReactNode }) {
       viewportBounds: liveStateRef.current.viewportBounds,
     };
     // URL 입력은 FSM으로 반영하되, URL 재동기화는 건너뜁니다.
-    dispatch({ type: 'URL_SYNC', payload: payloadState }, { skipUrlSync: true });
+    const isRegionSearch = Boolean(urlState.region && urlState.query && urlState.center && urlState.zoom != null);
+    dispatch({ type: 'URL_SYNC', payload: payloadState, isRegionSearch }, { skipUrlSync: true });
   }, [dispatch, urlState, searchUrlState, mapUrlState, writeUrlState, urlWriteVersion]);
 
   const searchState = useMemo(

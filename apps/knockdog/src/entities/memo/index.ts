@@ -11,11 +11,13 @@ export { memoQueryKeys, createMemoQueryOptions } from './config/memoQueryKeys';
 // lib
 export {
   countMemoCharacters,
+  MEMO_INPUT_MAX_CONTENT_LENGTH,
   MEMO_MAX_CONTENT_LENGTH,
   MEMO_MAX_PHOTO_COUNT,
   normalizeMemoContent,
   truncateMemoContent,
 } from './lib/memoContent';
+export { isLegacyMemo } from './lib/isLegacyMemo';
 
 // model
 export type { Photo, MemoItem } from './model/memo';

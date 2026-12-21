@@ -43,6 +43,7 @@ function OwnerMembersHero({ searchQuery, onSearchQueryChange }: OwnerMembersHero
             type='button'
             aria-label='보호자 초대 QR코드'
             data-testid='owner-members-qr-button'
+            data-demo-blocked
             onClick={handleInviteClick}
           >
             <Icon icon='Qr' className='text-text-primary size-6' />

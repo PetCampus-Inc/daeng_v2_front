@@ -6,14 +6,8 @@ import { METHODS } from '@knockdog/bridge-core';
 
 import { useOwnerRole } from '../model/useOwnerRole';
 import { useMypageRoleViewStore } from '../model/mypageRoleViewStore';
-import { useBridge, useTabNavigation } from '@shared/lib/bridge';
+import { useBridge, useIsNativeTabFocused, useTabNavigation } from '@shared/lib/bridge';
 import { isNativeWebView } from '@shared/lib/device';
-
-declare global {
-  interface Window {
-    __knockdogNativeTabFocused?: boolean;
-  }
-}
 
 /** 보호자 전용 메인 탭 경로 중, 이 화면에 "있다"는 사실만으로 보호자 선호도를
  * 확정해도 안전한 것만 포함한다. '/'(내 주변)는 원장 콜드스타트 때도 원장 모드가
@@ -45,29 +39,6 @@ function useHasMypageRoleViewHydrated() {
   }, [hasHydrated]);
 
   return hasHydrated;
-}
-
-/** 네이티브가 주입하는 탭 focus — 백그라운드 탭 WebView가 mode를 덮어쓰지 않게 함 */
-function useIsNativeTabFocused() {
-  const [isFocused, setIsFocused] = useState(() =>
-    typeof window !== 'undefined' ? window.__knockdogNativeTabFocused === true : false
-  );
-
-  useEffect(() => {
-    const handleFocus = () => setIsFocused(true);
-    const handleBlur = () => setIsFocused(false);
-
-    window.addEventListener('knockdog:native-tab-focus', handleFocus);
-    window.addEventListener('knockdog:native-tab-blur', handleBlur);
-    setIsFocused(window.__knockdogNativeTabFocused === true);
-
-    return () => {
-      window.removeEventListener('knockdog:native-tab-focus', handleFocus);
-      window.removeEventListener('knockdog:native-tab-blur', handleBlur);
-    };
-  }, []);
-
-  return isFocused;
 }
 
 /**
@@ -111,6 +82,8 @@ function SyncNativeMainTabModeEffect() {
   }, []);
 
   useEffect(() => {
+    // 일반 웹에는 동기화할 네이티브 탭이 없으므로 앱에 요청하지 않는다.
+    if (!isNativeWebView()) return;
     if (!isResolved || !hasRoleViewHydrated) return;
     if (!isMainTab()) return;
     // 네이티브 탭 focus가 소스 오브 트루스. iOS WKWebView는 활성 탭인데도

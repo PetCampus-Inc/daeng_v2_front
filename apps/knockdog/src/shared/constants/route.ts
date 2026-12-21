@@ -330,6 +330,10 @@ const route = {
       /** 위치기반서비스 이용약관 상세 */
       root: '/terms/location',
     },
+    analytics: {
+      /** 서비스 이용 분석 동의(개인정보 국외 이전) 상세 */
+      root: '/terms/analytics',
+    },
   },
   kindergarten: {
     /** 보호자 똑독로그 탭 */

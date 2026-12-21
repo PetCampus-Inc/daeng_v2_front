@@ -25,7 +25,7 @@ function DiaryOnboardingNoteBanner({ dogName, petId, onWrite }: DiaryOnboardingN
 
   return (
     <>
-      <DiaryNoteBanner dogName={dogName} onClick={handleClick} />
+      <DiaryNoteBanner className="bg-fill-primary-50" dogName={dogName} onClick={handleClick} />
       <DiaryOnboardingSheetPortal dogName={dogName} isOpen={isOpen} onClose={close} onStart={handleStart} />
     </>
   );

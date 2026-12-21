@@ -3,6 +3,7 @@ import { useSearchParams } from 'next/navigation';
 import { OWNER_MEMBER_SEARCH_MAX_LENGTH } from '@views/owner-members-page/config/ownerMembersContent';
 import type { OwnerMembersEmptyStateType } from '@views/owner-members-page/config/ownerMembersEmptyContent';
 import { hasListLoadFailed } from '@views/owner-members-page/lib/hasListLoadFailed';
+import { isDemoApprovalPending } from '@widgets/owner-tour';
 import { useOwnerRole } from '@features/role-conversion';
 
 import { useDebounced } from '@shared/lib/react';
@@ -36,7 +37,10 @@ function resolveInitialFilter(value: string | null): OwnerMembersFilter {
 function useOwnerMembersPage() {
   const searchParams = useSearchParams();
   const [selectedTab, setSelectedTab] = useState<OwnerMembersTab>(() =>
-    resolveInitialTab(searchParams.get(OWNER_MEMBERS_TAB_QUERY_KEY))
+    // 체험에서 승인할 차례면 신청 탭으로 바로 연다.
+    isDemoApprovalPending()
+      ? OWNER_MEMBERS_TAB.pending
+      : resolveInitialTab(searchParams.get(OWNER_MEMBERS_TAB_QUERY_KEY))
   );
   const [selectedFilter, setSelectedFilter] = useState<OwnerMembersFilter>(() =>
     resolveInitialFilter(searchParams.get('filter'))

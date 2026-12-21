@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { isSameDayTaken } from '@views/guardian-reservation-page/lib/guardianReservationConfirm';
 import { STORAGE_KEYS } from '@shared/constants/storage';
 import { safeLocalStorage } from '@shared/lib/storage';
+import { eventBus } from '@shared/utils';
 
 interface BookedVisit {
   id: string;
@@ -130,6 +131,14 @@ function subscribeVisits(listener: () => void) {
     listeners.delete(listener);
   };
 }
+
+eventBus.subscribe('auth:logout', () => {
+  visits = EMPTY_VISITS;
+  cancelledIds = EMPTY_IDS;
+  cancelNotice = null;
+  isHydrated = true;
+  emitVisits();
+});
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {

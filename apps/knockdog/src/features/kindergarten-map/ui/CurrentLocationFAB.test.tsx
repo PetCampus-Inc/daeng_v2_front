@@ -24,6 +24,7 @@ vi.mock('@shared/lib', () => ({
   requestLocationPermission,
   useGeolocationQuery: () => ({ refetch }),
   openSystemSetting,
+  LocationPermissionError: class extends Error {},
 }));
 
 vi.mock('@shared/store', () => ({
@@ -36,17 +37,18 @@ afterEach(() => {
 });
 
 describe('현재 위치 권한 거부', () => {
-  it.each([true, false])('재요청 가능 여부가 %s일 때 안내 시트를 열고 설정으로 이동하지 않는다', async (canAskAgain) => {
-    getLocationPermission.mockResolvedValue('denied');
-    requestLocationPermission.mockResolvedValue({ status: 'denied', canAskAgain });
+  it.each(['denied', 'undetermined'])('초기 권한 상태가 %s일 때 거부하면 안내를 연다', async (status) => {
+    getLocationPermission.mockResolvedValue(status);
+    requestLocationPermission.mockResolvedValue({ status: 'denied', canAskAgain: true });
     const onPermissionDenied = vi.fn();
 
     render(<CurrentLocationFAB onPermissionDenied={onPermissionDenied} />);
     fireEvent.click(screen.getByRole('button', { name: '현재 위치' }));
 
     await waitFor(() => expect(onPermissionDenied).toHaveBeenCalledOnce());
-    expect(setBaseType).toHaveBeenCalledWith('CURRENT');
-    expect(refetch).toHaveBeenCalledOnce();
+    expect(requestLocationPermission).toHaveBeenCalledTimes(status === 'undetermined' ? 1 : 0);
+    expect(setBaseType).not.toHaveBeenCalled();
+    expect(refetch).not.toHaveBeenCalled();
     expect(openSystemSetting).not.toHaveBeenCalled();
     expect(dispatch).not.toHaveBeenCalled();
   });

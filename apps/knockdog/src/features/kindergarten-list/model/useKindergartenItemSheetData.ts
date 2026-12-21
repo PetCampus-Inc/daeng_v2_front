@@ -23,12 +23,16 @@ function toFallbackMain(item: KindergartenListItem, fallbackCoords: { lat: numbe
     },
     roadAddress: item.roadAddress,
     reviewCount: item.reviewCount,
+    rating: item.rating,
+    verified: item.verified,
+    attending: item.attending,
+    connectionStatus: item.connectionStatus,
     serviceTags: item.serviceTags,
     pickupType: item.pickupType,
     banner: item.banner ?? [],
-    bookmarked: false,
-    memo: undefined,
-    phoneNumber: item.phoneNumber,
+    bookmarked: item.bookmarked ?? false,
+    memo: item.memo,
+    phoneNumber: item.phoneNumber?.trim() ?? '',
   };
 }
 
@@ -37,6 +41,8 @@ export function useKindergartenItemSheetData({ item, position }: UseKindergarten
   const fallbackMainData = toFallbackMain(item, position);
 
   return {
-    displayData: mainData ?? fallbackMainData,
+    displayData: mainData
+      ? { ...mainData, phoneNumber: mainData.phoneNumber?.trim() || fallbackMainData.phoneNumber }
+      : fallbackMainData,
   };
 }

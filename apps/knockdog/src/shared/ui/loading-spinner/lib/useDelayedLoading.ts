@@ -1,3 +1,5 @@
+'use client';
+
 import { useEffect, useState } from 'react';
 
 import { LOADING_SPINNER_DELAY_MS } from './constants';

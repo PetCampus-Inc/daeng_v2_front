@@ -25,7 +25,13 @@ function forwardEventTo(webRef: RefObject<RNWebView>, event: string, payload: un
     webRef.current?.injectJavaScript(`window.__bridge?.receive(${safe}); true;`);
   } catch (err) {
     Sentry.captureException(err, {
-      tags: { source: 'bridge' },
+      tags: {
+        source: 'bridge',
+        feature: 'bridge',
+        stage: 'inject',
+        user_outcome: 'unknown',
+        workaround: 'unknown',
+      },
       extra: { event },
     });
     if (__DEV__) {

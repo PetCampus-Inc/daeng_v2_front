@@ -15,5 +15,15 @@ const SORT_OPTIONS: SortOption[] = [
 export function SortSelect() {
   const { rank: sortType, setRank: setSortType } = useListOptionsUrlState();
 
-  return <Dropdown options={SORT_OPTIONS} value={sortType} onChange={setSortType} />;
+  return (
+    <Dropdown
+      options={SORT_OPTIONS}
+      value={sortType}
+      onChange={setSortType}
+      ariaLabel='정렬'
+      labelClassName='text-text-secondary'
+      optionClassName='text-text-secondary'
+      showSelectionIcon={false}
+    />
+  );
 }
