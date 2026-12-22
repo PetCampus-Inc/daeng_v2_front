@@ -34,7 +34,11 @@ PR에서는 변경한 화면의 성능을 최신 `develop` 기준값과 비교�
 | `apps/knockdog/src/views/**` | `views`에 등록된 화면을 선택한다. |
 | `src/entities/**`, `src/widgets/**` | `modulePaths`에 등록한 관련 경로를 모두 선택한다. |
 | `packages/ui/**`, `packages/headless-ui/**`, `apps/knockdog/src/shared/ui/**` | `corePaths`의 `/`와 `/mypage`를 선택한다. 주간 순위가 바뀌어도 자동 교체되지 않는다. |
-| 전역 레이아웃, 설정 파일, 매핑되지 않은 변경 | 하나라도 있으면 전체 경로를 측정한다. |
+| 단위 테스트, Storybook, ESLint·Prettier·Vitest 등 개발 도구 설정 | 선택에서 제외한다. 제외 대상만 바뀌면 PR 빌드와 측정, 코멘트 작성을 건너뛴다. |
+| 공통 유틸·Hooks·전역 상태, 미등록 화면 등 매핑되지 않은 변경 | PR에서는 `/`와 `/mypage`를 선택한다. 다른 화면도 직접 수정했으면 해당 화면을 추가한다. |
+| 앱 레이아웃, 빌드 설정, 패키지 명세·잠금 파일, Lighthouse 측정 설정 | 한 파일만 포함돼도 전체 경로를 측정한다. |
+
+예를 들어 공통 유틸만 변경한 PR은 기준값 재사용 시 약 4분 54초~5분 50초로 예상한다. 핵심 화면 밖의 성능 저하는 PR에서 놓칠 수 있어 `develop`에서는 매핑되지 않은 변경에 대해 전체 기준값을 갱신한다. 매일 03:00 전체 측정도 유지한다. 일부 개발 도구 변경은 워크플로우가 시작된 뒤 파일 선택 단계에서 종료되므로 준비 시간은 발생할 수 있다.
 
 ## 측정 페이지 추가
 
@@ -54,7 +58,7 @@ DEV 계정으로 직접 진입했을 때 목적 화면이 열리는지 확인한
 
 ### 2. 변경 파일과 연결
 
-[selectPages.cjs](selectPages.cjs)의 `views` 객체에 `apps/knockdog/src/views/` 아래의 뷰 폴더 이름과 경로를 연결한다. 이 매핑을 생략하면 뷰 변경 시 전체 측정으로 넘어간다.
+[selectPages.cjs](selectPages.cjs)의 `views` 객체에 `apps/knockdog/src/views/` 아래의 뷰 폴더 이름과 경로를 연결한다. 이 매핑을 생략하면 PR에서 해당 뷰 대신 핵심 화면 2개를 측정한다.
 
 ```js
 'sample-page': '/sample',

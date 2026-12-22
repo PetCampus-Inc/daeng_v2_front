@@ -26,10 +26,29 @@ const views = {
   'owner-kindergarten-news-page': '/owner/news',
 };
 
-function selectPages(files) {
+function isIgnored(file) {
+  return /^(docs|e2e|apps\/(mobile|storybook)|packages\/config-eslint|packages\/headless-ui\/vaul\/test|\.husky|\.vscode)\//.test(file) ||
+    /(^|\/)(__tests__|tests|\.storybook|stories)\//.test(file) ||
+    /\.md$|\.(test|spec|stories|story)\.[cm]?[jt]sx?$/.test(file) ||
+    /(^|\/)(\.prettier(ignore|rc.*)|\.eslintrc.*|\.eslintignore|\.editorconfig|(?:eslint|prettier|jest|playwright|commitlint|lint-staged|vitest)\.(config|workspace)\.[cm]?[jt]s)$/.test(file);
+}
+
+function changesMeasurement(file) {
+  return /^(lighthouse\/|lighthouserc\.cjs$|\.github\/workflows\/lighthouse\.yml$|pnpm-lock\.yaml$)/.test(file);
+}
+
+function requiresAllPages(file) {
+  return changesMeasurement(file) ||
+    /^apps\/knockdog\/app\/(?:.*\/)?layout\.[jt]sx?$/.test(file) ||
+    /^packages\/config-typescript\//.test(file) ||
+    /(^|\/)(package\.json|pnpm-workspace\.yaml|turbo\.json|tsconfig(?:\..+)?\.json|\.npmrc|(?:next|postcss|tailwind|vite|webpack|babel|rollup|tsup)\.config\.[cm]?[jt]s)$/.test(file);
+}
+
+function selectPages(files, { forBaseline = false } = {}) {
   const selected = new Set();
   for (const file of files) {
-    if (/^(docs|e2e|apps\/mobile)\/|\.md$/.test(file)) continue;
+    if (isIgnored(file)) continue;
+    if (requiresAllPages(file)) return paths;
     if (/^(packages\/(ui|headless-ui)|apps\/knockdog\/src\/shared\/ui)\//.test(file)) {
       corePaths.forEach(path => selected.add(path));
       continue;
@@ -42,9 +61,14 @@ function selectPages(files) {
     const view = file.match(/^apps\/knockdog\/src\/views\/([^/]+)\//)?.[1];
     const route = file.match(/^apps\/knockdog\/app\/\((?:main|stack)\)(.*?)\/page\.tsx$/)?.[1];
     const path = view ? views[view] : route?.replace(/^\/\(home\)$/, '/');
-    // 레이아웃, 공통 모듈, 매핑되지 않은 변경은 누락 방지를 위해 전체 측정한다.
-    if (!paths.includes(path)) return paths;
-    selected.add(path);
+    if (paths.includes(path)) {
+      selected.add(path);
+    } else if (forBaseline) {
+      // develop에서는 미등록 변경의 영향을 다른 화면의 기준값에도 반영한다.
+      return paths;
+    } else {
+      corePaths.forEach(corePath => selected.add(corePath));
+    }
   }
   return paths.filter(path => selected.has(path));
 }
@@ -52,7 +76,13 @@ function selectPages(files) {
 if (require.main === module) {
   const files = fs.readFileSync(0, 'utf8').split('\0').filter(Boolean);
   const selected = selectPages(files);
-  if (!selected.length) process.exit(0);
+  if (!selected.length) {
+    console.log('LHCI_SKIP=true');
+    process.exit(0);
+  }
+  if (files.some(file => !isIgnored(file) && changesMeasurement(file))) {
+    console.log('LHCI_REMEASURE=true');
+  }
   console.log(`LHCI_PATHS=${JSON.stringify(selected)}`);
 }
 

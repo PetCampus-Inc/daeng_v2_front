@@ -52,6 +52,11 @@ test('문서만 바뀌면 측정 없이 최신 SHA에 연결하고 30시간이 �
   assert.deepEqual(selectUpdates(reused, [], now + 30 * 3600000), paths);
 });
 
+test('develop은 미등록 코드의 기준값을 전체 갱신하고 테스트 변경은 제외한다', () => {
+  assert.deepEqual(selectUpdates(previous, ['apps/knockdog/src/shared/lib/date.ts'], now), paths);
+  assert.deepEqual(selectUpdates(previous, ['lighthouse/selectPages.test.cjs', 'apps/storybook/package.json'], now), []);
+});
+
 test('불완전한 결과는 이전 값으로 덮어 감추지 않는다', () => {
   assert.throws(() => mergeBaseline(previous, null, ['/'], newSha));
   assert.throws(() => mergeBaseline(null, null, [], newSha));

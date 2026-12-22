@@ -34,8 +34,39 @@ test('구성원 데이터 변경은 연결된 원장 화면을 모두 선택한�
   assert.deepEqual(new Set(selected), new Set(['/owner', '/owner/members', '/owner/daily']));
 });
 
-test('전역 코드와 매핑되지 않은 화면은 전체 측정한다', () => {
-  for (const file of ['apps/knockdog/app/layout.tsx', 'apps/knockdog/src/views/new/index.ts']) {
+test('테스트, Storybook, 개발 도구는 단독 및 혼합 변경에서 제외한다', () => {
+  const ignored = [
+    'apps/storybook/package.json', 'packages/ui/Button.stories.tsx', 'apps/knockdog/.storybook/main.ts',
+    'apps/knockdog/src/views/mypage/ui/Page.test.tsx', 'packages/ui/__tests__/Button.tsx',
+    'lighthouse/selectPages.test.cjs', 'src/util.spec.ts', 'vitest.workspace.ts', 'eslint.config.js',
+    'packages/config-eslint/base.js', '.prettierrc.json', '.husky/pre-commit',
+  ];
+  assert.deepEqual(selectPages(ignored), []);
+  const cli = files => execFileSync(process.execPath, ['lighthouse/selectPages.cjs'], {
+    input: files.join('\0') + '\0', encoding: 'utf8',
+  }).trim();
+  assert.equal(cli(ignored), 'LHCI_SKIP=true');
+  assert.equal(cli([...ignored, 'apps/knockdog/app/(main)/save/page.tsx']), 'LHCI_PATHS=["/save"]');
+  assert.match(cli(['pnpm-lock.yaml']), /^LHCI_REMEASURE=true/);
+});
+
+test('공통 코드와 미등록 변경은 핵심 두 화면과 직접 영향받는 화면을 합친다', () => {
+  for (const file of [
+    'apps/knockdog/src/shared/lib/date.ts', 'apps/knockdog/src/shared/hooks/useData.ts',
+    'apps/knockdog/src/views/new/index.ts', 'apps/knockdog/app/(main)/new/page.tsx',
+  ]) {
+    assert.deepEqual(new Set(selectPages([file])), new Set(['/', '/mypage']));
+    assert.deepEqual(new Set(selectPages([file, 'apps/knockdog/src/widgets/save-tabs/index.ts'])),
+      new Set(['/', '/mypage', '/save']));
+  }
+});
+
+test('레이아웃, 빌드 설정, 측정 환경 변경은 전체 측정한다', () => {
+  for (const file of [
+    'apps/knockdog/app/layout.tsx', 'apps/knockdog/app/(main)/layout.tsx', 'apps/knockdog/next.config.js',
+    'pnpm-lock.yaml', 'turbo.json', 'packages/ui/package.json', 'lighthouserc.cjs',
+    'lighthouse/selectPages.cjs', '.github/workflows/lighthouse.yml',
+  ]) {
     assert.deepEqual(selectPages(['apps/knockdog/app/(main)/save/page.tsx', file]), Object.keys(pages));
   }
 });

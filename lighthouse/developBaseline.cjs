@@ -16,7 +16,7 @@ function isValidBaseline(snapshot, sha) {
 }
 
 function selectUpdates(previous, files, now = Date.now()) {
-  const selected = new Set(selectPages(files));
+  const selected = new Set(selectPages(files, { forBaseline: true }));
   for (const page of previous.pages) {
     if (now - Date.parse(page.measuredAt) >= maxAge) selected.add(page.pathname);
   }

@@ -21,6 +21,22 @@ on:
       - '**/*.md'
       - 'apps/mobile/**'
       - 'e2e/**'
+      - 'apps/storybook/**'
+      - '**/.storybook/**'
+      - '**/__tests__/**'
+      - '**/tests/**'
+      - '**/*.test.*'
+      - '**/*.spec.*'
+      - '**/*.stories.*'
+      - 'packages/config-eslint/**'
+      - 'packages/headless-ui/vaul/test/**'
+      - '.husky/**'
+      - '.vscode/**'
+      - '**/eslint.config.*'
+      - '**/vitest.config.*'
+      - 'vitest.workspace.ts'
+      - '.prettierignore'
+      - '.prettierrc.json'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
@@ -78,7 +94,7 @@ jobs:
           git diff --name-only --no-renames -z "$BASE_SHA" | node lighthouse/selectPages.cjs >> "$GITHUB_ENV"
 
       - name: Restore latest usable develop baseline
-        if: github.event_name != 'schedule'
+        if: env.LHCI_SKIP != 'true' && github.event_name != 'schedule'
         id: restore
         env:
           GH_TOKEN: ${{ github.token }}
@@ -87,7 +103,7 @@ jobs:
           set -eo pipefail
           query="branch=develop&status=success&per_page=50"
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            if ! git diff --quiet "$BASE_SHA" -- .github/workflows/lighthouse.yml lighthouserc.cjs lighthouse/ pnpm-lock.yaml; then
+            if [ "$LHCI_REMEASURE" = true ]; then
               echo "Measurement settings changed. Measuring develop locally."
               exit 0
             fi
@@ -122,7 +138,7 @@ jobs:
           echo "No usable baseline. Measuring develop locally."
 
       - name: Estimate build and collection time
-        if: steps.restore.outputs.reuse != 'true'
+        if: env.LHCI_SKIP != 'true' && steps.restore.outputs.reuse != 'true'
         env:
           REPEAT_BASELINE: ${{ github.event_name == 'pull_request' && steps.restore.outputs.hit != 'true' }}
         run: |
@@ -131,12 +147,12 @@ jobs:
           echo "$estimate" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Locate pnpm store
-        if: steps.restore.outputs.reuse != 'true'
+        if: env.LHCI_SKIP != 'true' && steps.restore.outputs.reuse != 'true'
         id: store
         run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
 
       - name: Restore pnpm cache
-        if: steps.restore.outputs.reuse != 'true'
+        if: env.LHCI_SKIP != 'true' && steps.restore.outputs.reuse != 'true'
         id: pnpm
         uses: actions/cache/restore@v6
         with:
@@ -144,17 +160,17 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-pnpm-lighthouse-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: Install dependencies
-        if: steps.restore.outputs.reuse != 'true'
+        if: env.LHCI_SKIP != 'true' && steps.restore.outputs.reuse != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Setup Chrome
-        if: steps.restore.outputs.reuse != 'true'
+        if: env.LHCI_SKIP != 'true' && steps.restore.outputs.reuse != 'true'
         id: setup-chrome
         uses: browser-actions/setup-chrome@v1
 
       - name: Restore Turbo cache
         id: turbo
-        if: steps.restore.outputs.reuse != 'true'
+        if: env.LHCI_SKIP != 'true' && steps.restore.outputs.reuse != 'true'
         uses: actions/cache/restore@v6
         with:
           path: .turbo/cache
@@ -164,7 +180,7 @@ jobs:
 
       - name: Restore Next.js cache
         id: nextjs
-        if: steps.restore.outputs.reuse != 'true'
+        if: env.LHCI_SKIP != 'true' && steps.restore.outputs.reuse != 'true'
         uses: actions/cache/restore@v6
         with:
           path: apps/knockdog/.next/cache
@@ -173,7 +189,7 @@ jobs:
             ${{ runner.os }}-nextjs-lighthouse-v2-${{ hashFiles('pnpm-lock.yaml') }}-
 
       - name: Prepare shared measurement script
-        if: steps.restore.outputs.reuse != 'true'
+        if: env.LHCI_SKIP != 'true' && steps.restore.outputs.reuse != 'true'
         run: |
           echo "CHROME_PATH=${{ steps.setup-chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
           cat > "$RUNNER_TEMP/measure.sh" <<'SCRIPT'
@@ -212,7 +228,7 @@ jobs:
           SCRIPT
 
       - name: Measure develop and validate baseline
-        if: steps.restore.outputs.reuse != 'true' && steps.restore.outputs.hit != 'true'
+        if: env.LHCI_SKIP != 'true' && steps.restore.outputs.reuse != 'true' && steps.restore.outputs.hit != 'true'
         id: baseline
         continue-on-error: ${{ github.event_name == 'pull_request' }}
         env:
@@ -270,7 +286,7 @@ jobs:
           key: ${{ steps.nextjs.outputs.cache-primary-key }}
 
       - name: Isolate develop reports before measuring PR
-        if: github.event_name == 'pull_request' && steps.restore.outputs.hit != 'true'
+        if: env.LHCI_SKIP != 'true' && github.event_name == 'pull_request' && steps.restore.outputs.hit != 'true'
         run: |
           for dir in .lighthouseci lighthouse-results; do
             if [ -d "$dir" ]; then
@@ -279,12 +295,12 @@ jobs:
           done
 
       - name: Measure PR
-        if: github.event_name == 'pull_request'
+        if: env.LHCI_SKIP != 'true' && github.event_name == 'pull_request'
         id: lhci
         run: bash "$RUNNER_TEMP/measure.sh" "$GITHUB_WORKSPACE" PR
 
       - name: Post PR comment
-        if: always() && github.event_name == 'pull_request'
+        if: always() && env.LHCI_SKIP != 'true' && github.event_name == 'pull_request'
         env:
           LHCI_BASELINE_PATH: ${{ runner.temp }}/develop.json
           BASE_SHA: ${{ steps.prepare.outputs.base }}
