@@ -134,6 +134,22 @@ GitHub Actions가 지난주 오류를 집계하고, 필요한 버그를
 
 ## 장애 대응
 
+### Sentry priority에서 403이 발생할 때
+
+1. `Apply priority rules` 로그에서 실패한 프로젝트와 HTTP 메서드를 확인한다.
+   [이슈 목록 조회](https://docs.sentry.io/api/events/list-a-projects-issues/)에는 `event:read`,
+   [우선순위 변경](https://docs.sentry.io/api/events/update-an-issue/)에는 `event:write`가 필요하다.
+2. 토큰 발급 계정이 `petcampus`의 `knockdog-web`과 `knockdog-mobile` 모두에 접근하고 이슈를 수정할 수 있는지 확인한다.
+   웹 조회에서 중단되면 앱 권한은 아직 검증되지 않은 상태다.
+3. 필요한 경우 [Sentry Personal Tokens](https://sentry.io/settings/account/api/auth-tokens/)에서
+   Issue & Event의 읽기·쓰기 권한을 포함한 토큰을 발급하고 저장소 Actions Secret `SENTRY_AUTH_TOKEN`을 교체한다.
+   주간 리포트의 `SENTRY_MONITOR_AUTH_TOKEN`과 빌드 환경 토큰은 그대로 둔다.
+4. 교체 후 [Sentry priority](https://github.com/PetCampus-Inc/daeng_v2_front/actions/workflows/sentry-priority.yml)를
+   `develop`에서 새로 실행한다. 두 프로젝트 처리 후 `updated N`으로 끝나는지 확인한다.
+   `updated 0`이면 변경 대상이 없어 쓰기 권한은 실제로 사용되지 않았다.
+
+### 주간 리포트
+
 | 증상                        | 확인 순서                                                                                                                                                                         |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 알림이 오지 않음            | Actions에서 예약 실행 여부와 실패 단계를 확인한다. `sample`과 `preview`는 발송하지 않는다. 테스트·의존성 설치 단계가 실패하면 조회와 발송도 시작되지 않는다.                      |
