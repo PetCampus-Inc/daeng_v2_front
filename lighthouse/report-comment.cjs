@@ -23,6 +23,7 @@ const {
   REGRESSION,
   REQUIRED_RUNS,
 } = require('./lib/metrics.cjs');
+const { assessPriority, formatSamples } = require('./lib/priority.cjs');
 
 function buildMarkdown(pages, baseline, completeness) {
   const hasBaseline = Boolean(baseline?.pages?.length);
@@ -46,6 +47,11 @@ function buildMarkdown(pages, baseline, completeness) {
     lines.push(`### ${page.label}`);
     lines.push('');
     lines.push(`\`${page.pathname}\` · median of ${page.runs} valid run(s)`);
+    const { tier, reason } = assessPriority(page);
+    lines.push('', `**${tier}** · ${reason} · ${formatSamples(page)}`);
+    if (page.baseline?.measuredAt && page.baseline.commitSha) {
+      lines.push('', `기준 실측 · ${page.baseline.measuredAt} · \`${page.baseline.commitSha.slice(0, 12)}\``);
+    }
     if (page.redirected) {
       lines.push('');
       lines.push(
