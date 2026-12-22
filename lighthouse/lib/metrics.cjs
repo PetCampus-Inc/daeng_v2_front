@@ -4,15 +4,13 @@ const path = require('path');
 const COMMENT_MARKER = '<!-- lighthouse-ci-report -->';
 const RESULTS_DIR = path.join(process.cwd(), 'lighthouse-results');
 const LIGHTHOUSE_CI_DIR = path.join(process.cwd(), '.lighthouseci');
-const BASELINE_PATH = path.join(process.cwd(), 'lighthouse', 'baselines', 'latest.json');
+const BASELINE_PATH = process.env.LHCI_BASELINE_PATH || path.join(process.cwd(), 'lighthouse', 'baselines', 'latest.json');
 
-const PAGE_LABELS = {
-  '/compare': 'Guardian Kindergarten',
-  '/compare/album': 'Guardian Album',
-  '/owner/album': 'Owner Album',
-  '/mypage': 'Guardian MyPage',
-  '/owner/members': 'Owner Members',
-};
+const config = require('../../lighthouserc.cjs');
+const PAGE_LABELS = Object.fromEntries(config.ci.collect.url.map(url => {
+  const pathname = new URL(url).pathname;
+  return [pathname, config.pages[pathname]];
+}));
 
 /** LHCI numberOfRuns 과 동일 — baseline / Regression Overall 완전성 기준 */
 const REQUIRED_RUNS = 3;
@@ -83,6 +81,7 @@ function loadRuns() {
       .map((name) => {
         const report = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
         return {
+          fetchedAt: Date.parse(report.fetchTime) || 0,
           requestedUrl: report.requestedUrl || report.finalUrl,
           finalUrl: report.finalUrl || report.finalDisplayedUrl,
           performance: report.categories?.performance?.score ?? null,
@@ -120,16 +119,30 @@ function aggregateByPage(runs) {
 
   return [...byPath.entries()].map(([pathname, pageRuns]) => {
     const redirectRuns = pageRuns.filter((r) => isRedirectRun(r, pathname));
-    const validRuns = pageRuns.filter((r) => !isRedirectRun(r, pathname));
+    const validRuns = pageRuns.filter((r) => !isRedirectRun(r, pathname))
+      .sort((a, b) => a.fetchedAt - b.fetchedAt);
 
     const perf = median(validRuns.map((r) => r.performance).filter((v) => v != null));
     const lcp = median(validRuns.map((r) => r.lcp).filter((v) => v != null));
     const tbt = median(validRuns.map((r) => r.tbt).filter((v) => v != null));
     const cls = median(validRuns.map((r) => r.cls).filter((v) => v != null));
     const fcp = median(validRuns.map((r) => r.fcp).filter((v) => v != null));
+    const complete = validRuns.length === REQUIRED_RUNS && validRuns.every(run =>
+      [run.performance, run.lcp, run.tbt, run.cls, run.fcp].every(Number.isFinite)
+    );
+    const samples = complete ? {
+      firstLcp: validRuns[0].lcp,
+      maxLcp: Math.max(...validRuns.map(run => run.lcp)),
+      maxTbt: Math.max(...validRuns.map(run => run.tbt)),
+      maxCls: Math.max(...validRuns.map(run => run.cls)),
+      poorRuns: validRuns.filter(run => [gradeLcp(run.lcp), gradeCls(run.cls), gradeTbt(run.tbt)]
+        .some(grade => grade.label === 'Poor')).length,
+    } : null;
 
     return {
       pathname,
+      samples,
+      measuredAt: validRuns.at(-1)?.fetchedAt ? new Date(validRuns.at(-1).fetchedAt).toISOString() : null,
       label: PAGE_LABELS[pathname] || pathname,
       runs: validRuns.length,
       redirectCount: redirectRuns.length,
@@ -153,6 +166,7 @@ function assessCompleteness(pages) {
   const byPath = new Map(pages.map((page) => [page.pathname, page]));
   const expectedPaths = Object.keys(PAGE_LABELS);
   const missing = [];
+  const invalid = [];
   const fewerThanRequired = [];
   const moreThanRequired = [];
 
@@ -162,18 +176,20 @@ function assessCompleteness(pages) {
       missing.push(pathname);
       continue;
     }
+    if (page.runs === REQUIRED_RUNS && page.samples === null) invalid.push(pathname);
     if (page.runs < REQUIRED_RUNS) fewerThanRequired.push({ pathname, runs: page.runs });
     if (page.runs > REQUIRED_RUNS) moreThanRequired.push({ pathname, runs: page.runs });
   }
 
   const complete =
-    missing.length === 0 && fewerThanRequired.length === 0 && moreThanRequired.length === 0;
+    !invalid.length && !missing.length && !fewerThanRequired.length && !moreThanRequired.length;
 
   return {
     complete,
     requiredRuns: REQUIRED_RUNS,
     expectedPaths,
     missing,
+    invalid,
     fewerThanRequired,
     moreThanRequired,
   };
@@ -181,6 +197,7 @@ function assessCompleteness(pages) {
 
 function formatCompletenessIssues(completeness) {
   const lines = [];
+  if (completeness.invalid.length) lines.push('missing metrics: ' + completeness.invalid.join(', '));
   if (completeness.missing.length) {
     lines.push(`missing: ${completeness.missing.join(', ')}`);
   }
@@ -212,6 +229,8 @@ function toBaselinePayload(pages) {
       tbt: page.tbt,
       cls: page.cls,
       fcp: page.fcp,
+      samples: page.samples,
+      measuredAt: page.measuredAt,
     })),
   };
 }

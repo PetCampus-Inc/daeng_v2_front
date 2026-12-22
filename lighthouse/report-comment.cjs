@@ -1,154 +1,103 @@
 #!/usr/bin/env node
-/**
- * 최신 LHCI 결과 + baseline 비교 → PR 코멘트 마크다운 (stdout)
- *
- * PR Overall = Regression (baseline 대비)
- * Absolute Health = Web Vitals 참고용
- *
- * Regression Overall은 PAGE_LABELS 전 경로가 유효 run 정확히 3개일 때만 complete.
- * 불완전하면 INCOMPLETE로 표시하고 페이지별 리포트 흐름은 유지.
- */
 const {
-  COMMENT_MARKER,
-  loadRuns,
-  aggregateByPage,
-  loadBaseline,
-  attachRegression,
-  assessCompleteness,
-  formatCompletenessIssues,
-  worstRegressionKey,
-  formatMs,
-  formatMsRaw,
-  formatPct,
-  REGRESSION,
-  REQUIRED_RUNS,
+  COMMENT_MARKER, PAGE_LABELS, REQUIRED_RUNS, REGRESSION, loadRuns, aggregateByPage,
+  loadBaseline, attachRegression, assessCompleteness, formatMs, formatMsRaw, formatPct,
 } = require('./lib/metrics.cjs');
+const { assessPriority, formatSamples } = require('./lib/priority.cjs');
 
-function buildMarkdown(pages, baseline, completeness) {
-  const hasBaseline = Boolean(baseline?.pages?.length);
-  const lines = [
-    COMMENT_MARKER,
-    '## Lighthouse Performance Summary',
-    '',
-    hasBaseline
-      ? `_non-blocking · PR Overall = **Regression** · Absolute = 참고 · baseline \`${baseline.savedAt}\`_`
-      : '_non-blocking · baseline 없음 → Regression 생략 · Absolute만 표시_',
-    '',
-  ];
+const metrics = [
+  ['lcp', 'LCP', formatMs],
+  ['tbt', 'TBT', formatMsRaw],
+  ['cls', 'CLS', value => value?.toFixed(3) ?? '—'],
+  ['performance', '성능 점수', value => value ?? '—'],
+  ['fcp', 'FCP', formatMs],
+];
+const verdict = {
+  bad: '🔴 성능 저하',
+  warn: '🟡 주의',
+  good: '🟢 안정',
+  none: '⚪ 기준 없음',
+  incomplete: '⚪ 측정 미완료',
+};
+const health = { Good: '양호', NI: '개선 필요', Poor: '불량' };
 
-  if (!pages.length) {
-    lines.push('⚠️ 리포트 JSON이 없습니다. collect 단계를 확인하세요.');
-    lines.push('');
-    return lines.join('\n');
-  }
-
-  for (const page of pages) {
-    lines.push(`### ${page.label}`);
-    lines.push('');
-    lines.push(`\`${page.pathname}\` · median of ${page.runs} valid run(s)`);
-    if (page.redirected) {
-      lines.push('');
-      lines.push(
-        `> ⚠️ 최종 URL이 요청 path와 다른 run ${page.redirectCount}건 제외 (로그인 리다이렉트 등).`
-      );
-    }
-    lines.push('');
-
-    if (page.regressions) {
-      lines.push('| Metric | Value | Absolute | Baseline | Change | Regression |');
-      lines.push('| --- | --- | --- | --- | --- | --- |');
-      lines.push(
-        `| LCP | ${formatMs(page.lcp)} | ${page.lcpGrade.emoji} ${page.lcpGrade.label} | ${formatMs(page.regressions.lcp.baseline)} | ${formatPct(page.regressions.lcp.ratio)} | ${page.regressions.lcp.grade.emoji} ${page.regressions.lcp.grade.label} |`
-      );
-      lines.push(
-        `| TBT | ${formatMsRaw(page.tbt)} | ${page.tbtGrade.emoji} ${page.tbtGrade.label} | ${formatMsRaw(page.regressions.tbt.baseline)} | ${formatPct(page.regressions.tbt.ratio)} | ${page.regressions.tbt.grade.emoji} ${page.regressions.tbt.grade.label} |`
-      );
-      lines.push(
-        `| CLS | ${page.cls == null ? '—' : page.cls.toFixed(3)} | ${page.clsGrade.emoji} ${page.clsGrade.label} | ${page.regressions.cls.baseline == null ? '—' : page.regressions.cls.baseline.toFixed(3)} | ${formatPct(page.regressions.cls.ratio)} | ${page.regressions.cls.grade.emoji} ${page.regressions.cls.grade.label} |`
-      );
-      lines.push(
-        `| Performance | ${page.performance ?? '—'} | — | ${page.regressions.performance.baseline ?? '—'} | ${formatPct(page.regressions.performance.ratio)} | ${page.regressions.performance.grade.emoji} ${page.regressions.performance.grade.label} |`
-      );
-      lines.push(`| FCP | ${formatMs(page.fcp)} | — | ${formatMs(page.baseline?.fcp)} | — | — |`);
-    } else {
-      lines.push('| Metric | Value | Absolute |');
-      lines.push('| --- | --- | --- |');
-      lines.push(`| LCP | ${formatMs(page.lcp)} | ${page.lcpGrade.emoji} ${page.lcpGrade.label} |`);
-      lines.push(`| TBT | ${formatMsRaw(page.tbt)} | ${page.tbtGrade.emoji} ${page.tbtGrade.label} |`);
-      lines.push(
-        `| CLS | ${page.cls == null ? '—' : page.cls.toFixed(3)} | ${page.clsGrade.emoji} ${page.clsGrade.label} |`
-      );
-      lines.push(`| Performance | ${page.performance ?? '—'} | — |`);
-      lines.push(`| FCP | ${formatMs(page.fcp)} | — |`);
-    }
-
-    lines.push('');
-  }
-
-  const pagesForAbsolute = pages.filter((p) => p.runs > 0);
-  const hasPoor = pagesForAbsolute.some(
-    (p) => p.lcpGrade.label === 'Poor' || p.tbtGrade.label === 'Poor' || p.clsGrade.label === 'Poor'
-  );
-  const hasNi = pagesForAbsolute.some(
-    (p) => p.lcpGrade.label === 'NI' || p.tbtGrade.label === 'NI' || p.clsGrade.label === 'NI'
-  );
-
-  let absoluteEmoji = '🟢';
-  let absoluteLabel = 'GOOD';
-  if (hasPoor) {
-    absoluteEmoji = '🔴';
-    absoluteLabel = 'BAD';
-  } else if (hasNi) {
-    absoluteEmoji = '🟡';
-    absoluteLabel = 'WARN';
-  }
-
-  lines.push('---');
-  lines.push('');
-  lines.push(`**Absolute Health (참고):** ${absoluteEmoji} ${absoluteLabel}`);
-  lines.push('');
-
-  if (!hasBaseline) {
-    lines.push('**Regression Overall:** — (baseline 없음 · `pnpm lighthouse:baseline`으로 저장)');
-    lines.push('');
-    return lines.join('\n');
-  }
-
-  if (!completeness.complete) {
-    lines.push(`**Regression Overall:** ⚪ INCOMPLETE`);
-    lines.push('');
-    lines.push(
-      `Reason: need exactly ${REQUIRED_RUNS} valid (non-redirect) runs for every PAGE_LABELS path`
-    );
-    for (const issue of formatCompletenessIssues(completeness)) {
-      lines.push(`- ${issue}`);
-    }
-    lines.push('');
-    return lines.join('\n');
-  }
-
-  const { worst, reason } = worstRegressionKey(pages);
-  const regressionMap = {
-    none: { emoji: '⚪', label: 'N/A' },
-    good: { emoji: '🟢', label: 'GOOD' },
-    warn: { emoji: '🟡', label: 'WARN' },
-    bad: { emoji: '🔴', label: 'BAD' },
-  };
-  const overall = regressionMap[worst] || regressionMap.none;
-
-  lines.push(`**Regression Overall:** ${overall.emoji} ${overall.label}`);
-  lines.push('');
-  lines.push(`Reason: ${reason}`);
-  lines.push('');
-  lines.push(
-    `_Thresholds: GOOD ≤${REGRESSION.GOOD_MAX * 100}% · WARN ≤${REGRESSION.WARN_MAX * 100}% · BAD >${REGRESSION.WARN_MAX * 100}% · non-blocking_`
-  );
-  lines.push('');
-
-  return lines.join('\n');
+function changePercent(id, change) {
+  if (!change?.baseline || change.ratio == null || (id === 'cls' && change.baseline < 0.05)) return '';
+  return formatPct(id === 'performance' ? -change.ratio : change.ratio);
 }
 
-const baseline = loadBaseline();
-const pages = attachRegression(aggregateByPage(loadRuns()), baseline);
-const completeness = assessCompleteness(pages);
-process.stdout.write(buildMarkdown(pages, baseline, completeness));
+function summarize(page) {
+  if (!page.samples) return { page, key: 'incomplete' };
+  const changes = metrics.filter(([id]) => id !== 'fcp').map(([id, label, format]) => {
+    const change = page.regressions?.[id];
+    if (change?.ratio == null) return null;
+    const { baseline, current, ratio, grade } = change;
+    const delta = changePercent(id, change);
+    const percent = delta ? ` (${delta})` : '';
+    return { key: grade.key, ratio, text: `${label} ${format(baseline)} → ${format(current)}${percent}` };
+  });
+  if (changes.includes(null)) return { page, key: 'none' };
+  const worst = changes.sort((a, b) => b.ratio - a.ratio)[0];
+  return { page, ...worst };
+}
+
+function buildMarkdown(pages, outcome = 'success') {
+  const { complete, missing, expectedPaths } = assessCompleteness(pages);
+  const rows = pages.filter(page => expectedPaths.includes(page.pathname)).map(summarize)
+    .sort((a, b) => (b.ratio ?? -Infinity) - (a.ratio ?? -Infinity));
+  const incomplete = outcome !== 'success' || !complete;
+  const overall = incomplete ? 'incomplete' : rows.some(row => row.key === 'none') ? 'none' : rows[0].key;
+  const lines = [
+    COMMENT_MARKER,
+    `## Lighthouse · ${verdict[overall]}`,
+    '',
+    `**${rows.filter(row => row.page.samples).length}/${expectedPaths.length}개 화면 측정 완료** · 화면별 ${REQUIRED_RUNS}회 중앙값 · 머지 차단 없음`,
+    '',
+  ];
+  if (incomplete) {
+    lines.push('> 측정이 끝나지 않아 전체 판정을 보류했습니다. Actions 로그와 유효 측정 횟수를 확인하세요.', '');
+    if (missing.length) lines.push(`누락 화면 · ${missing.map(path => PAGE_LABELS[path]).join(', ')}`, '');
+  } else if (overall === 'none') {
+    lines.push('> 일부 또는 전체 화면의 기준값이 없어 전체 비교를 생략했습니다.', '');
+  }
+  for (const row of rows) {
+    if (row.key === 'bad' || row.key === 'warn') lines.push(`- **${row.page.label}** · ${row.text}`);
+  }
+  if (!rows.length) return lines.join('\n');
+
+  lines.push('', '| 화면 | 기준 대비 | 우선순위 | 점수 | LCP | TBT | CLS |',
+    '| --- | --- | --- | ---: | ---: | ---: | ---: |');
+  for (const { page, key } of rows) {
+    const { tier } = assessPriority(page);
+    lines.push(`| ${page.label} | ${verdict[key]} | ${tier} | ${page.performance ?? '—'} | ${formatMs(page.lcp)} | ${formatMsRaw(page.tbt)} | ${page.cls?.toFixed(3) ?? '—'} |`);
+  }
+  lines.push('', '기준 대비는 이번 변경의 영향이고, P0~P2는 현재 화면의 개선 우선순위입니다. P0가 가장 시급합니다.', '',
+    '<details><summary>화면별 지표와 판정 기준 보기</summary>', '',
+    `악화율 ${REGRESSION.GOOD_MAX * 100}% 이하 안정 · ${REGRESSION.WARN_MAX * 100}% 이하 주의 · 그 이상 성능 저하`,
+    '', '점수는 낮아질수록, 시간과 CLS는 높아질수록 악화됩니다. 기준 CLS가 0.05 미만이면 증가량 0.05 초과는 주의, 0.10 초과는 성능 저하입니다. FCP는 참고용입니다.', '');
+  for (const { page } of rows) {
+    const { tier, reason } = assessPriority(page);
+    lines.push(`### ${page.label} · \`${page.pathname}\``, '',
+      `**${tier}** · ${reason} · 유효 ${page.runs}회 · 리다이렉트 제외 ${page.redirectCount}회`, '',
+      formatSamples(page), '');
+    if (page.baseline?.measuredAt) {
+      lines.push(`기준 측정 · ${page.baseline.measuredAt} · ${page.baseline.commitSha?.slice(0, 12) ?? '직접 측정'}`, '');
+    }
+    lines.push('| 지표 | 기준 | PR | 현재 상태 | 기준 대비 |', '| --- | ---: | ---: | --- | --- |');
+    for (const [id, label, format] of metrics) {
+      const grade = page[`${id}Grade`];
+      const change = page.samples && page.regressions?.[id];
+      const percent = changePercent(id, change);
+      lines.push(`| ${label} | ${format(page.baseline?.[id])} | ${format(page[id])} | ${health[grade?.label] ?? '—'} | ${verdict[change?.grade.key] ?? '—'} ${percent} |`);
+    }
+    lines.push('');
+  }
+  return [...lines, '</details>', ''].join('\n');
+}
+
+if (require.main === module) {
+  const pages = attachRegression(aggregateByPage(loadRuns()), loadBaseline());
+  process.stdout.write(buildMarkdown(pages, process.env.LHCI_OUTCOME));
+}
+
+module.exports = { buildMarkdown };

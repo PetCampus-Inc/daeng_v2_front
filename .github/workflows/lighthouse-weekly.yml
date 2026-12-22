@@ -1,0 +1,74 @@
+name: Lighthouse Weekly Report
+
+on:
+  schedule:
+    # 월요일 09:10 KST
+    - cron: '10 0 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GA4_PROPERTY_ID: ${{ vars.GA4_PROPERTY_ID || secrets.GA4_PROPERTY_ID }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Download the last valid develop baseline in each week
+        id: snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          end=$(date -u +%s)
+          for period in current previous; do
+            start=$((end - 7 * 86400))
+            range="$(date -u -d "@$start" +%FT%TZ)..$(date -u -d "@$((end - 1))" +%FT%TZ)"
+            gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/lighthouse.yml/runs" \
+              -f branch=develop -f status=success -f created="$range" -f per_page=100 \
+              --jq '.workflow_runs[] | select(.event == "push" or .event == "schedule") | [.id,.head_sha] | @tsv' > "$RUNNER_TEMP/runs"
+            while read -r run sha; do
+              dest="$RUNNER_TEMP/$period-$run"
+              if gh run download "$run" --name "lighthouse-$sha" --dir "$dest" &&
+                node lighthouse/developBaseline.cjs validate "$dest/develop.json" "$sha"; then
+                cp "$dest/develop.json" "$RUNNER_TEMP/$period.json"
+                echo "- $period · [${sha:0:12}]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run)" >> "$GITHUB_STEP_SUMMARY"
+                break
+              fi
+            done < "$RUNNER_TEMP/runs"
+            if [ "$period" = current ] && [ ! -f "$RUNNER_TEMP/current.json" ]; then
+              echo "최근 7일간 유효한 develop 측정 기록이 없습니다." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            end=$start
+          done
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Authenticate for optional GA4 read access
+        id: ga
+        if: steps.snapshots.outputs.ready == 'true' && env.GA4_PROPERTY_ID != ''
+        continue-on-error: true
+        uses: google-github-actions/auth@v3
+        with:
+          credentials_json: ${{ secrets.GA4_CREDENTIALS_JSON }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/analytics.readonly
+          create_credentials_file: false
+          export_environment_variables: false
+
+      - name: Rank pages and compare weeks
+        if: steps.snapshots.outputs.ready == 'true'
+        env:
+          GA4_TOKEN: ${{ steps.ga.outputs.access_token }}
+          LHCI_PRIORITY_JSON: ${{ vars.LHCI_PRIORITY_JSON }}
+        run: |
+          node lighthouse/weeklyReport.cjs "$RUNNER_TEMP/current.json" "$RUNNER_TEMP/previous.json" >> "$GITHUB_STEP_SUMMARY"
