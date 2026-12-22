@@ -4,11 +4,11 @@ const path = require('path');
 const COMMENT_MARKER = '<!-- lighthouse-ci-report -->';
 const RESULTS_DIR = path.join(process.cwd(), 'lighthouse-results');
 const LIGHTHOUSE_CI_DIR = path.join(process.cwd(), '.lighthouseci');
-const BASELINE_PATH = path.join(process.cwd(), 'lighthouse', 'baselines', 'latest.json');
+const BASELINE_PATH = process.env.LHCI_BASELINE_PATH || path.join(process.cwd(), 'lighthouse', 'baselines', 'latest.json');
 
 const PAGE_LABELS = {
-  '/compare': 'Guardian Kindergarten',
-  '/compare/album': 'Guardian Album',
+  '/kindergarten': 'Guardian Kindergarten',
+  '/kindergarten/album': 'Guardian Album',
   '/owner/album': 'Owner Album',
   '/mypage': 'Guardian MyPage',
   '/owner/members': 'Owner Members',

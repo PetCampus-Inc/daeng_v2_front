@@ -22,7 +22,7 @@
   "scripts": {
     "type-check": "tsc --noEmit",
     "build": "bunchee && pnpm copy-assets",
-    "copy-assets": "cp -r ./src/style.css ./style.css",
+    "copy-assets": "node -e \"require('fs').copyFileSync('./src/style.css','./style.css')\"",
     "dev": "bunchee --watch",
     "dev:test": "turbo run dev --filter=test...",
     "format": "prettier --write .",

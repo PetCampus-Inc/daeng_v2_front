@@ -109,7 +109,7 @@ function buildMarkdown(pages, baseline, completeness) {
   lines.push('');
 
   if (!hasBaseline) {
-    lines.push('**Regression Overall:** — (baseline 없음 · `pnpm lighthouse:baseline`으로 저장)');
+    lines.push('**Regression Overall:** — (baseline 없음 · 비교 생략)');
     lines.push('');
     return lines.join('\n');
   }

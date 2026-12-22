@@ -18,8 +18,8 @@ module.exports = {
   ci: {
     collect: {
       url: [
-        'http://localhost:3000/compare',
-        'http://localhost:3000/compare/album',
+        'http://localhost:3000/kindergarten',
+        'http://localhost:3000/kindergarten/album',
         'http://localhost:3000/owner/album',
         'http://localhost:3000/mypage',
         'http://localhost:3000/owner/members',

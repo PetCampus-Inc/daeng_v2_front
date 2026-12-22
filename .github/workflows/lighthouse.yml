@@ -2,8 +2,8 @@ name: Lighthouse CI
 
 # PR 성능 모니터링 (non-blocking)
 # - Absolute Health: Web Vitals 절대 등급 (참고용, assert warn)
-# - Regression Overall: 추후 baseline 비교에서 PR 등급으로 사용
-# - 기록은 PR 코멘트만 (artifact 없음)
+# - 실행 시점 develop과 해당 커밋에 PR을 병합한 결과 비교
+# - PR 코멘트 및 Actions Summary에 기록
 # - 실패/warn이어도 merge를 막지 않음
 # - synchronize(푸시)마다 재실행하지 않음 — PR opened/reopened 시 1회만
 
@@ -27,9 +27,30 @@ jobs:
       contents: read
       pull-requests: write
 
+    env:
+      NEXT_PUBLIC_API_BASE_URL: 'https://dev-api.knockdog.net'
+      NEXT_PUBLIC_WEB_URL: 'http://localhost:3000'
+      NEXT_TELEMETRY_DISABLED: 1
+      LHCI_BASE_URL: 'http://localhost:3000'
+      LHCI_DEV_LOGIN_ID: '6'
+
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare develop and PR from the same commit
+        id: prepare
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          base=$(git rev-parse origin/develop)
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          git worktree add --detach "$RUNNER_TEMP/develop" "$base"
+          git switch --detach "$base"
+          git -c user.name=CI -c user.email=ci@localhost merge --no-commit --no-ff "$PR_HEAD"
 
       - name: Setup Node.js and pnpm
         uses: ./.github/actions/setup-node-pnpm
@@ -59,58 +80,80 @@ jobs:
             ${{ runner.os }}-nextjs-lighthouse-
             ${{ runner.os }}-nextjs-
 
-      - name: Build knockdog
-        run: pnpm turbo run build --filter=knockdog...
-        env:
-          TURBO_CACHE_DIR: .turbo
-          NEXT_TELEMETRY_DISABLED: 1
-          # guest login 플래그는 production build 금지(next.config.js).
-          # 인증은 lighthouse/auth.cjs 가 DEV API로 토큰 주입.
-          # develop PR은 개발 서버와 개발 계정(6·7)을 쓴다.
-          NEXT_PUBLIC_API_BASE_URL: 'https://dev-api.knockdog.net'
-          NEXT_PUBLIC_WEB_URL: 'http://localhost:3000'
-
-      - name: Start Next.js server
+      - name: Prepare shared measurement script
         run: |
-          pnpm --filter knockdog start &
-          echo "Waiting for server..."
+          echo "CHROME_PATH=${{ steps.setup-chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
+          cat > "$RUNNER_TEMP/measure.sh" <<'SCRIPT'
+          set -euo pipefail
+          # 앱은 분리해서 빌드하고 두 측정 모두 PR의 LHCI 설정과 인증을 사용한다.
+          (
+            cd "$1"
+            pnpm turbo run build --filter=knockdog...
+          )
+          (
+            cd "$1/apps/knockdog"
+            exec node node_modules/next/dist/bin/next start -p 3000
+          ) &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; wait "$server" || true' EXIT
           for i in $(seq 1 60); do
-            if curl -fsS http://localhost:3000/ >/dev/null 2>&1; then
-              echo "Server ready"
+            kill -0 "$server"
+            if curl -fsS --max-time 5 "$LHCI_BASE_URL/" >/dev/null; then
+              pnpm lighthouse
               exit 0
             fi
             sleep 2
           done
           echo "Server failed to start"
           exit 1
-        env:
-          NEXT_PUBLIC_API_BASE_URL: 'https://dev-api.knockdog.net'
-          NEXT_PUBLIC_WEB_URL: 'http://localhost:3000'
+          SCRIPT
 
-      - name: Run Lighthouse CI
-        id: lhci
-        run: pnpm lighthouse
+      - name: Measure develop and validate baseline
+        id: baseline
+        continue-on-error: true
         env:
-          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
-          LHCI_BASE_URL: 'http://localhost:3000'
-          LHCI_DEV_LOGIN_ID: '6'
-          NEXT_PUBLIC_API_BASE_URL: 'https://dev-api.knockdog.net'
+          LHCI_BASELINE_PATH: ${{ runner.temp }}/develop.json
+        run: |
+          pnpm --dir "$RUNNER_TEMP/develop" install --frozen-lockfile
+          bash "$RUNNER_TEMP/measure.sh" "$RUNNER_TEMP/develop"
+          pnpm lighthouse:baseline
+
+      - name: Isolate develop reports before measuring PR
+        run: |
+          for dir in .lighthouseci lighthouse-results; do
+            if [ -d "$dir" ]; then
+              mv "$dir" "$RUNNER_TEMP/$dir"
+            fi
+          done
+
+      - name: Measure PR
+        id: lhci
+        run: bash "$RUNNER_TEMP/measure.sh" "$GITHUB_WORKSPACE"
 
       - name: Post PR comment
         if: always()
         env:
+          LHCI_BASELINE_PATH: ${{ runner.temp }}/develop.json
+          BASE_SHA: ${{ steps.prepare.outputs.base }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE_OUTCOME: ${{ steps.baseline.outcome }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           LHCI_OUTCOME: ${{ steps.lhci.outcome }}
         run: |
+          if [ "$BASE_OUTCOME" != success ]; then
+            export LHCI_BASELINE_PATH="$RUNNER_TEMP/no-baseline.json"
+          fi
           node lighthouse/report-comment.cjs > /tmp/lh-comment.md
 
           {
             echo ""
             echo "---"
             echo ""
+            echo "develop \`${BASE_SHA:0:12}\` ($BASE_OUTCOME) · PR \`${PR_HEAD:0:12}\`"
             echo "LHCI step: \`${LHCI_OUTCOME}\` · [workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
           } >> /tmp/lh-comment.md
+          cat /tmp/lh-comment.md >> "$GITHUB_STEP_SUMMARY"
 
           # 동일 마커 코멘트가 있으면 갱신, 없으면 생성
           existing_id=$(gh api "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
@@ -126,5 +169,3 @@ jobs:
             gh api "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
               -F body=@/tmp/lh-comment.md
           fi
-
-          cat /tmp/lh-comment.md >> "$GITHUB_STEP_SUMMARY"
