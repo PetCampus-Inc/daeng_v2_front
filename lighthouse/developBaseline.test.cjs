@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { pages } = require('../lighthouserc.cjs');
-const { isValidBaseline, selectUpdates, mergeBaseline } = require('./developBaseline.cjs');
+const { isValidBaseline, hasFullMeasurement, selectUpdates, mergeBaseline } = require('./developBaseline.cjs');
 
 const paths = Object.keys(pages);
 const oldSha = 'a'.repeat(40);
@@ -44,12 +44,27 @@ test('누적 변경 경로만 갱신하고 이전 실측 시각과 커밋을 보
   }
 });
 
-test('문서만 바뀌면 측정 없이 최신 SHA에 연결하고 30시간이 지나면 재측정한다', () => {
+test('문서만 바뀌면 측정 없이 최신 SHA에 연결하고 8일이 지나면 재측정한다', () => {
   assert.deepEqual(selectUpdates(previous, ['README.md'], now), []);
   const reused = mergeBaseline(previous, null, [], newSha);
   assert.ok(isValidBaseline(reused, newSha));
   assert.deepEqual(reused.pages, previous.pages);
-  assert.deepEqual(selectUpdates(reused, [], now + 30 * 3600000), paths);
+  const day = 24 * 3600000;
+  assert.deepEqual(selectUpdates(reused, [], now + 8 * day - 1), []);
+  assert.deepEqual(selectUpdates(reused, [], now + 8 * day), paths);
+});
+
+test('정기 측정은 모든 화면을 현재 커밋에서 측정한 경우에만 생략한다', () => {
+  assert.equal(hasFullMeasurement(null, oldSha), false);
+  assert.equal(hasFullMeasurement(previous, oldSha), true);
+  assert.equal(hasFullMeasurement(previous, newSha), false);
+  const reused = mergeBaseline(previous, null, [], newSha);
+  assert.equal(hasFullMeasurement(reused, newSha), false);
+  const partial = mergeBaseline(previous, { ...measured, pages: measured.pages.slice(0, 1) }, [paths[0]], newSha);
+  assert.equal(hasFullMeasurement(partial, newSha), false);
+  assert.equal(hasFullMeasurement(mergeBaseline(partial, measured, paths, newSha), newSha), true);
+  const oldPages = previous.pages.map(page => ({ ...page, measuredAt: '2020-01-01T00:00:00Z' }));
+  assert.equal(hasFullMeasurement({ ...previous, pages: oldPages }, oldSha), true);
 });
 
 test('develop은 미등록 코드의 기준값을 전체 갱신하고 테스트 변경은 제외한다', () => {

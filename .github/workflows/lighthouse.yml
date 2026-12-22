@@ -9,7 +9,7 @@ name: Lighthouse CI
 
 on:
   schedule:
-    # 매일 03:00 KST, 기본 브랜치 develop 전체 측정
+    # 매일 03:00 KST, develop 변경 여부 확인 후 필요한 경우에만 전체 측정
     - cron: '0 18 * * *'
   push:
     branches: [develop]
@@ -94,7 +94,7 @@ jobs:
           git diff --name-only --no-renames -z "$BASE_SHA" | node lighthouse/selectPages.cjs >> "$GITHUB_ENV"
 
       - name: Restore latest usable develop baseline
-        if: env.LHCI_SKIP != 'true' && github.event_name != 'schedule'
+        if: env.LHCI_SKIP != 'true'
         id: restore
         env:
           GH_TOKEN: ${{ github.token }}
@@ -108,6 +108,8 @@ jobs:
               exit 0
             fi
             query="$query&head_sha=$BASE_SHA"
+          elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            query="$query&head_sha=$GITHUB_SHA"
           fi
           if ! gh api "repos/$GITHUB_REPOSITORY/actions/workflows/lighthouse.yml/runs?$query" \
             --jq '.workflow_runs[] | select(.event == "push" or .event == "schedule") | [.id,.head_sha] | @tsv' > "$RUNNER_TEMP/runs"; then
@@ -128,6 +130,8 @@ jobs:
             if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
               cp "$dest/develop.json" "$RUNNER_TEMP/develop.json"
               echo "hit=true" >> "$GITHUB_OUTPUT"
+            elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
+              node lighthouse/developBaseline.cjs scheduled "$dest/develop.json" "$GITHUB_SHA"
             else
               # 연속 push 취소·실패 시 마지막 성공 커밋부터 누적 변경분을 검사한다.
               cp "$dest/develop.json" "$RUNNER_TEMP/previous.json"

@@ -4,8 +4,8 @@ const { selectPages } = require('./selectPages.cjs');
 
 const paths = Object.keys(pages);
 const metrics = ['performance', 'fcp', 'lcp', 'tbt', 'cls'];
-// 새벽 전체 측정이 실패해도 다음 push에서 오래된 경로를 다시 측정한다.
-const maxAge = 30 * 60 * 60 * 1000;
+// PR과 push는 7일에 하루의 여유를 두고 경로별 실측 시각을 검사한다.
+const maxAge = 8 * 24 * 60 * 60 * 1000;
 
 function isValidBaseline(snapshot, sha) {
   return snapshot?.commitSha === sha && /^[a-f0-9]{40}$/.test(sha) &&
@@ -13,6 +13,10 @@ function isValidBaseline(snapshot, sha) {
     paths.every(path => snapshot.pages.some(page => page?.pathname === path &&
       /^[a-f0-9]{40}$/.test(page.commitSha) && Number.isFinite(Date.parse(page.measuredAt)) &&
       metrics.every(key => Number.isFinite(page[key])) && Number.isInteger(page.samples?.poorRuns)));
+}
+
+function hasFullMeasurement(snapshot, sha) {
+  return isValidBaseline(snapshot, sha) && snapshot.pages.every(page => page.commitSha === sha);
 }
 
 function selectUpdates(previous, files, now = Date.now()) {
@@ -50,6 +54,13 @@ if (require.main === module) {
       const requested = JSON.parse(process.env.LHCI_PATHS || JSON.stringify(paths));
       if (selectUpdates(snapshot, []).some(path => requested.includes(path))) process.exit(1);
     }
+  } else if (command === 'scheduled') {
+    // 증분 갱신 시 최상위 SHA만 최신일 수 있으므로 각 화면의 실측 커밋을 확인한다.
+    if (hasFullMeasurement(read(file), sha)) {
+      fs.appendFileSync(process.env.GITHUB_ENV, 'LHCI_SKIP=true\n');
+      fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+        '마지막 전체 측정 이후 develop 변경 없음 · 빌드 및 측정 생략\n');
+    }
   } else if (command === 'plan') {
     const files = fs.readFileSync(0, 'utf8').split('\0').filter(Boolean);
     const selected = selectUpdates(read(file), files);
@@ -63,8 +74,8 @@ if (require.main === module) {
     const summary = `develop · ${selected.length}개 갱신 · ${paths.length - selected.length}개 유지`;
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
   } else {
-    throw new Error('Expected validate, plan or merge');
+    throw new Error('Expected validate, scheduled, plan or merge');
   }
 }
 
-module.exports = { isValidBaseline, selectUpdates, mergeBaseline };
+module.exports = { isValidBaseline, hasFullMeasurement, selectUpdates, mergeBaseline };
