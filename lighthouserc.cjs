@@ -16,17 +16,17 @@ function resolveChromePath() {
 
 // 보호자와 원장의 /mypage는 동일한 URL이며, 보호자 앨범을 별도로 측정한다.
 const pages = {
-  '/kindergarten': 'Guardian Kindergarten',
-  '/kindergarten/album': 'Guardian Album',
-  '/owner/album': 'Owner Album',
-  '/mypage': 'MyPage',
-  '/owner/members': 'Owner Members',
-  '/': 'Nearby',
-  '/save': 'Saved',
-  '/reservation': 'Reservation',
-  '/owner': 'Owner Home',
-  '/owner/daily': 'Owner Daily',
-  '/owner/news': 'Owner News',
+  '/kindergarten': '유치원 (보호자)',
+  '/kindergarten/album': '앨범 (보호자)',
+  '/owner/album': '앨범 (원장)',
+  '/mypage': '마이페이지',
+  '/owner/members': '구성원',
+  '/': '내 주변',
+  '/save': '저장',
+  '/reservation': '예약',
+  '/owner': '원장 홈',
+  '/owner/daily': '원장 일과',
+  '/owner/news': '원장 소식',
 };
 const paths = process.env.LHCI_PATHS ? JSON.parse(process.env.LHCI_PATHS) : Object.keys(pages);
 if (!Array.isArray(paths) || !paths.length || paths.some(path => !Object.hasOwn(pages, path))) {
@@ -48,6 +48,16 @@ module.exports = {
 
       settings: {
         preset: 'perf',
+        // 측정용 Chrome에서만 웹 GA4 태그와 수집 요청을 차단한다.
+        blockedUrlPatterns: [
+          '*://www.googletagmanager.com/gtag/js*',
+          '*://www.googletagmanager.com/gtm.js*',
+          '*://google-analytics.com/*',
+          '*://*.google-analytics.com/*',
+          '*://analytics.google.com/*',
+          '*://*.analytics.google.com/*',
+          '*://stats.g.doubleclick.net/*',
+        ],
         formFactor: 'mobile',
         output: ['json'],
         chromeFlags: '--no-sandbox --disable-setuid-sandbox',

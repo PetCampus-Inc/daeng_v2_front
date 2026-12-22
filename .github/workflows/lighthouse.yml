@@ -63,8 +63,11 @@ jobs:
           git switch --detach "$base"
           git -c user.name=CI -c user.email=ci@localhost merge --no-commit --no-ff "$PR_HEAD"
 
-      - name: Setup Node.js and pnpm
-        uses: ./.github/actions/setup-node-pnpm
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
 
       - name: Select affected pages
         if: github.event_name == 'pull_request'
@@ -127,6 +130,19 @@ jobs:
           echo "LHCI_ESTIMATE=$estimate" >> "$GITHUB_ENV"
           echo "$estimate" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Locate pnpm store
+        if: steps.restore.outputs.reuse != 'true'
+        id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore pnpm cache
+        if: steps.restore.outputs.reuse != 'true'
+        id: pnpm
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: ${{ runner.os }}-${{ runner.arch }}-pnpm-lighthouse-${{ hashFiles('pnpm-lock.yaml') }}
+
       - name: Install dependencies
         if: steps.restore.outputs.reuse != 'true'
         run: pnpm install --frozen-lockfile
@@ -136,18 +152,20 @@ jobs:
         id: setup-chrome
         uses: browser-actions/setup-chrome@v1
 
-      - name: Turbo Cache
+      - name: Restore Turbo cache
+        id: turbo
         if: steps.restore.outputs.reuse != 'true'
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: .turbo/cache
           key: ${{ runner.os }}-turbo-lighthouse-v2-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-turbo-lighthouse-v2-${{ hashFiles('pnpm-lock.yaml') }}-
 
-      - name: Next.js Cache
+      - name: Restore Next.js cache
+        id: nextjs
         if: steps.restore.outputs.reuse != 'true'
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: apps/knockdog/.next/cache
           key: ${{ runner.os }}-nextjs-lighthouse-v2-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
@@ -227,6 +245,30 @@ jobs:
           retention-days: 30
           overwrite: true
 
+      - name: Save pnpm cache
+        if: github.ref == 'refs/heads/develop' && github.event_name != 'pull_request' && steps.pnpm.outcome == 'success' && steps.pnpm.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: ${{ steps.pnpm.outputs.cache-primary-key }}
+
+      - name: Save turbo cache
+        if: github.ref == 'refs/heads/develop' && github.event_name != 'pull_request' && steps.turbo.outcome == 'success' && steps.turbo.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: .turbo/cache
+          key: ${{ steps.turbo.outputs.cache-primary-key }}
+
+      - name: Save nextjs cache
+        if: github.ref == 'refs/heads/develop' && github.event_name != 'pull_request' && steps.nextjs.outcome == 'success' && steps.nextjs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: apps/knockdog/.next/cache
+          key: ${{ steps.nextjs.outputs.cache-primary-key }}
+
       - name: Isolate develop reports before measuring PR
         if: github.event_name == 'pull_request' && steps.restore.outputs.hit != 'true'
         run: |
@@ -259,9 +301,15 @@ jobs:
 
           {
             echo ""
-            echo "---"
+            echo "<details><summary>실행 정보와 소요 시간</summary>"
             echo ""
-            echo "측정 대상: \`${LHCI_PATHS:-전체}\`"
+            case "$BASE_OUTCOME" in
+              cached) source="기준값 재사용" ;;
+              success) source="기준값 재측정" ;;
+              *) source="기준값 없음" ;;
+            esac
+            echo ""
+            echo "측정 경로 · \`${LHCI_PATHS:-전체}\`"
             echo ""
             echo "$LHCI_ESTIMATE"
             for target in develop PR; do
@@ -270,8 +318,10 @@ jobs:
               fi
             done
             echo ""
-            echo "develop \`${BASE_SHA:0:12}\` ($BASE_OUTCOME) · PR \`${PR_HEAD:0:12}\`"
-            echo "LHCI step: \`${LHCI_OUTCOME}\` · [workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+            echo "develop \`${BASE_SHA:0:12}\` ($source) · PR \`${PR_HEAD:0:12}\`"
+            echo "측정 단계 · \`${LHCI_OUTCOME}\` · [Actions 로그 보기](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+            echo ""
+            echo "</details>"
           } >> /tmp/lh-comment.md
           cat /tmp/lh-comment.md >> "$GITHUB_STEP_SUMMARY"
 
