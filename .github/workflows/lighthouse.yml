@@ -2,18 +2,44 @@ name: Lighthouse CI
 
 # PR 성능 모니터링 (non-blocking)
 # - Absolute Health: Web Vitals 절대 등급 (참고용, assert warn)
-# - Regression Overall: 추후 baseline 비교에서 PR 등급으로 사용
-# - 기록은 PR 코멘트만 (artifact 없음)
+# - 실행 시점 develop과 해당 커밋에 PR을 병합한 결과 비교
+# - PR 코멘트 및 Actions Summary에 기록
 # - 실패/warn이어도 merge를 막지 않음
 # - synchronize(푸시)마다 재실행하지 않음 — PR opened/reopened 시 1회만
 
 on:
+  schedule:
+    # 매일 03:00 KST, develop 변경 여부 확인 후 필요한 경우에만 전체 측정
+    - cron: '0 18 * * *'
+  push:
+    branches: [develop]
   pull_request:
     branches: [develop]
     types: [opened, reopened]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'apps/mobile/**'
+      - 'e2e/**'
+      - 'apps/storybook/**'
+      - '**/.storybook/**'
+      - '**/__tests__/**'
+      - '**/tests/**'
+      - '**/*.test.*'
+      - '**/*.spec.*'
+      - '**/*.stories.*'
+      - 'packages/config-eslint/**'
+      - 'packages/headless-ui/vaul/test/**'
+      - '.husky/**'
+      - '.vscode/**'
+      - '**/eslint.config.*'
+      - '**/vitest.config.*'
+      - 'vitest.workspace.ts'
+      - '.prettierignore'
+      - '.prettierrc.json'
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -22,95 +48,302 @@ jobs:
     runs-on: ubuntu-latest
     # job 실패해도 workflow는 성공 → required check로 지정하지 말 것
     continue-on-error: true
-    timeout-minutes: 45
+    timeout-minutes: 75
     permissions:
+      actions: read
       contents: read
       pull-requests: write
+
+    env:
+      NEXT_PUBLIC_API_BASE_URL: 'https://dev-api.knockdog.net'
+      NEXT_PUBLIC_WEB_URL: 'http://localhost:3000'
+      NEXT_TELEMETRY_DISABLED: 1
+      LHCI_BASE_URL: 'http://localhost:3000'
+      LHCI_DEV_LOGIN_ID: '6'
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ github.event_name == 'schedule' && 1 || 0 }}
+          persist-credentials: false
 
-      - name: Setup Node.js and pnpm
-        uses: ./.github/actions/setup-node-pnpm
+      - name: Prepare develop and PR from the same commit
+        if: github.event_name == 'pull_request'
+        id: prepare
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          base=$(git rev-parse origin/develop)
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          git switch --detach "$base"
+          git -c user.name=CI -c user.email=ci@localhost merge --no-commit --no-ff "$PR_HEAD"
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Select affected pages
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ steps.prepare.outputs.base }}
+        run: |
+          set -o pipefail
+          git diff --name-only --no-renames -z "$BASE_SHA" | node lighthouse/selectPages.cjs >> "$GITHUB_ENV"
+
+      - name: Restore latest usable develop baseline
+        if: env.LHCI_SKIP != 'true'
+        id: restore
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ steps.prepare.outputs.base }}
+        run: |
+          set -eo pipefail
+          query="branch=develop&status=success&per_page=50"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            if [ "$LHCI_REMEASURE" = true ]; then
+              echo "Measurement settings changed. Measuring develop locally."
+              exit 0
+            fi
+            query="$query&head_sha=$BASE_SHA"
+          elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            query="$query&head_sha=$GITHUB_SHA"
+          fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/actions/workflows/lighthouse.yml/runs?$query" \
+            --jq '.workflow_runs[] | select(.event == "push" or .event == "schedule") | [.id,.head_sha] | @tsv' > "$RUNNER_TEMP/runs"; then
+            echo "::warning::Baseline lookup failed. Measuring develop locally."
+            exit 0
+          fi
+          while read -r run sha; do
+            if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+              [ "$sha" = "$BASE_SHA" ] || continue
+            else
+              git merge-base --is-ancestor "$sha" HEAD || continue
+            fi
+            dest="$RUNNER_TEMP/restored-$run"
+            if ! gh run download "$run" --name "lighthouse-$sha" --dir "$dest" ||
+              ! node lighthouse/developBaseline.cjs validate "$dest/develop.json" "$sha"; then
+              continue
+            fi
+            if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+              cp "$dest/develop.json" "$RUNNER_TEMP/develop.json"
+              echo "hit=true" >> "$GITHUB_OUTPUT"
+            elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
+              node lighthouse/developBaseline.cjs scheduled "$dest/develop.json" "$GITHUB_SHA"
+            else
+              # 연속 push 취소·실패 시 마지막 성공 커밋부터 누적 변경분을 검사한다.
+              cp "$dest/develop.json" "$RUNNER_TEMP/previous.json"
+              git diff --name-only --no-renames -z "$sha" HEAD | node lighthouse/developBaseline.cjs plan "$RUNNER_TEMP/previous.json"
+            fi
+            exit 0
+          done < "$RUNNER_TEMP/runs"
+          echo "No usable baseline. Measuring develop locally."
+
+      - name: Estimate build and collection time
+        if: env.LHCI_SKIP != 'true' && steps.restore.outputs.reuse != 'true'
+        env:
+          REPEAT_BASELINE: ${{ github.event_name == 'pull_request' && steps.restore.outputs.hit != 'true' }}
+        run: |
+          estimate=$(node lighthouse/estimate.cjs)
+          echo "LHCI_ESTIMATE=$estimate" >> "$GITHUB_ENV"
+          echo "$estimate" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Locate pnpm store
+        if: env.LHCI_SKIP != 'true' && steps.restore.outputs.reuse != 'true'
+        id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore pnpm cache
+        if: env.LHCI_SKIP != 'true' && steps.restore.outputs.reuse != 'true'
+        id: pnpm
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: ${{ runner.os }}-${{ runner.arch }}-pnpm-lighthouse-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: Install dependencies
+        if: env.LHCI_SKIP != 'true' && steps.restore.outputs.reuse != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Setup Chrome
+        if: env.LHCI_SKIP != 'true' && steps.restore.outputs.reuse != 'true'
         id: setup-chrome
         uses: browser-actions/setup-chrome@v1
 
-      - name: Turbo Cache
-        uses: actions/cache@v6
+      - name: Restore Turbo cache
+        id: turbo
+        if: env.LHCI_SKIP != 'true' && steps.restore.outputs.reuse != 'true'
+        uses: actions/cache/restore@v6
         with:
-          path: .turbo
-          key: ${{ runner.os }}-turbo-lighthouse-${{ hashFiles('pnpm-lock.yaml') }}
+          path: .turbo/cache
+          key: ${{ runner.os }}-turbo-lighthouse-v2-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
-            ${{ runner.os }}-turbo-lighthouse-
-            ${{ runner.os }}-turbo-
+            ${{ runner.os }}-turbo-lighthouse-v2-${{ hashFiles('pnpm-lock.yaml') }}-
 
-      - name: Next.js Cache
-        uses: actions/cache@v6
+      - name: Restore Next.js cache
+        id: nextjs
+        if: env.LHCI_SKIP != 'true' && steps.restore.outputs.reuse != 'true'
+        uses: actions/cache/restore@v6
         with:
           path: apps/knockdog/.next/cache
-          key: ${{ runner.os }}-nextjs-lighthouse-${{ hashFiles('pnpm-lock.yaml') }}
+          key: ${{ runner.os }}-nextjs-lighthouse-v2-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
-            ${{ runner.os }}-nextjs-lighthouse-
-            ${{ runner.os }}-nextjs-
+            ${{ runner.os }}-nextjs-lighthouse-v2-${{ hashFiles('pnpm-lock.yaml') }}-
 
-      - name: Build knockdog
-        run: pnpm turbo run build --filter=knockdog...
-        env:
-          TURBO_CACHE_DIR: .turbo
-          NEXT_TELEMETRY_DISABLED: 1
-          # guest login 플래그는 production build 금지(next.config.js).
-          # 인증은 lighthouse/auth.cjs 가 DEV API로 토큰 주입.
-          # develop PR은 개발 서버와 개발 계정(6·7)을 쓴다.
-          NEXT_PUBLIC_API_BASE_URL: 'https://dev-api.knockdog.net'
-          NEXT_PUBLIC_WEB_URL: 'http://localhost:3000'
-
-      - name: Start Next.js server
+      - name: Prepare shared measurement script
+        if: env.LHCI_SKIP != 'true' && steps.restore.outputs.reuse != 'true'
         run: |
-          pnpm --filter knockdog start &
-          echo "Waiting for server..."
+          echo "CHROME_PATH=${{ steps.setup-chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
+          cat > "$RUNNER_TEMP/measure.sh" <<'SCRIPT'
+          set -euo pipefail
+          start=$SECONDS
+          # 앱은 분리해서 빌드하고 두 측정 모두 PR의 LHCI 설정과 인증을 사용한다.
+          (
+            cd "$1"
+            export LIGHTHOUSE_BUILD=true
+            # 측정용 빌드 옵션은 해시에 포함하고 매번 달라지는 Actions 실행 ID는 제외한다.
+            jq '.globalEnv = ["NEXT_*", "NODE_ENV", "CI", "VERCEL_*", "SENTRY_*", "LIGHTHOUSE_BUILD"]' turbo.json > turbo.lighthouse.json
+            pnpm turbo run build --filter=knockdog... --root-turbo-json=turbo.lighthouse.json --cache-dir="$GITHUB_WORKSPACE/.turbo/cache"
+          )
+          build_seconds=$((SECONDS - start))
+          (
+            cd "$1/apps/knockdog"
+            exec node node_modules/next/dist/bin/next start -p 3000
+          ) &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; wait "$server" || true' EXIT
           for i in $(seq 1 60); do
-            if curl -fsS http://localhost:3000/ >/dev/null 2>&1; then
-              echo "Server ready"
+            kill -0 "$server"
+            if curl -fsS --max-time 5 "$LHCI_BASE_URL/" >/dev/null; then
+              measure_start=$SECONDS
+              pnpm lighthouse
+              measure_seconds=$((SECONDS - measure_start))
+              count=$(node -p "require('./lighthouserc.cjs').ci.collect.url.length")
+              echo "- $2 · ${count}개 경로 · 빌드 ${build_seconds}초 · Lighthouse ${measure_seconds}초" >> "$GITHUB_STEP_SUMMARY"
+              echo "빌드 ${build_seconds}초 · Lighthouse ${measure_seconds}초" > "$RUNNER_TEMP/$2-duration.txt"
               exit 0
             fi
             sleep 2
           done
           echo "Server failed to start"
           exit 1
-        env:
-          NEXT_PUBLIC_API_BASE_URL: 'https://dev-api.knockdog.net'
-          NEXT_PUBLIC_WEB_URL: 'http://localhost:3000'
+          SCRIPT
 
-      - name: Run Lighthouse CI
-        id: lhci
-        run: pnpm lighthouse
+      - name: Measure develop and validate baseline
+        if: env.LHCI_SKIP != 'true' && steps.restore.outputs.reuse != 'true' && steps.restore.outputs.hit != 'true'
+        id: baseline
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         env:
-          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
-          LHCI_BASE_URL: 'http://localhost:3000'
-          LHCI_DEV_LOGIN_ID: '6'
-          NEXT_PUBLIC_API_BASE_URL: 'https://dev-api.knockdog.net'
+          LHCI_BASELINE_PATH: ${{ runner.temp }}/develop.json
+          BASE_SHA: ${{ steps.prepare.outputs.base }}
+        run: |
+          app="$GITHUB_WORKSPACE"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            app="$RUNNER_TEMP/develop"
+            git worktree add --detach "$app" "$BASE_SHA"
+            pnpm --dir "$app" install --frozen-lockfile
+          fi
+          bash "$RUNNER_TEMP/measure.sh" "$app" develop
+          pnpm lighthouse:baseline
+
+      - name: Assemble complete develop baseline
+        if: github.event_name != 'pull_request' && (steps.baseline.outcome == 'success' || steps.restore.outputs.reuse == 'true')
+        id: assemble
+        env:
+          REUSE_ONLY: ${{ steps.restore.outputs.reuse }}
+        run: node lighthouse/developBaseline.cjs merge "$RUNNER_TEMP/develop.json" "$GITHUB_SHA" "$RUNNER_TEMP/previous.json"
+
+      - name: Publish develop baseline
+        if: steps.assemble.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-${{ github.sha }}
+          path: ${{ runner.temp }}/develop.json
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Save pnpm cache
+        if: github.ref == 'refs/heads/develop' && github.event_name != 'pull_request' && steps.pnpm.outcome == 'success' && steps.pnpm.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: ${{ steps.pnpm.outputs.cache-primary-key }}
+
+      - name: Save turbo cache
+        if: github.ref == 'refs/heads/develop' && github.event_name != 'pull_request' && steps.turbo.outcome == 'success' && steps.turbo.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: .turbo/cache
+          key: ${{ steps.turbo.outputs.cache-primary-key }}
+
+      - name: Save nextjs cache
+        if: github.ref == 'refs/heads/develop' && github.event_name != 'pull_request' && steps.nextjs.outcome == 'success' && steps.nextjs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: apps/knockdog/.next/cache
+          key: ${{ steps.nextjs.outputs.cache-primary-key }}
+
+      - name: Isolate develop reports before measuring PR
+        if: env.LHCI_SKIP != 'true' && github.event_name == 'pull_request' && steps.restore.outputs.hit != 'true'
+        run: |
+          for dir in .lighthouseci lighthouse-results; do
+            if [ -d "$dir" ]; then
+              mv "$dir" "$RUNNER_TEMP/$dir"
+            fi
+          done
+
+      - name: Measure PR
+        if: env.LHCI_SKIP != 'true' && github.event_name == 'pull_request'
+        id: lhci
+        run: bash "$RUNNER_TEMP/measure.sh" "$GITHUB_WORKSPACE" PR
 
       - name: Post PR comment
-        if: always()
+        if: always() && env.LHCI_SKIP != 'true' && github.event_name == 'pull_request'
         env:
+          LHCI_BASELINE_PATH: ${{ runner.temp }}/develop.json
+          BASE_SHA: ${{ steps.prepare.outputs.base }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE_OUTCOME: ${{ steps.restore.outputs.hit == 'true' && 'cached' || steps.baseline.outcome }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           LHCI_OUTCOME: ${{ steps.lhci.outcome }}
         run: |
+          if [ "$BASE_OUTCOME" != success ] && [ "$BASE_OUTCOME" != cached ]; then
+            export LHCI_BASELINE_PATH="$RUNNER_TEMP/no-baseline.json"
+          fi
           node lighthouse/report-comment.cjs > /tmp/lh-comment.md
 
           {
             echo ""
-            echo "---"
+            echo "<details><summary>실행 정보와 소요 시간</summary>"
             echo ""
-            echo "LHCI step: \`${LHCI_OUTCOME}\` · [workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+            case "$BASE_OUTCOME" in
+              cached) source="기준값 재사용" ;;
+              success) source="기준값 재측정" ;;
+              *) source="기준값 없음" ;;
+            esac
+            echo ""
+            echo "측정 경로 · \`${LHCI_PATHS:-전체}\`"
+            echo ""
+            echo "$LHCI_ESTIMATE"
+            for target in develop PR; do
+              if [ -f "$RUNNER_TEMP/$target-duration.txt" ]; then
+                echo "- $target 실측 · $(cat "$RUNNER_TEMP/$target-duration.txt")"
+              fi
+            done
+            echo ""
+            echo "develop \`${BASE_SHA:0:12}\` ($source) · PR \`${PR_HEAD:0:12}\`"
+            echo "측정 단계 · \`${LHCI_OUTCOME}\` · [Actions 로그 보기](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+            echo ""
+            echo "</details>"
           } >> /tmp/lh-comment.md
+          cat /tmp/lh-comment.md >> "$GITHUB_STEP_SUMMARY"
 
           # 동일 마커 코멘트가 있으면 갱신, 없으면 생성
           existing_id=$(gh api "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
@@ -126,5 +359,3 @@ jobs:
             gh api "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" \
               -F body=@/tmp/lh-comment.md
           fi
-
-          cat /tmp/lh-comment.md >> "$GITHUB_STEP_SUMMARY"

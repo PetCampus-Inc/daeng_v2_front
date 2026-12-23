@@ -7,7 +7,14 @@ if (
   );
 }
 
+const isLighthouseBuild = process.env.LIGHTHOUSE_BUILD === 'true';
+
 const nextConfig = {
+  // 일반 CI의 lint와 next build에서 검증하고, 성능 측정용 빌드에서만 생략한다.
+  ...(isLighthouseBuild && {
+    eslint: { ignoreDuringBuilds: true },
+    typescript: { ignoreBuildErrors: true },
+  }),
   env: {
     NEXT_PUBLIC_SENTRY_ENVIRONMENT:
       process.env.VERCEL_ENV === "production" ? "production" : "development",
@@ -75,7 +82,8 @@ module.exports = withSentryConfig(module.exports, {
   // https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup/
 
   // Upload a larger set of source maps for prettier stack traces (increases build time)
-  widenClientFileUpload: true,
+  widenClientFileUpload: !isLighthouseBuild,
+  ...(isLighthouseBuild && { sourcemaps: { disable: true } }),
 
   // Uncomment to route browser requests to Sentry through a Next.js rewrite to circumvent ad-blockers.
   // This can increase your server load as well as your hosting bill.

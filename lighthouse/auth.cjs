@@ -20,13 +20,24 @@ module.exports = async (browser) => {
   const page = await browser.newPage();
 
   try {
-    await page.goto(baseUrl, {
-      waitUntil: 'networkidle2',
+    // 앱의 초기 리다이렉트가 로그인 중 실행 컨텍스트를 제거하지 않도록
+    // 인증 탭에서만 같은 origin의 빈 문서를 사용한다. API 요청은 그대로 전달한다.
+    const authUrl = new URL('/__lhci_auth__', baseUrl).href;
+    await page.setBypassServiceWorker(true);
+    await page.setRequestInterception(true);
+    page.on('request', (request) => {
+      if (request.isNavigationRequest() && request.url() === authUrl) {
+        return request.respond({ contentType: 'text/html', body: '<!doctype html><title>LHCI</title>' });
+      }
+      return request.continue();
+    });
+    await page.goto(authUrl, {
+      waitUntil: 'domcontentloaded',
       timeout: 60_000,
     });
 
     const alreadyAuthed = await page.evaluate(() => {
-      return Boolean(localStorage.getItem('ACCESS_TOKEN') || localStorage.getItem('USER'));
+      return Boolean(localStorage.getItem('ACCESS_TOKEN') && localStorage.getItem('USER'));
     });
 
     if (alreadyAuthed) {
