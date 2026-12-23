@@ -1001,7 +1001,7 @@ function GuardianAlbumPage() {
   const monthListBody = isMonthListLoading ? (
     <DelayedLoadingSpinner isLoading={isMonthListLoading} layout='content' />
   ) : hasNoRegisteredAlbum ? (
-    <div className='bg-bg-0 flex min-h-0 flex-1 flex-col'>
+    <div data-testid='guardian-album-empty' className='bg-bg-0 flex min-h-0 flex-1 flex-col'>
       <GuardianAlbumEmptyState />
     </div>
   ) : !hasMonthTimelineContent ? (
