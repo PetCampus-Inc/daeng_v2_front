@@ -8,6 +8,7 @@ import { TOKEN_ERROR_CODE, isMissingTokenError } from '../model/constant/authErr
 
 import { tokenUtils } from '@shared/utils';
 import { navigateToLogin } from '@shared/lib/bridge';
+import { isPublicUnauthenticatedPath } from '@shared/lib/auth/isPublicUnauthenticatedPath';
 import { reportUnexpectedApiError } from '@shared/lib/sentry/reportUnexpectedApiError';
 
 // '@shared/lib/auth'는 entities/user(유저 스토어·API)까지 정적으로 물고 있어, kyClient가
@@ -18,6 +19,9 @@ const getLogout = () => import('@shared/lib/auth').then((mod) => mod.logout);
 
 const AUTH_PATH_PATTERN = /\/auth(?:\/|$)/;
 const LOGOUT_PATH_PATTERN = /\/auth\/logout$/;
+// 약관·정책 문서 조회는 로그인 없이 열리는 공개 API다. 만료된 토큰을 같이 보내면
+// 401 → 세션 정리 흐름을 타므로 공개 약관 화면 요청에는 토큰을 싣지 않는다.
+const PUBLIC_LEGAL_DOCUMENT_PATTERN = /\/api\/v0\/legal-documents(?:\/|$)/;
 const INVALID_SESSION_CODES = new Set<string>([
   TOKEN_ERROR_CODE.EXPIRED_REFRESH_TOKEN,
   TOKEN_ERROR_CODE.INVALID_TOKEN,
@@ -55,6 +59,8 @@ const logoutInvalidSession = async (
         notifyServer: false,
         cause: { status, code, stage, apiPath: new URL(request.url).pathname },
       });
+      // 약관 같은 비로그인 공개 화면에서는 세션이 만료돼도 로그인 화면으로 보내지 않는다.
+      if (typeof window !== 'undefined' && isPublicUnauthenticatedPath(window.location.pathname)) return;
       await navigateToLogin();
     })
     .finally(() => {
@@ -96,7 +102,7 @@ const insertAuthHeaderInterceptor = (request: Request) => {
   const isAuthPath = AUTH_PATH_PATTERN.test(pathname);
   const requiresAuthorization = !isAuthPath || LOGOUT_PATH_PATTERN.test(pathname);
 
-  if (requiresAuthorization) {
+  if (requiresAuthorization && !PUBLIC_LEGAL_DOCUMENT_PATTERN.test(pathname)) {
     // 제외 경로가 아니라면 Authorization 헤더 추가
     const token = tokenUtils.getAccessToken();
 

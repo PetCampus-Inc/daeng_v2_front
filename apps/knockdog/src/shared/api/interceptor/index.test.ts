@@ -4,7 +4,7 @@ import * as Sentry from '@sentry/nextjs';
 
 import { ApiError } from '../model/error';
 import { TOKEN_ERROR_CODE } from '../model/constant/authErrorCode';
-import { tokenRefreshInterceptor, transformErrorInterceptor } from './index';
+import { insertAuthHeaderInterceptor, tokenRefreshInterceptor, transformErrorInterceptor } from './index';
 import { reportCriticalFailure } from '@shared/lib/sentry/reportUnexpectedApiError';
 
 const { getAccessToken, removeAccessToken, setAccessToken, logout, navigateToLogin, retryWithTokenRefresh, isTokenRecoveryReplay } = vi.hoisted(() => ({
@@ -287,7 +287,48 @@ describe('tokenRefreshInterceptor', () => {
     expect(logout).not.toHaveBeenCalled();
   });
 
+  it('공개 약관 페이지에서는 세션이 만료돼도 로그인 화면으로 보내지 않는다', async () => {
+    vi.stubGlobal('window', { location: { pathname: '/terms/privacy' } });
+    const response = unauthorizedResponse(TOKEN_ERROR_CODE.EXPIRED_TOKEN);
+    retryWithTokenRefresh.mockRejectedValueOnce(
+      new ApiError(401, TOKEN_ERROR_CODE.EXPIRED_REFRESH_TOKEN, '리프레시 토큰이 만료되었습니다.')
+    );
+
+    await tokenRefreshInterceptor(expiredTokenRequest(), {} as never, response);
+
+    expect(logout).toHaveBeenCalledOnce();
+    expect(navigateToLogin).not.toHaveBeenCalled();
+  });
+
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('insertAuthHeaderInterceptor', () => {
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', API_BASE_URL);
+    getAccessToken.mockReturnValue(ACCESS_TOKEN);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('약관·정책 문서 공개 API에는 Authorization 헤더를 싣지 않는다', () => {
+    const request = new Request(`${API_BASE_URL}/api/v0/legal-documents/PRIVACY_POLICY/versions`);
+
+    insertAuthHeaderInterceptor(request);
+
+    expect(request.headers.get('authorization')).toBeNull();
+  });
+
+  it('일반 API에는 Authorization 헤더를 싣는다', () => {
+    const request = new Request(`${API_BASE_URL}/api/v0/users/me`);
+
+    insertAuthHeaderInterceptor(request);
+
+    expect(request.headers.get('authorization')).toBe(`Bearer ${ACCESS_TOKEN}`);
   });
 });
