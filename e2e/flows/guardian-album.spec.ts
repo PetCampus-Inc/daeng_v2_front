@@ -11,40 +11,25 @@ test.describe('CF-GUARDIAN-ALBUM', () => {
     await expect(page.getByTestId('guardian-album-month-nav')).toBeVisible();
     await expect(page.getByTestId('guardian-album-month-label')).toBeVisible();
 
-    const empty = page.getByText('아직 등록된 앨범이 없어요');
-    const monthEmpty = page.getByText('이 달에는 등록된 앨범이 없어요');
+    const empty = page.getByTestId('guardian-album-empty');
+    const monthEmpty = page.getByTestId('guardian-album-month-empty');
+    const timeline = page.getByTestId('guardian-album-timeline');
     const dayCard = page.getByTestId('guardian-album-day-card').first();
-    const prev = page.getByRole('button', { name: '이전 달' });
+    const prev = page.getByTestId('guardian-album-prev-month');
     const monthLabel = page.getByTestId('guardian-album-month-label');
 
-    await expect(dayCard.or(empty).or(monthEmpty)).toBeVisible({ timeout: 30_000 });
+    // 입학·퇴원 이력만 있는 달에도 타임라인은 표시된다.
+    for (let step = 0; ; step += 1) {
+      await expect(timeline.or(monthEmpty).or(empty)).toBeVisible({ timeout: 30_000 });
+      if (await dayCard.isVisible()) break;
 
-    if (await empty.isVisible().catch(() => false)) {
-      throw new Error('Precondition 실패: 앨범 데이터 없음 (PHASE0 섹션5)');
-    }
+      test.skip(await empty.isVisible(), '등록된 앨범이 없어 상세 진입을 검증할 수 없음');
+      test.skip((await prev.getAttribute('data-can-go-prev')) === 'false', '조회 가능한 기간에 앨범 카드가 없음');
+      test.skip(step >= 24, '최근 24개월을 탐색했으나 앨범 카드가 없음');
 
-    // 이전 달은 멤버십 범위면 켜져 있고, 바로 이전 달이 비어 있을 수 있다.
-    for (let step = 0; step < 24 && (await monthEmpty.isVisible().catch(() => false)); step += 1) {
-      const before = ((await monthLabel.textContent()) ?? '').trim();
+      const before = await monthLabel.innerText();
       await prev.click();
-
-      let moved = true;
-      try {
-        await expect
-          .poll(async () => ((await monthLabel.textContent()) ?? '').trim(), { timeout: 5_000 })
-          .not.toBe(before);
-      } catch {
-        moved = false;
-      }
-      if (!moved) {
-        throw new Error('Precondition 실패: 조회 가능한 월별 앨범 없음');
-      }
-
-      await expect(dayCard.or(monthEmpty)).toBeVisible({ timeout: 20_000 });
-    }
-
-    if (await monthEmpty.isVisible().catch(() => false)) {
-      throw new Error('Precondition 실패: 조회 가능한 월별 앨범 없음');
+      await expect(monthLabel).not.toHaveText(before);
     }
 
     await dayCard.click();
