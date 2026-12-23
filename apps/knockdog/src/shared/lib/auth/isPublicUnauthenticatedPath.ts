@@ -13,6 +13,8 @@ function isPublicUnauthenticatedPath(pathname: string | null | undefined): boole
   if (path.startsWith('/invite/')) return true;
   // 레거시 웹 랜딩
   if (path === '/permission' || path.startsWith('/permission/')) return true;
+  // 약관·정책 문서(개인정보 보호법 제30조 공개 의무) — 랜딩 푸터·스토어 심사처럼 로그인 전에도 열려야 한다
+  if (path === '/terms' || path.startsWith('/terms/')) return true;
 
   return false;
 }
