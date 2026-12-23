@@ -13,9 +13,10 @@ Sentry.init({
   tracesSampleRate: 0,
   integrations: [
     Sentry.replayIntegration({
+      // 입력값과 미디어(이미지·영상)는 마스킹하고, 디버깅을 위해 화면 텍스트는 남긴다.
       maskAllText: false,
-      maskAllInputs: false,
-      blockAllMedia: false,
+      maskAllInputs: true,
+      blockAllMedia: true,
     }),
   ],
   replaysSessionSampleRate: 0,
