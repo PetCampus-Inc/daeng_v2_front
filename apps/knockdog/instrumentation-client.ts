@@ -10,7 +10,8 @@ Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
   environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ?? "development",
   enabled: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT === "production",
-  tracesSampleRate: 0.1,
+  // 서버의 샘플링 제외 결정을 상속하지 않고 브라우저에서 10% 기준을 적용한다.
+  tracesSampler: () => 0.1,
   integrations: [
     Sentry.replayIntegration({
       // 입력값과 미디어(이미지·영상)는 마스킹하고, 디버깅을 위해 화면 텍스트는 남긴다.
