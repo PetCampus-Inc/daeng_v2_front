@@ -32,6 +32,8 @@ function GuardianAlbumMonthNav({
         <button
           type='button'
           className={`inline-flex size-6 items-center justify-center ${canGoPrevMonth ? '' : 'opacity-30'}`}
+          data-testid='guardian-album-prev-month'
+          data-can-go-prev={canGoPrevMonth}
           aria-label={monthNav.prevAriaLabel}
           onClick={onPrevMonth}
         >

@@ -42,6 +42,7 @@ const OwnerDailyFilterEmptyState = () => {
 };
 
 interface OwnerDailyCenterMessageProps {
+  testId?: string;
   title: string;
   description?: string;
   illustration?: boolean;
@@ -50,6 +51,7 @@ interface OwnerDailyCenterMessageProps {
 
 /** 화면 중앙에 제목과(있으면) 본문을 보여 주는 안내. */
 const OwnerDailyCenterMessage = ({
+  testId,
   title,
   description,
   illustration = false,
@@ -57,6 +59,7 @@ const OwnerDailyCenterMessage = ({
 }: OwnerDailyCenterMessageProps) => {
   return (
     <div
+      data-testid={testId}
       className={cn(
         'bg-bg-50 gap-x1 px-x5 flex min-h-0 flex-1 flex-col items-center justify-center text-center',
         withBottomBarPadding && 'pb-(--bottom-bar-height)'
@@ -98,6 +101,7 @@ const OwnerDailyFutureNoticeState = () => {
 const OwnerDailyNoReservationState = ({ isFuture }: { isFuture: boolean }) => {
   return (
     <OwnerDailyCenterMessage
+      testId='owner-daily-no-reservation'
       title='등원 예정인 강아지가 없어요'
       description={isFuture ? '오늘 날짜로 이동해 일과를 관리해 보세요.' : undefined}
       illustration

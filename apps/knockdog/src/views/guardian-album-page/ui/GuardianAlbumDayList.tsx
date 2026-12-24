@@ -34,7 +34,7 @@ function GuardianAlbumDayList({
   );
 
   return (
-    <div className='mt-5 flex w-full flex-col gap-4 px-4'>
+    <div data-testid='guardian-album-timeline' className='mt-5 flex w-full flex-col gap-4 px-4'>
       {!hasPeriodBanners && showAttendedUntilMessage ? (
         <GuardianAlbumHistoryBanner message={history.attendedUntilMessage} />
       ) : null}

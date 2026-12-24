@@ -7,7 +7,7 @@ test.describe('CF-GUARDIAN-HOME', () => {
     await expectGuardianNav(page);
 
     await expect(page.getByTestId('bottom-nav-home')).toBeVisible();
-    await expect(page.getByTestId('bottom-nav-save')).toBeVisible();
+    await expect(page.getByTestId('bottom-nav-save')).toHaveCount(0);
     await expect(page.getByTestId('bottom-nav-reservation')).toBeVisible();
     await expect(page.getByTestId('bottom-nav-kindergarten')).toBeVisible();
     await expect(page.getByTestId('bottom-nav-mypage')).toBeVisible();
