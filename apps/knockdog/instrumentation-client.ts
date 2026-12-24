@@ -33,7 +33,7 @@ Sentry.init({
     httpBodies: [],
     httpHeaders: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
     cookies: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
-    urlQueryParams: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+    urlQueryParams: { deny: ["forwarded", "-ip", "remote-", "via", "-user", "address", "lat", "lng"] },
   },
   beforeSend: (event, hint) => {
     const hasOwnError = event.exception?.values?.some(
