@@ -1,8 +1,10 @@
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, unlinkSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { parse } from 'yaml';
 
 import { attachJira } from './jira.mjs';
+import { sendMessages } from './weeklyDelivery.mjs';
 import { formatReport, getProject, getWeeks } from './weeklySummary.mjs';
 
 const MODE = process.argv[2] ?? 'sample';
@@ -20,7 +22,7 @@ async function main() {
   if (!isSample && !token) throw new Error('SENTRY_MONITOR_AUTH_TOKEN 등록 필요');
   if (MODE === 'send' && !webhook) throw new Error('DISCORD_WEEKLY_MONITOR_WEBHOOK_URL 등록 필요');
 
-  const weeks = getWeeks();
+  const weeks = getWeeks(process.env.REPORT_NOW ? Number(process.env.REPORT_NOW) : Date.now());
   const projects = await Promise.all(CONFIG.projects.map(async (slug, index) => {
     const name = slug === 'knockdog-web' ? '웹' : '앱';
     try {
@@ -54,16 +56,12 @@ async function main() {
       if (combined.length > 2000) messages.push(line);
       else messages[messages.length - 1] = combined.trimStart();
     }
-    for (const message of messages) {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: message, allowed_mentions: { parse: [] } }),
-        signal: AbortSignal.timeout(20000),
-        redirect: 'error',
-      });
-      if (!response.ok) throw new Error('Discord HTTP ' + response.status);
-    }
+    await sendMessages(url, messages, status => {
+      if (!process.env.GITHUB_ACTIONS) return;
+      const file = join(process.env.RUNNER_TEMP, 'weekly-discord-delivery.txt');
+      if (status === null) unlinkSync(file);
+      else appendFileSync(file, weeks.label + ' ' + status + '\n');
+    });
   }
   if (projects.some(project => project.failed || project.hasWarning)) process.exitCode = 1;
 }
