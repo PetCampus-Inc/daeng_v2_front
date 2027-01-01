@@ -5,6 +5,8 @@ import { startOfDay, isSameDay } from '@shared/lib/calendar-date';
 const DIARY_PHOTO_LIMIT = 3;
 const DIARY_TEXT_LIMIT = 300;
 const DIARY_PROMPT_INTERVAL_MS = 3000;
+/** AI 일기 생성 전 국외 이전(미국) 고지. 개인정보 보호법 제28조의8 국외 이전 고지에 맞춘 1줄 안내. */
+const DIARY_AI_TRANSFER_NOTICE = '입력한 내용과 사진이 해외 AI 서비스(미국)로 전송됩니다';
 const DIARY_TEXT_PLACEHOLDER =
   '공원에서 신나게 낙엽을 밟았다. 길에서 고구마 냄새를 맡고 흥분한 모습이 귀여웠다.';
 const DIARY_WEEKDAY = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'] as const;
@@ -99,6 +101,7 @@ function formatDiaryNoticeDate(date: Date) {
 }
 
 export {
+  DIARY_AI_TRANSFER_NOTICE,
   DIARY_PHOTO_LIMIT,
   DIARY_PROMPT_INTERVAL_MS,
   DIARY_TEXT_LIMIT,
