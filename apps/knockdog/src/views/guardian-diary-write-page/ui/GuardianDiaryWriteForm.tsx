@@ -7,6 +7,7 @@ import { formatDogName } from '@knockdog/ui/lib';
 import { DiaryWalkMissionCard } from '@entities/walk-mission';
 
 import {
+  DIARY_AI_TRANSFER_NOTICE,
   DIARY_PHOTO_LIMIT,
   DIARY_PROMPT_INTERVAL_MS,
   DIARY_TEXT_LIMIT,
@@ -203,6 +204,7 @@ function GuardianDiaryWriteForm({
         {importedMission && <DiaryWalkMissionCard mission={importedMission} onRemove={onRemoveMission} />}
       </div>
       <div className='px-x4 pt-x4 pb-x4'>
+        <p className='caption1-regular text-text-tertiary pb-x2 text-center'>{DIARY_AI_TRANSFER_NOTICE}</p>
         <ActionButton type='button' variant='primaryFill' size='large' disabled={!canSubmit || isSubmitDisabled} onClick={onSubmit}>
           일기 만들기
         </ActionButton>

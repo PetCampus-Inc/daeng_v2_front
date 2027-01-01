@@ -127,4 +127,10 @@ describe('일기 쓰기 화면', () => {
     expect(screen.queryByRole('button', { name: '3/3' })).toBeNull();
     expect(screen.getAllByRole('button', { name: '삭제' })).toHaveLength(3);
   });
+
+  test('일기 만들기 버튼 위에 해외 AI 전송 안내를 보여 준다', () => {
+    renderForm();
+
+    expect(screen.getByText('입력한 내용과 사진이 해외 AI 서비스(미국)로 전송됩니다')).toBeTruthy();
+  });
 });
