@@ -10,6 +10,7 @@ import { NeighborPhoto, NeighborSheet } from './NeighborSheet';
 
 import { useUserStore } from '@entities/user';
 import { ApiError, REQUEST_FAILED_MESSAGE } from '@shared/api';
+import { route } from '@shared/constants/route';
 import { useHideNativeTabBar, useIsNativeTabFocused, useStackNavigation } from '@shared/lib/bridge';
 import { toast } from '@shared/ui/toast';
 
@@ -200,9 +201,18 @@ const NeighborEntry = ({ showTooltip = true, isNativeTabBarHidden = false }: Nei
             <dt className='text-text-tertiary font-bold'>안 보여요</dt>
             <dd>정확한 위치 · 보호자 정보 · 다니는 유치원</dd>
           </dl>
-          <p className='caption1-regular text-text-tertiary mt-2 px-0.5 pb-3 leading-[18px]!'>
-            집에서 200~500m 떨어진 임의의 위치에 표시돼요.
+          <p className='caption1-regular text-text-tertiary mt-2 px-0.5 leading-[18px]!'>
+            집 주소를 기준으로 200~500m 떨어진 대략의 위치가 서버에 저장되어 다른 멍이웃에게 표시돼요.
+            <br />
+            노출을 끄면 저장된 위치는 삭제돼요.
           </p>
+          <button
+            type='button'
+            className='caption1-regular text-text-tertiary mt-1 px-0.5 underline underline-offset-2'
+            onClick={() => push({ pathname: route.terms.location.root })}
+          >
+            위치기반서비스 이용약관 보기
+          </button>
           <ActionButton
             className='mt-4 w-full font-bold!'
             size='large'
