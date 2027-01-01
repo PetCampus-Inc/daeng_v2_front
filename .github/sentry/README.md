@@ -1,6 +1,6 @@
 # Sentry 운영 및 주간 리포트
 
-웹·앱 운영 오류는 [Sentry petcampus](https://petcampus.sentry.io/issues/)에서 확인한다. 매주 월요일 오전 9시(KST)에
+웹·앱 운영 오류는 [Sentry petcampus](https://petcampus.sentry.io/issues/)에서 확인한다. 매주 월요일 오전 9시 7분(KST)에
 GitHub Actions가 지난주 오류를 집계하고, 필요한 버그를
 [KD3 백로그](https://jira-knockdog.atlassian.net/jira/software/projects/KD3/boards/103/backlog)에 등록한 뒤 Discord
 `#weekly-frontend-monitor`에 결과를 보낸다.
@@ -22,10 +22,17 @@ GitHub Actions가 지난주 오류를 집계하고, 필요한 버그를
 | [Sentry priority](../workflows/sentry-priority.yml)                      | 매시 정각 또는 수동                    | 미해결 이슈를 분류하고 등급이 달라진 이슈의 우선순위와 메모를 변경 |
 | [Sentry Weekly Report](../workflows/sentry-weekly-report.yml) · `sample` | 수동                                   | 예시 데이터로 출력 형식만 확인                                     |
 | 같은 워크플로 · `preview`                                                | 수동                                   | 실제 Sentry·Jira 조회 및 등록 대상 확인                            |
-| 같은 워크플로 · `send`                                                   | 월요일 09:00 KST 예약, UTC `0 0 * * 1` | 실제 조회 → Jira 버그 생성 및 백로그 확인 → Discord 발송           |
+| 같은 워크플로 · `send` | 월요일 09:07 KST 예약(UTC `7 0 * * 1`) 또는 수동 | 실제 조회 → Jira 버그 생성 및 백로그 확인 → Discord 발송 |
 
-> **재실행 전 주의** · 예약 실행을 다시 돌리면 Jira 생성과 Discord 발송도 다시 시도한다. 일부 단계만 실패해도 티켓이나
-> 메시지가 이미 생성됐을 수 있다. 우선 Summary, Jira 라벨, Discord 채널을 확인한다.
+### 예약이 늦거나 누락됐을 때
+
+1. Actions → Sentry Weekly Report → Run workflow에서 `develop`과 `preview`를 선택해 기간과 등록 대상을 확인한다.
+2. 같은 메뉴에서 `send`를 선택하면 직전 완료 주의 Jira 버그 생성과 Discord 발송이 실제로 실행된다.
+3. 예약과 수동 발송은 같은 대기열을 사용한다. [발송 기록 확인](./weeklyDelivery.mjs) 단계에서 보고 기간 시작일(KST) 기준
+   `weekly-discord-YYYY-MM-DD` 아티팩트가 있으면 Jira 생성과 발송을 모두 건너뛴다. 기록은 14일 보관하며 메시지 본문은 담지 않는다.
+4. 첫 메시지가 HTTP 4xx로 거절되면 설정을 수정하고 다시 실행할 수 있다. 일부만 전송됐거나 응답이 불확실하면
+   기록을 유지한다. Discord에 아무 메시지도 도착하지 않았음을 확인한 경우에만 해당 실행의 기록 아티팩트를 삭제하고 재실행한다.
+   발송 후 기록 업로드 전에 실행이 강제 종료되거나 업로드가 실패하면 중복 방지가 적용되지 않으므로 채널부터 확인한다.
 
 ## 설정 위치와 권한
 

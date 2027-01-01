@@ -2,28 +2,31 @@ name: Sentry Weekly Report
 
 on:
   schedule:
-    # 매주 월요일 09:00 KST (00:00 UTC)
-    - cron: '0 0 * * 1'
+    # 매주 월요일 09:07 KST (00:07 UTC)
+    - cron: '7 0 * * 1'
   workflow_dispatch:
     inputs:
       mode:
-        description: 'sample 예시 미리보기 / preview 운영 조회 (Discord 발송 없음)'
+        description: 'sample 예시 / preview 운영 미리보기 / send Jira 버그 생성 및 Discord 실제 발송'
         type: choice
         required: true
         default: sample
-        options: [sample, preview]
+        options: [sample, preview, send]
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: sentry-weekly-report-${{ github.event_name }}
+  group: sentry-weekly-report-${{ github.event_name == 'schedule' && 'send' || inputs.mode }}
   cancel-in-progress: false
 
 jobs:
   report:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      REPORT_MODE: ${{ github.event_name == 'schedule' && 'send' || inputs.mode }}
     defaults:
       run:
         working-directory: .github/sentry
@@ -36,13 +39,29 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts
       - run: node --test
-      - name: Generate weekly report
+      - name: Check weekly delivery
+        id: delivery
+        if: env.REPORT_MODE == 'send'
         env:
-          REPORT_MODE: ${{ github.event_name == 'schedule' && 'send' || inputs.mode }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node weeklyDelivery.mjs
+      - name: Generate weekly report
+        if: env.REPORT_MODE != 'send' || steps.delivery.outputs.pending == 'true'
+        env:
+          REPORT_NOW: ${{ steps.delivery.outputs.now }}
           JIRA_PROJECT_KEY: ${{ vars.JIRA_PROJECT_KEY }}
           JIRA_BASE_URL: ${{ inputs.mode != 'sample' && secrets.JIRA_BASE_URL || '' }}
           JIRA_EMAIL: ${{ inputs.mode != 'sample' && secrets.JIRA_EMAIL || '' }}
           JIRA_API_TOKEN: ${{ inputs.mode != 'sample' && secrets.JIRA_API_TOKEN || '' }}
           SENTRY_MONITOR_AUTH_TOKEN: ${{ inputs.mode != 'sample' && secrets.SENTRY_MONITOR_AUTH_TOKEN || '' }}
-          DISCORD_WEEKLY_MONITOR_WEBHOOK_URL: ${{ github.event_name == 'schedule' && secrets.DISCORD_WEEKLY_MONITOR_WEBHOOK_URL || '' }}
+          DISCORD_WEEKLY_MONITOR_WEBHOOK_URL: ${{ env.REPORT_MODE == 'send' && secrets.DISCORD_WEEKLY_MONITOR_WEBHOOK_URL || '' }}
         run: node weeklyReport.mjs "$REPORT_MODE"
+      - name: Record weekly delivery
+        if: always() && steps.delivery.outputs.pending == 'true' && steps.delivery.outputs.marker != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.delivery.outputs.marker }}
+          path: ${{ runner.temp }}/weekly-discord-delivery.txt
+          if-no-files-found: ignore
+          retention-days: 14
